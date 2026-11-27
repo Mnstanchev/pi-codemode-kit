@@ -123,3 +123,28 @@ Priorities: **P0 = credibility/safety blockers, P1 = differentiation, P2 = reach
 - Competing with provider-native PTC implementations head-on.
 - A full TypeScript compile pipeline (Cloudflare-scale).
 - Any feature that can't show a number in the ledger.
+
+---
+
+## Part 3 — Original ideas backlog (2026-11-27, coordinator brainstorm)
+
+Grounded in the Part 1.5/1.6 evidence; items the field does not ship today. Top-5 pick: flight recorder, secret scrubber, prompt diet, MCP Token Price Index, model-fit router.
+
+1. **Flight recorder + counterfactual cost engine** — record session tool I/O as sanitized fixtures; replay answers "what would this task have cost with direct tool calling?" by simulation. Converts ledger claims from correlational to experimental; doubles as script regression harness.
+2. **Secret scrubber** — scan tool *results* (not just file reads) for secret-shaped strings (entropy + regex), redact before they enter context; prevents secret laundering through scripts. Nobody in the field does this.
+3. **Permission manifest per script** — `// @requires github:read` header; approval before run; runtime-enforced (official runtime already wires per-call permissions cross-agent — proven by the ejklock bridge).
+4. **Injection canaries** — canary strings in tool results trip an alert if they alter script flow or leak into output. Prompt-injection defense becomes testable.
+5. **Script dedup / auto-promotion** — normalized hash of agent-written scripts; 3rd occurrence proposes a saved script with its measured savings attached. Kills re-authoring output tokens.
+6. **Per-model script fitness + auto-escalation** — success/retry rates per model from the ledger; doctor prints model-fit; failed script retried once with a stronger model. Operationalizes Ronacher's small-model caveat.
+7. **Prompt diet (section telemetry)** — track which AGENTS.md sections/skills fire; ablation-test removal; doctor reports dead prompt weight. Attacks session fixed cost.
+8. **Cache warmer for scheduled runs** — prefill the fixed prefix before LaunchAgent runs so turn 1 is a cache hit.
+9. **Handoff compiler** — saved script compiling session JSONL → worker spec + evidence checklist.
+10. **File-backed results convention** — binary/large results go to session-scoped files; scripts get path+offset, return pointers. Solves Ronacher's binary-data gap without upstream changes.
+11. **Result contracts + auto-repair** — declared return shape validated by the runtime; violation feeds the precise diff back once instead of blind retries.
+12. **Data-driven hybrid routing** — per-tool scripted-vs-direct reliability from the ledger; doctor routes call sites accordingly.
+13. **Fleet rollup** — aggregate ledgers across Orca workers/worktrees; per-repo/task/worker cost attribution.
+14. **MCP Token Price Index** — public leaderboard of MCP servers by schema init cost / per-tool cost / response bloat (blocks.ai's count_tokens method). Unique data, measurement authority, link magnet.
+15. **Savings badge** — embeddable README badge fed by the ledger; users advertise the kit.
+16. **Landing-page playground** — client-side schema→cost widget.
+
+Explicitly rejected: competing with provider-native PTC; full TS compile pipeline; features that can't show a ledger number.
