@@ -1,0 +1,46 @@
+// secret-guard — blocks tool access to user-level credential stores; asks for repo secrets.
+// Discovered by edge-testing the Code Mode sandbox: pi scripts have no fs/network of their
+// own, but they wield the session's tools — so auth.json, publisher keys and .ssh are one
+// tools.read() away. This puts the boundary back.
+// Tier 1 (block): user-level credential stores, always.
+// Tier 2 (ask): repo-level secrets (.env, *.pem, *.key) — user confirms in the UI.
+import { homedir } from "node:os";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+const BLOCK = [
+  `${homedir()}/.pi/agent/auth.json`,
+  `${homedir()}/.pi/agent/mcp-auth.json`,
+  `${homedir()}/.config/play-console/`,
+  `${homedir()}/.ssh/`,
+  `${homedir()}/.aws/`,
+  `${homedir()}/.gnupg/`,
+  `${homedir()}/.kube/config`,
+  `${homedir()}/.netrc`,
+];
+
+const SECRETISH = /(^|[\s"'=])(\.[^/\s]*\.env|\.[^/\s]*env\b)|\.env\b|\.pem\b|\.key\b|id_rsa|\.p12\b|\.pfx\b/;
+
+export default function secretGuard(pi: ExtensionAPI): void {
+  pi.on("tool_call", async (event, ctx) => {
+    const e = event as { toolName?: string; name?: string; input?: Record<string, unknown> };
+    const name = e.toolName ?? e.name ?? "";
+    if (!/^(read|bash|edit|write|grep|find|ls)$/.test(name)) return;
+    const input = e.input ?? {};
+    const targets: string[] = [];
+    for (const k of ["path", "file_path", "command", "pattern"]) {
+      if (typeof input[k] === "string") targets.push(input[k] as string);
+    }
+    const joined = targets.join(" ").replace(/(^|\s)~/g, `$1${homedir()}`);
+
+    if (BLOCK.some((p) => joined.includes(p))) {
+      return { block: true, reason: "secret-guard: user-level credential store. Blocklist: extensions/secret-guard.ts" };
+    }
+    if (SECRETISH.test(targets.join(" "))) {
+      const ok = await ctx.ui.confirm(
+        "Secret file access",
+        `${name} would touch a secret-ish file (.env/.pem/.key). Allow?`,
+      );
+      if (!ok) return { block: true, reason: "secret-guard: denied by user" };
+    }
+  });
+}
