@@ -1,0 +1,26 @@
+<svg width="860" height="300" viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="860" height="300" fill="#0d1117"/>
+  <text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700">What one script kept OUT of the model's context</text>
+  <text x="40" y="68" fill="#8b949e" font-size="13">Per-run ledger, real production scripts (chars of tool payload consumed vs returned)</text>
+  <!-- fleet-ping -->
+  <text x="40" y="110" fill="#e6edf3" font-size="14">fleet sweep (16 servers)</text>
+  <rect x="300" y="94" width="430" height="24" rx="4" fill="#21262d"/>
+  <rect x="300" y="94" width="388" height="24" rx="4" fill="#1f6f37"/>
+  <text x="742" y="111" fill="#7ee2b8" font-size="13" font-weight="700">3,875 / 3,875</text>
+  <!-- evidence-chain best -->
+  <text x="40" y="152" fill="#e6edf3" font-size="14">evidence chain (best run)</text>
+  <rect x="300" y="136" width="430" height="24" rx="4" fill="#21262d"/>
+  <rect x="300" y="136" width="223" height="24" rx="4" fill="#1f6f37"/>
+  <text x="530" y="153" fill="#7ee2b8" font-size="13" font-weight="700">2,223 / 2,415</text>
+  <!-- evidence-chain avg -->
+  <text x="40" y="194" fill="#e6edf3" font-size="14">evidence chain (avg run)</text>
+  <rect x="300" y="178" width="430" height="24" rx="4" fill="#21262d"/>
+  <rect x="300" y="178" width="192" height="24" rx="4" fill="#1f6f37"/>
+  <text x="500" y="195" fill="#7ee2b8" font-size="13" font-weight="700">1,925 / 2,373</text>
+  <!-- what model reads -->
+  <text x="40" y="236" fill="#e6edf3" font-size="14">what the model actually reads</text>
+  <rect x="300" y="220" width="430" height="24" rx="4" fill="#21262d"/>
+  <rect x="300" y="220" width="29" height="24" rx="4" fill="#9e6a03"/>
+  <text x="340" y="237" fill="#e3b341" font-size="13" font-weight="700">median 323 chars</text>
+  <text x="40" y="278" fill="#6e7681" font-size="12">green = tool payload that never entered the context window · logged per run by the savings ledger</text>
+</svg>
