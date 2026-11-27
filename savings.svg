@@ -1,0 +1,22 @@
+<svg width="860" height="300" viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" font-family="Archivo,sans-serif">
+  <rect width="860" height="300" fill="#f7f5f0"/>
+  <text x="40" y="44" fill="#282828" font-family="Source Serif 4,Georgia,serif" font-size="21" font-weight="600">What one script kept OUT of the model's context</text>
+  <text x="40" y="68" fill="#6b6866" font-size="13">Per-run ledger, real production scripts (chars of tool payload consumed vs returned)</text>
+  <text x="40" y="110" fill="#282828" font-size="14">fleet sweep (16 servers)</text>
+  <rect x="300" y="94" width="430" height="24" rx="4" fill="#e5e2da"/>
+  <rect x="300" y="94" width="426" height="24" rx="4" fill="#dfeedd"/>
+  <text x="528" y="111" fill="#42706b" font-size="13" font-weight="600">3,875 / 3,875 chars</text>
+  <text x="40" y="152" fill="#282828" font-size="14">evidence chain (best run)</text>
+  <rect x="300" y="136" width="430" height="24" rx="4" fill="#e5e2da"/>
+  <rect x="300" y="136" width="245" height="24" rx="4" fill="#dfeedd"/>
+  <text x="553" y="153" fill="#42706b" font-size="13" font-weight="600">2,223 / 2,415</text>
+  <text x="40" y="194" fill="#282828" font-size="14">evidence chain (avg run)</text>
+  <rect x="300" y="178" width="430" height="24" rx="4" fill="#e5e2da"/>
+  <rect x="300" y="178" width="211" height="24" rx="4" fill="#dfeedd"/>
+  <text x="519" y="195" fill="#42706b" font-size="13" font-weight="600">1,925 / 2,373</text>
+  <text x="40" y="236" fill="#282828" font-size="14">what the model actually reads</text>
+  <rect x="300" y="220" width="430" height="24" rx="4" fill="#e5e2da"/>
+  <rect x="300" y="220" width="36" height="24" rx="4" fill="#ebdbb2"/>
+  <text x="344" y="237" fill="#6b6866" font-size="13" font-weight="600">median 323 chars</text>
+  <text x="40" y="278" fill="#969696" font-size="12" font-family="IBM Plex Mono,monospace">cream bars = tool payload that never entered the context window · logged per run by the savings ledger</text>
+</svg>
