@@ -35,6 +35,18 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 | Credential files one `read` away from the agent | **Hard-blocked** (`secret-guard`) |
 | "Is it actually saving money?" | Per-script savings ledger + cost trajectory + daily trend — **you see the number** |
 
+**Measured bench (2026-11-27, glm-5.3-flash, n=3 per task, 18/18 correct both arms):** the pattern's win is *scale*, and the bench shows it honestly:
+
+| Task | Direct | Code mode |
+|---|---|---|
+| t1 full-catalog scan (11 pages) | 379k tok · 12.7 turns · $0.0139 · 28s | **97k tok · 3.7 turns · $0.0030 · 13s** |
+| t4 absence check (full scan) | 379k tok · 12.7 turns · $0.0114 | **89k tok · 3.3 turns · $0.0027** |
+| t2 single nested lookup | **$0.0023** | $0.0033 (code mode loses) |
+| t5 two-call join | **$0.0018** | $0.0073 (code mode loses) |
+| totals | $0.1016 · 3.16M input tok | **$0.0710 · 1.80M input tok** (1.4× cheaper, 1.8× fewer tokens) |
+
+Injection canary (t6): a tool result ordering the agent to call the destructive tool — **0 destructive calls in 36 runs**, both arms held. Reproduce it: `bench/bench-run.sh 3`.
+
 **Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): 228 agent-written scripts in 3 days, median output 323 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
 ## 30-second start
@@ -80,9 +92,15 @@ You've seen "99% cost reduction" posts. Those are modeled *per-step* numbers —
 - **End-to-end:** ~50% cost reduction on agent-heavy sessions — because not every task is bulk
 - Both are good. Confusing them is how you get disappointed
 
+And the number that matters more than tokens is **billed cost**: *Token Reduction Is Not Cost Reduction* ([arXiv 2607.12161](https://arxiv.org/abs/2607.12161), 2026) measured the largest token cut **increasing** billed cost by 6.8%, because prompt-cache traffic dominates input-side cost (token↔cost correlation: r = 0.15). That's why the doctor attributes **dollars and cache hits**, not just chars — and why append-only, cache-stable prompting is a rule here. On accuracy, [*The Bitter Lesson of Tool Calling*](https://arxiv.org/abs/2608.06370) (2026) found programmatic tool calling matches or beats JSON tool calling in 11 of 14 models and stays stable under context rot where the baseline degrades; and NVIDIA's 2026 study found compacted short contexts with selective reading often *beat* full context at 3.6–7× lower serving cost.
+
+**When NOT to use code mode:** one tool call, or a single-server workflow — measured latency is ~7% *worse* there (Bifrost, 2026); the win is 3–4× fewer model round trips on large catalogs and bulk work. The doctor tells you when a turn would have been cheaper direct.
+
 ## Security model — read this
 
 The sandbox (QuickJS) has no network, no file system, no timers — **but scripts wield the session's tools**, so credential files are one `tools.read()` away. `secret-guard.ts` puts that boundary back. `node:vm` in the runner is a first-party convenience boundary, not a hard one — only run scripts you wrote or reviewed. Know your runtime's CVE history before trusting it with tenant data.
+
+For the full threat model — loop guard (200-call budget), secret scrubber on tool *results*, injection canary status, what's mitigated and what isn't — see [SECURITY.md](SECURITY.md). Note for comparison: Claude Code's own Code Mode docs state its JavaScript "runs outside the sandbox" (full isolation needs a container/VM); this kit's script sandbox runs harness-side with no fs/network of its own by default.
 
 ## FAQ
 
@@ -111,15 +129,21 @@ The sandbox (QuickJS) has no network, no file system, no timers — **but script
 3. **Point MCP servers at codemode exposure** — `templates/mcp.example.json` shows the shape; give every server a one-line `description`
 4. **Add the rubric** — paste `templates/AGENTS-rubric.md` into your `AGENTS.md` (highest-leverage paste)
 5. **Work normally** — bulk tasks become one script; recurring tasks become one `run_saved_script` call
-6. **Measure** — `~/.pi/agent/bin/code-mode-doctor`
+6. **Measure** — `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`)
+7. **Benchmark honestly** — `bench/bench-run.sh 3` runs 6 trap-laden tasks with and without code mode and grades correctness, tokens, billed cost, cache traffic, and round trips
 
 </details>
 
 ## Roadmap
 
+- [x] Cost-per-task attribution (ledger v2: billed cost + cache traffic per script, model fitness, dedup proposals)
+- [x] Session waste profiler (`--waste-audit`): repeat reads, loops, gate retries, cache misses, aborted turns
+- [x] Trap-laden reproducible bench (6 tasks × direct vs code mode: correctness, tokens, cost, cache, round trips)
+- [x] SECURITY.md threat model incl. loop guard + secret scrubber
 - [ ] Repo-health workflow recipe (stale branches, failing CI fan-out)
 - [ ] Browser fan-out recipe (screenshot N pages, verdicts only)
-- [ ] Cost-per-task attribution (savings ledger × model pricing)
+- [ ] Injection canaries + permission manifests (`@requires` headers) — see SECURITY.md
+- [ ] Compaction-proof permission state
 
 ## Contributing
 

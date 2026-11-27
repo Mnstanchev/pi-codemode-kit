@@ -2,6 +2,9 @@
 # code-mode-doctor — config sanity check + cost trajectory for the Code Mode setup.
 # Run before/after recurring measurement weeks: `~/.pi/agent/bin/code-mode-doctor`
 set -euo pipefail
+if [ "${1:-}" = "--waste-audit" ]; then
+  exec "$HOME/.pi/agent/bin/waste-audit" "${2:-}"
+fi
 MCP="$HOME/.pi/agent/mcp.json"
 SETT="$HOME/.pi/agent/settings.json"
 SKILL="$HOME/.pi/agent/skills/code-mode-recipes/SKILL.md"
@@ -144,4 +147,81 @@ else:
                 print(f"kept-out tokens: {kept_tokens:,.0f} (no ledger rate yet)")
         except Exception:
             pass
+PYEOF
+echo "== ledger v2: billed cost, cache traffic, model fitness, dedup =="
+python3 - <<'PYEOF'
+import json, glob, os, statistics, collections, datetime
+p = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+if not os.path.exists(p):
+    print("no ledger"); raise SystemExit
+rows = [json.loads(l) for l in open(p) if l.strip()]
+recent = [r for r in rows if r.get("sessionId") or r.get("toolCallId")]
+if not recent:
+    print("no v2 rows yet (sessionId/toolCallId attribution lands as new sessions run)"); raise SystemExit
+
+# index sessions by id
+byid = {}
+for f in glob.glob(os.path.expanduser("~/.pi/agent/sessions/*/*.jsonl")):
+    try: sid = None
+    except Exception: pass
+    byid[os.path.basename(f).split("_")[-1].replace(".jsonl", "")] = f
+
+def find_msg(session_file, tool_call_id):
+    try:
+        for line in open(session_file, encoding="utf8", errors="ignore"):
+            if tool_call_id not in line: continue
+            e = json.loads(line)
+            if e.get("type") != "message": continue
+            m = e.get("message") or {}
+            if m.get("role") == "assistant":
+                for c in (m.get("content") or []):
+                    if isinstance(c, dict) and c.get("type") == "toolCall" and str(c.get("id")) == tool_call_id:
+                        u = m.get("usage") or {}
+                        return {"model": m.get("model"), "input": u.get("input", 0),
+                                "cacheRead": u.get("cacheRead", 0), "cacheWrite": u.get("cacheWrite", 0),
+                                "cost": (u.get("cost") or {}).get("total"), "stop": m.get("stopReason")}
+    except Exception:
+        pass
+    return None
+
+joined, unmatched = [], 0
+for r in recent[-200:]:
+    f = byid.get(r.get("sessionId"))
+    if not f: unmatched += 1; continue
+    msg = find_msg(f, r.get("toolCallId"))
+    if not msg: unmatched += 1; continue
+    r2 = dict(r); r2.update(msg); joined.append(r2)
+print(f"rows with attribution: {len(joined)}/{len(recent)} (unmatched: {unmatched})")
+if not joined: raise SystemExit
+
+auth_cost = [j["cost"] or 0 for j in joined]
+cache_reads = [j["cacheRead"] or 0 for j in joined]
+cache_writes = [j["cacheWrite"] or 0 for j in joined]
+print(f"script-authoring turns — billed: ${sum(auth_cost):.4f} total, median ${statistics.median(auth_cost):.5f}/turn")
+print(f"  cache: read {sum(cache_reads):,} | write {sum(cache_writes):,} | hits "
+      f"{(sum(cache_reads)/(sum(cache_reads)+sum(cache_writes)+1)*100):.0f}% of script-turn traffic")
+print(f"  round trips consumed by scripts: {sum(r['childCalls'] for r in joined)} child calls inside "
+      f"{len(joined)} script turns (≈{sum(max(r['childCalls']-1,0) for r in joined)} model round trips avoided)")
+
+# model fitness
+by_model = collections.defaultdict(lambda: [0, 0])
+for j in joined:
+    m = j.get("model") or "?"
+    by_model[m][0] += 1
+    if not j.get("isError"): by_model[m][1] += 1
+print("model fitness (scripts OK/total):")
+for m, (t, ok) in sorted(by_model.items(), key=lambda x: -x[1][0]):
+    print(f"  {m}: {ok}/{t} ({ok/t*100:.0f}%)")
+
+# dedup / promotion proposals
+hashes = collections.Counter(r.get("scriptHash") for r in rows if r.get("scriptHash"))
+repeats = {h: n for h, n in hashes.items() if n >= 3}
+if repeats:
+    lines = [f"- scriptHash {h}: written {n}× — promote to a saved script (measured kept-out: "
+             f"{sum(r.get('keptOutChars',0) for r in rows if r.get('scriptHash')==h):,} chars)" for h, n in repeats.items()]
+    prop = os.path.expanduser("~/.pi/codemode-savings/promote.md")
+    open(prop, "w").write("# Script promotion proposals\n\n" + "\n".join(lines) + "\n")
+    print(f"dedup: {len(repeats)} script shapes re-authored ≥3× — proposals in {prop}")
+else:
+    print("dedup: no script shape re-authored ≥3× yet")
 PYEOF
