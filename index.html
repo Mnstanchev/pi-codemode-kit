@@ -41,8 +41,6 @@
   --display-tracking-xl: -0.04em;
   --ly-scale: 0.96;
 }
-
-  .tbl{overflow-x:auto} .tbl table{min-width:600px}
 </style>
 <link rel="stylesheet" href="assets/ui/base.css">
 <link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
@@ -56,7 +54,9 @@
 <link rel="modulepreload" href="assets/moments/letters-assemble/moment.js">
 <script>document.documentElement.dataset.moments = "letters-assemble"</script>
 <style>
-  @media (max-width: 639px){ .nav__actions .btn { display:none } }
+  @media (max-width: 639px){ .nav__actions .btn { display:none } .panel p[style*="2.2em"] { font-size:1.6em !important } }
+  .tbl{overflow-x:auto}
+  .tbl table{min-width:600px}
   html, body { max-width: 100%; overflow-x: clip }
   /* page CSS: the collage pieces are the kit's real measured artifacts */
   .ly-collage { container-type: inline-size; }
@@ -175,9 +175,9 @@ OK codemode enabled</pre></div>
     </div></div>
   </section>
 
-  <section class="section" id="run" style="--h: 2" aria-labelledby="run-h">
+  <section class="section" id="run" aria-labelledby="run-h">
     <div class="wrap">
-      <h2 id="run-h">The ledger beside the <em>run</em></h2>
+      <h2 id="run-h">The script ledger, run by <em>run</em></h2>
       <p class="lead">Saved scripts run as one tool call. Every run logs what its tool calls consumed and what the model read.</p>
       <div class="grid">
       <div class="span-8">
@@ -215,14 +215,19 @@ OK codemode enabled</pre></div>
       </div>
       </div>
       <div class="span-4">
-        <div class="panel" style="padding:22px">
+        <div class="panel" style="padding:22px;background:var(--p-surface)">
           <p class="t-label">The same run, ledger row</p>
           <pre style="margin:10px 0 0;font-family:var(--font-mono);font-size:.8em;line-height:1.8">tool payload in   2,415 chars
 returned to model   190 chars
 kept out          2,225 chars (92%)
 logged             append-only</pre>
-          <p class="t-small muted" style="margin:12px 0 0;color:#3f3b32">Every run writes this row. The doctor reads the ledger: config sanity, cost trajectory, daily trend, savings per script.</p>
+          <p class="t-small muted" style="margin:12px 0 0">Every run writes this row. The doctor reads the ledger: config sanity, cost trajectory, daily trend, savings per script.</p>
         </div>
+      </div>
+      <div class="grid" style="margin-top:26px">
+        <div class="panel card span-4"><p class="t-label">1 · The script</p><p class="t-small">The agent writes one program against its tools: parallel calls, filters, joins, pagination. It decides; the program does the glue.</p></div>
+        <div class="panel card span-4"><p class="t-label">2 · The sandbox</p><p class="t-small">QuickJS isolate: no network, no file system, no timers. Tool payloads stay in script variables; nothing reaches the context but the return value.</p></div>
+        <div class="panel card span-4"><p class="t-label">3 · The receipt</p><p class="t-small">What the calls consumed, what came back, what was kept out: one append-only row per run. The doctor reads it back to you.</p></div>
       </div>
       </div>
     </div>
@@ -230,7 +235,7 @@ logged             append-only</pre>
 
   <section class="section" id="benefits" aria-labelledby="benefits-h">
     <div class="wrap">
-      <h2 id="benefits-h">Four changes that land on <em>day one</em></h2>
+      <h2 id="benefits-h">Four changes for your <em>MCP servers</em></h2>
       <p class="lead">Measured in a real workspace: 11 repos, production servers, 18 MCP servers.</p>
       <div class="grid">
         <div class="panel card span-6"><p class="t-label">MCP tools limit</p><h3>Schemas drop to zero</h3><p>All 427 tool schemas left the prompt. A 263-tool server costs nothing until a script searches it; tools load on demand through <code>searchTools()</code> and <code>describeTool()</code>.</p></div>
@@ -243,39 +248,35 @@ logged             append-only</pre>
 
   <section class="section" id="diagram" data-diagram-section aria-labelledby="dg-h">
     <div class="wrap">
-      <h2 id="dg-h">One script, <em>every server</em></h2>
+      <h2 id="dg-h">One script across your <em>MCP servers</em></h2>
       <p class="lead">The sandbox reaches each MCP server as a function. Parallel calls, filtered in script variables, one summary back.</p>
       <div class="dg" data-diagram='{"layout":"hub","alt":"One codemode script connects GitHub, Postgres, the code graph, three SSH hosts, Inspo and Awwwards.","center":{"label":"one script","icon":"ui:bot"},"spokes":[{"label":"GitHub","icon":"github"},{"label":"Postgres","icon":"file:db"},{"label":"Code graph","icon":"ui:share"},{"label":"SSH hosts","icon":"ui:server"},{"label":"Inspo","icon":"ui:search"},{"label":"Awwwards","icon":"ui:award"}]}'></div>
+      <div class="panel" style="padding:18px 22px;margin-top:24px;margin-bottom:8px;background:var(--p-surface)"><p class="t-small muted" style="color:#3f3b32" style="margin:0">This sweep ran live: 16 servers discovered, 7 pinged, 3,875 chars of payload kept out of context, one summary returned. A disconnected server is a line in the report, never a failed run.</p></div>
     </div>
   </section>
 
-  <section class="section" id="numbers" style="--h: 2" aria-labelledby="num-h">
+  <section class="section" id="numbers" aria-labelledby="num-h" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}'>
     <div class="wrap"><div class="grid">
       <div class="span-6">
-        <h2 id="num-h">The honest <em>math</em></h2>
+        <h2 id="num-h" class="mo-la__type">The ledger is the proof.</h2>
+        <p class="mo-la__sub">The honest math behind every number on this page.</p>
         <p class="lead">The 99% savings posts are modeled per-step numbers; one team behind them rewrote its own post to say so.</p>
         <p>Per bulk step, 85–91% of tool payload never enters context: real, measured, per run. End to end, about half the cost banks on agent-heavy sessions, because not every task is bulk. Both numbers are good. Confusing them is how disappointment starts.</p>
         <p>The kit measures both, on your workspace, from the first install.</p>
       </div>
       <div class="span-6">
-        <div class="panel" style="padding:24px">
-          <p class="t-label">Per bulk step</p><p style="font-size:2.2em;font-weight:600;margin:.2em 0">85–91%</p><p class="t-small muted">of tool payload kept out of context</p>
-          <hr>
-          <p class="t-label">End to end</p><p style="font-size:2.2em;font-weight:600;margin:.2em 0">~50%</p><p class="t-small muted">cost reduction banked on agent-heavy sessions</p>
-          <hr>
-          <p class="t-label">The claim this replaces</p><p style="font-size:1.4em;font-weight:600;margin:.2em 0;color:var(--p-muted)">"99%" modeled → 85–91% measured</p>
-          <hr>
+        <img class="chart" src="savings.svg" alt="Per-run savings ledger: fleet sweep of 16 MCP servers kept 3,875 of 3,875 chars out of context; evidence chain best run 2,223 of 2,415; the model reads a median of 323 characters" loading="lazy" style="border:1px solid var(--rule2);border-radius:10px;width:100%">
+        <div class="panel" style="padding:22px;margin-top:18px">
           <p class="t-label">Also on the ledger</p>
-          <p class="t-small muted" style="margin:6px 0 0">median script output 323 chars · cache hit ~98% · 228 agent-written scripts in 3 days · saved-script runs cost zero authoring tokens</p>
+          <p class="t-small muted" style="margin:6px 0 0">median script output 323 chars · cache hit ~98% · 228 agent-written scripts in 3 days · saved-script runs cost zero authoring tokens · every number on this page comes from the kit's own ledger</p>
         </div>
       </div>
-    </div>
-      <div class="panel" style="padding:18px 22px;margin:24px 0 10px;background:var(--p-surface)"><p class="t-small muted" style="margin:0;color:#3f3b32">This sweep ran live: 16 servers discovered, 7 pinged, 3,875 chars of payload kept out of context, one summary returned. A disconnected server is a line in the report, never a failed run.</p></div></div>
+    </div></div>
   </section>
 
   <section class="section" id="compare" aria-labelledby="cmp-h">
     <div class="wrap">
-      <h2 id="cmp-h">Three ways to connect <em>agents and tools</em></h2>
+      <h2 id="cmp-h">Three ways to wire agents to <em>MCP tools</em></h2>
       <p class="lead">Pick by where your agent runs. The pattern is the same at every layer; the difference is who runs the sandbox and who sees the ledger.</p>
       <div class="tbl"><table>
         <thead><tr><th></th><th>Raw MCP tool calls</th><th>Hosted gateway</th><th>pi-codemode-kit</th></tr></thead>
@@ -288,16 +289,18 @@ logged             append-only</pre>
           <tr><td>Recurring work as one call</td><td class="n">no</td><td class="m">durable workflows</td><td class="y">saved-script runner</td></tr>
         </tbody>
       </table></div>
-      <p class="t-small muted" style="margin-top:14px">Gateways solve this for hosted agents at provider scale. This kit gives the same economics to an agent that runs on your machine, with the ledger on your disk.</p>
+      <div class="grid" style="margin-top:22px">
+        <div class="span-4"><p class="t-label">Raw MCP</p><p class="t-small muted">Fine for one to three calls where every result needs judgment. The default most agents ship.</p></div>
+        <div class="span-4"><p class="t-label">Hosted gateway</p><p class="t-small muted">Provider-scale: one policy layer, hosted runtime, dashboards. Strong when your agents are already hosted.</p></div>
+        <div class="span-4"><p class="t-label">This kit</p><p class="t-small muted">Local agents that run bulk work: the same economics, the ledger on your disk, no accounts.</p></div>
+      </div>
     </div>
   </section>
 
   <section class="section" id="install" aria-labelledby="ins-h">
     <div class="wrap">
-      <h2 id="ins-h">Install in <em>two minutes</em></h2>
+      <h2 id="ins-h">Install pi-codemode-kit in <em>two minutes</em></h2>
       <p class="lead">Four files land in <code>~/.pi/agent</code>. Nothing else changes.</p>
-      <div class="grid">
-      <div class="span-8">
       <div class="ui ui-panel ui-term" data-ui="terminal-run">
         <div class="ui-term__head">
           <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -305,31 +308,28 @@ logged             append-only</pre>
         </div>
         <div class="ui-term__screen" data-term-screen>
           <div class="ui-term__track" data-term-track>
-            <div class="ui-term__ln ui-term__cmd"><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>git clone github.com/Mnstanchev/pi-codemode-kit && cd pi-codemode-kit && ./install.sh</span></div>
+            <div class="ui-term__ln ui-term__cmd"><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>git clone Mnstanchev/pi-codemode-kit</span></div>
+            <div class="ui-term__ln ui-term__log"><span class="ui-term__path">Cloned into pi-codemode-kit</span></div>
+            <div class="ui-term__ln ui-term__cmd"><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>cd pi-codemode-kit && ./install.sh</span></div>
             <div class="ui-term__ln ui-term__log"><span class="ui-term__path">Copied: 3 extensions, 2 skills, doctor</span></div>
             <div class="ui-term__ln ui-term__cmd"><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>~/.pi/agent/bin/code-mode-doctor</span></div>
-            <div class="ui-term__ln ui-term__log"><span class="ui-term__path">OK mcp.json valid · OK 18/18 servers · OK codemode enabled</span></div>
+            <div class="ui-term__ln ui-term__log"><span class="ui-term__path">OK config · OK 18/18 servers · OK codemode</span></div>
             <div class="ui-term__ln ui-term__done" data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Ready</b><span class="ui-term__dim">paste the rubric into AGENTS.md</span></div>
             <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
           </div>
         </div>
       </div>
-      </div>
-      <div class="span-4">
-        <div class="panel" style="padding:22px">
-          <p class="t-label">After the doctor is green</p>
-          <p class="t-small" style="margin:8px 0">1. Point your MCP servers at codemode exposure — <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/mcp.example.json">template</a></p>
-          <p class="t-small" style="margin:6px 0">2. Paste <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/AGENTS-rubric.md">the rubric</a> into AGENTS.md — the rules that make the agent choose scripts</p>
-          <p class="t-small" style="margin:6px 0">3. Ask for bulk work. Recurring work runs as <code>run_saved_script</code>.</p>
-        </div>
-      </div>
+      <div class="grid" style="margin-top:26px">
+        <div class="panel card span-4"><p class="t-label">Step 1 · Exposure</p><p class="t-small">Point your MCP servers at codemode exposure — <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/mcp.example.json">the template</a> shows the shape. Give each server a one-line description.</p></div>
+        <div class="panel card span-4"><p class="t-label">Step 2 · The rubric</p><p class="t-small">Paste <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/AGENTS-rubric.md">the rules</a> into AGENTS.md. This is what makes the agent choose scripts — the paste that pays for everything else.</p></div>
+        <div class="panel card span-4"><p class="t-label">Step 3 · Bulk work</p><p class="t-small">Ask for anything with fan-out. Recurring work runs as <code>run_saved_script</code> with params, zero authoring tokens.</p></div>
       </div>
     </div>
   </section>
 
   <section class="section faq" id="faq" aria-labelledby="faq-h">
     <div class="wrap">
-      <h2 id="faq-h">Questions people <em>actually ask</em></h2>
+      <h2 id="faq-h">Questions about <em>pi-codemode-kit</em></h2>
       <details open><summary>Does this solve the "MCP too many tools" problem?</summary><p>Yes, that's the core mechanism. Schemas load on demand inside scripts; payloads get filtered before returning. A 263-tool server costs zero prompt tokens until a script searches it.</p></details>
       <details><summary>Is this the same as programmatic tool calling?</summary><p>Same pattern, different layer. Provider-side programmatic tool calling runs on the model host; this kit implements it harness-side, locally, with the savings ledger and credential guard included.</p></details>
       <details><summary>Does it help with context rot?</summary><p>That's most of what it does. Stale, repeated tool payload is what degrades long sessions: scripts consume payloads in sandbox variables and return summaries, so rot stops accumulating.</p></details>
@@ -339,6 +339,7 @@ logged             append-only</pre>
   </section>
 
   </main>
+
 <footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
   <div class="wrap">
     <div class="closing__cta close--type">
@@ -350,20 +351,25 @@ logged             append-only</pre>
     </div>
     <div class="closing__links">
       <div class="grid">
-        <div class="span-4 stack-4"><a class="nav__logo" href="#top">pi-codemode-kit</a><p class="footer__lede">Code Mode for coding agents: one script instead of N tool calls, measured per run.</p></div>
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top">pi-codemode-kit</a>
+          <p class="footer__lede">Code Mode for coding agents: one script instead of N tool calls, measured per run.</p>
+        </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#run">The run</a></li><li><a href="#benefits">Benefits</a></li><li><a href="#diagram">Fleet sweep</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Proof</h3><ul><li><a href="#numbers">Honest math</a></li><li><a href="#compare">Compare</a></li><li><a href="#install">Install</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Docs</h3><ul><li><a href="https://github.com/Mnstanchev/pi-codemode-kit#security-model--read-this">Security</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/tree/master/skills/code-mode-recipes">Recipes</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/discussions">Discussions</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Source</h3><ul><li><a href="https://github.com/Mnstanchev/pi-codemode-kit">Repository</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/releases">v1.0.0</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/LICENSE">MIT</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Proof</h3><ul><li><a href="#numbers">The honest math</a></li><li><a href="#compare">Compare</a></li><li><a href="#install">Install</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Docs</h3><ul><li><a href="https://github.com/Mnstanchev/pi-codemode-kit#the-honest-math">Honest math</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit#security-model--read-this">Security</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/tree/master/skills/code-mode-recipes">Recipes</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Community</h3><ul><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/discussions">Discussions</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/issues">Issues</a></li><li><a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/LICENSE">License</a></li></ul></div>
       </div>
-      <div class="footer__legal"><span>&copy; 2026 pi-codemode-kit · MIT · <a href="https://github.com/Mnstanchev/pi-codemode-kit">github.com/Mnstanchev/pi-codemode-kit</a></span></div>
+      <div class="footer__legal">
+        <span>&copy; 2026 pi-codemode-kit · MIT · <a href="https://github.com/Mnstanchev/pi-codemode-kit">github.com/Mnstanchev/pi-codemode-kit</a></span>
+      </div>
     </div>
   </div>
 </footer>
 
 <script src="system.js"></script>
 <script src="assets/ui/ui.js"></script>
-<script src="assets/diagrams/mount.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
 <script src="assets/motion/motion.js"></script>
 <script src="assets/moments/moments.js" type="module"></script>
 </body>
