@@ -1,0 +1,59 @@
+# SESSION SUMMARY — Code Mode system (2026-11-27)
+
+Read this file first in a new session; it replaces re-reading anything.
+
+## What exists now (all committed)
+
+**Local pi system** (`~/.pi/agent`, git repo pushed to PRIVATE `github.com/Mnstanchev/pi-agent-config`):
+- Rubric in `AGENTS.md` ("# Code Mode rubric", 13 rules incl. worker-spec injection line + secret-safety line)
+- `skills/code-mode-recipes/` — R1–R10 tested skeletons, quirks documented (frontmatter YAML fixed — descriptions quoted)
+- `skills/code-mode-saved/` — library convention + `scripts/*.js`: evidence-chain, fleet-ping, ns-brief-prefetch (runner-executable, ARGS-parameterized)
+- `extensions/saved-runner.ts` — `run_saved_script(name, args?)` tool: saved scripts as first-class tools; node:vm shims (tools via ctx.executeTool, store/load per-script files, discovery from ctx.tools); CONNECT-RACE retry built in
+- `extensions/codemode-savings.ts` — per-script ledger `~/.pi/codemode-savings/savings.jsonl` (scriptChars, childChars, outputChars, keptOutChars)
+- `extensions/secret-guard.ts` — blocks ~/.pi/agent/auth.json, .ssh, publisher keys; asks for repo .env/.pem/.key
+- `bin/code-mode-doctor` — 6 checks + cost trajectory + daily series + usage + savings-by-script
+
+**Public kit** (PUBLIC `github.com/Mnstanchev/pi-codemode-kit`): sanitized copies of all of the above + README (Inkling/honest-math framing), templates (mcp.example.json, AGENTS-rubric.md), install.sh, CI workflow (NOTE: GitHub Actions blocked by account billing lock — user must fix), v1.0.0 release, discussions.
+
+**Live landing page**: `mnstanchev.github.io/pi-codemode-kit` (gh-pages branch) — Inkling-style redesign (white/warm paper, Source Serif 4 + Archivo + IBM Plex Mono, highlighter marks, model-card family grid, capability grid, terminal receipt, honest-math). impeccable detector: 0 anti-patterns, 3 advisories. Keywords verified in live copy: code mode, programmatic tool calling, mcp context window, context rot, too many mcp tools, token cost. gh-pages = exact site mirror; master = source (they reconciled after branch tangles — deploy = copy docs/site/index.html + savings.svg to gh-pages root).
+
+## Measured numbers (through 2026-11-27 test battery)
+
+| Test | payload in | summary out | kept out |
+|---|---|---|---|
+| evidence-chain (Dikrasin, route pattern) | 2,769 | 92 | 96.7% |
+| fleet-ping (15 servers) | 3,314 | 28 | 99.2% |
+| ns-brief-prefetch | 54 | 12 | 77.8% |
+| **battery total** | **6,137** | **132** | **97.8%** |
+
+Earlier: 427 schemas → 0 prompt; one real session 734 input tokens/response vs siblings 2,400–3,770; ~50% end-to-end banked target (agent-swarm's honest rewrite); 228 agent-written scripts in 3 days; median output 323 chars. 30-day baselines to beat: stankov.bg 99M input/$114; Dikrasin.bg 11M/$16.46.
+
+## Verify quickly (new session)
+
+```bash
+~/.pi/agent/bin/code-mode-doctor          # 8 OK lines expected
+python3 - <<'PY'  # savings ledger tail
+import json
+for l in open('/Users/stanchito/.pi/codemode-savings/savings.jsonl').readlines()[-5:]: print(json.loads(l))
+PY
+```
+Headless single-script test (slow ~60-120s, spawns real session):
+`cd /tmp && pi --print -e ~/.pi/agent/extensions/saved-runner.ts 'Use run_saved_script: name="fleet-ping"'`
+
+## Open items / next steps
+
+1. **Banked number**: one clean week of ledger data vs 30-day baselines (doctor prints it; waiting, not building)
+2. **User actions**: fix GitHub billing lock (Actions dead account-wide); open Figma window + enable Dev Mode MCP; set MAGIC_API_KEY; social preview image; pin repo; record YouTube video (script in `docs/launch-kit/youtube-script.md`); submit awesome-list PRs (drafts in `docs/launch-kit/awesome-pr-drafts.md`); execute the 48h launch (X thread in `docs/launch-kit/x-launch.md`)
+3. **Gate queue** (`docs/GATE-REPORT.md`): ~20 open FAILs, one family — sections under-fill their 900px screens (sparse/air/gaps); hub diagram renders but scroll-reveal doesn't fire headless; three terminal labels truncate
+4. **Design debt**: landing page design churned between three worlds this session (tasteskill stone-blueprint triptych → Inkling style won). gh-pages == master source now; verify before editing
+5. **Claude workers**: CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 staged in ~/.claude/settings.json, inert until Claude Code ≥2.1.323 (currently 2.1.292)
+
+## Hard-won quirks (do not re-derive)
+
+- search_graph output is JSON-escaped text (no real newlines; parse with matchers, no ^ anchors); use file_pattern for code symbols; re-index stale projects (index_repository incremental)
+- Proxy tool names = describeNamespace() names minus `mcp__<server>__` prefix
+- GitHub MCP: tool names prefixed (github_list_issues), GraphQL enums UPPERCASE, no list_repositories (use search)
+- postgres-mcp: connect → query with camelCase connectionId; results are JSON string + `structuredContent:` block (split-parse); "No result found." = empty set
+- SSH tool is `ssh_execute`; classifier models only via getAvailableOfType; tools.bash shape varies (string when context-mode intercepts)
+- Large nested results get context-mode'd (indexed stub + trailer) — aggregate inside the tool call
+- Docker/Kiri only: `docker --context kiri`, never Docker Desktop
