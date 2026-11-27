@@ -67,3 +67,6 @@ Headless single-script test (slow ~60-120s, spawns real session):
 - SSH tool is `ssh_execute`; classifier models only via getAvailableOfType; tools.bash shape varies (string when context-mode intercepts)
 - Large nested results get context-mode'd (indexed stub + trailer) — aggregate inside the tool call
 - Docker/Kiri only: `docker --context kiri`, never Docker Desktop
+- Gate blocks are catchable Errors inside codemode (discovery-gate now says so in its reason); canonical bash helper: `const bashText = r => typeof r === "string" ? r : (r.output ?? "")` — never count lines from intercepted bash output
+- secret-guard: repo secrets DENIED from scripts outright (fail-open fixed); interactive direct calls ask
+- runner ledger now counts discovery-shim payloads into childChars
