@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>pi-codemode-kit — Code Mode for MCP: stop paying for tool results your agent never reads</title>
+<title>pi-codemode-kit: Code Mode for MCP: stop paying for tool results your agent never reads</title>
 <meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem and 'too many MCP tools': 427 tool schemas → 0 in prompt, 85–91% of tool payloads kept out of context, context rot stopped, measured per script. Install in 2 minutes.">
 <meta name="keywords" content="code mode, codemode, programmatic tool calling, mcp context window, mcp tools limit, too many mcp tools, context rot, context engineering, agent tool calling, token cost, agent sandbox, coding agent, pi agent, mcp gateway">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta property="og:title" content="pi-codemode-kit — Code Mode for MCP">
+<meta property="og:title" content="pi-codemode-kit: Code Mode for MCP">
 <meta property="og:description" content="Agents write ONE script instead of calling MCP tools one by one. 427 tool schemas → 0 in prompt. 85–91% of tool payloads kept out of context. Context rot, stopped. Measured per script.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://mnstanchev.github.io/pi-codemode-kit/context.svg">
 <meta property="og:url" content="https://mnstanchev.github.io/pi-codemode-kit/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="pi-codemode-kit — Code Mode for MCP">
+<meta name="twitter:title" content="pi-codemode-kit: Code Mode for MCP">
 <meta name="twitter:description" content="Agents write ONE script instead of calling MCP tools one by one. 427 schemas → 0. 85–91% of payloads kept out of context.">
 <link rel="canonical" href="https://mnstanchev.github.io/pi-codemode-kit/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
@@ -99,7 +99,7 @@
     <span class="badge">MIT</span><span class="badge">Node ≥ 22</span><span class="badge">works with any MCP server</span><span class="badge">measured, not claimed</span>
   </div>
   <h1>Agents write <em>one script</em> instead of calling MCP tools one by one</h1>
-  <p class="sub">Your agent re-reads every tool result it has ever received — and pays for the same bytes on every turn, plus every tool schema before any work starts. <strong style="color:var(--fg)">Code Mode (programmatic tool calling) stops that</strong>: one script, sandboxed, only the answer returns.</p>
+  <p class="sub">Your agent re-reads every tool result it has ever received: and pays for the same bytes on every turn, plus every tool schema before any work starts. <strong style="color:var(--fg)">Code Mode (programmatic tool calling) stops that</strong>: one script, sandboxed, only the answer returns.</p>
   <a class="cta" href="https://github.com/Mnstanchev/pi-codemode-kit">★ Star on GitHub</a>
   <a class="cta ghost" href="#install">Install in 2 minutes</a>
   <div class="stats">
@@ -111,12 +111,12 @@
 </div>
 
 <div class="wrap">
-  <img class="chart" src="context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned — 90.8% kept out of the context window; 427 tool schemas down to 0 in prompt" loading="lazy">
+  <img class="chart" src="context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned: 90.8% kept out of the context window; 427 tool schemas down to 0 in prompt" loading="lazy">
 </div>
 
 <section id="benefits"><div class="wrap">
   <h2>Six reasons this pays for itself <em>on day one</em></h2>
-  <p class="lead">Every benefit below is measured in a real workspace — 11 repos, production servers, 18 MCP servers — not modeled on a benchmark.</p>
+  <p class="lead">Every benefit below is measured in a real workspace: 11 repos, production servers, 18 MCP servers — not modeled on a benchmark.</p>
   <div class="grid">
     <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M8 1a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2H9v5a1 1 0 1 1-2 0V9H2a1 1 0 1 1 0-2h5V2a1 1 0 0 1 1-1z"/></svg>Hit the MCP tools limit? They cost zero now</h3>
       <p>Every tool schema sits in your prompt before any work starts. Here, <strong>all 427 schemas dropped to 0</strong> — a 263-tool server costs nothing until a script searches it. Tools are discovered on demand via <code>searchTools()</code> and <code>describeTool()</code>.</p></div>
@@ -127,7 +127,7 @@
     <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M0 1h16v2H0V1zm0 4h16v2H0V5zm0 4h10v2H0V9zm0 4h7v2H0v-2z"/></svg>Measured, not claimed</h3>
       <p>A per-script ledger logs what every script's tool calls consumed vs what it returned. The <code>doctor</code> prints config sanity, cost trajectory, daily trend and savings. You see your numbers — not a benchmark someone else ran.</p></div>
     <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M8 1a4 4 0 0 1 4 4v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1V5a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2z"/></svg>Your keys stay locked</h3>
-      <p>The sandbox has no network and no file system — but scripts wield your session's tools. The <strong>credential guard</strong> hard-blocks <code>auth.json</code>, <code>.ssh</code>, publisher keys; repo <code>.env</code> files ask first.</p></div>
+      <p>The sandbox has no network and no file system, but scripts wield your session's tools. The <strong>credential guard</strong> hard-blocks <code>auth.json</code>, <code>.ssh</code>, publisher keys; repo <code>.env</code> files ask first.</p></div>
     <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M2 2h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm0 7h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/></svg>Prompt cache stays hot</h3>
       <p>Small, stable context means higher cache hit rates — the compounding saving nobody measures. Our baseline sits at <strong>~98% cache-hit</strong> and the doctor tracks it daily, so you'll see regressions before the bill does.</p></div>
   </div>
