@@ -51,13 +51,15 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
       scripts.delete(id);
       if (!s) return;
       const outputChars = JSON.stringify(e.content ?? "").length;
+      const keptOutChars = Math.max(s.childChars - outputChars, 0);
       safeAppend({
         ts: new Date().toISOString(),
         scriptChars: s.scriptChars,
         childCalls: s.childCalls,
         childChars: s.childChars,
         outputChars,
-        keptOutChars: Math.max(s.childChars - outputChars, 0),
+        keptOutChars,
+        tokensEst: Math.round(keptOutChars / 4),
         isError: !!e.isError,
       });
     } catch { /* never block */ }

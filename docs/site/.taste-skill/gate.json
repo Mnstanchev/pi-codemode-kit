@@ -1,9 +1,9 @@
 {
  "start": "2026-11-27T18:26:50.356Z",
- "round": 2,
+ "round": 3,
  "idle": 0,
  "errors": 0,
- "status": "fail",
+ "status": "open",
  "history": [
   {
    "at": "2026-11-27T18:31:00.780Z",
@@ -22,6 +22,15 @@
    "round": 2,
    "reused": true,
    "stopHookActive": false
+  },
+  {
+   "at": "2026-11-27T19:37:05.972Z",
+   "mode": "manual",
+   "status": "open",
+   "fails": 82,
+   "round": 3,
+   "reused": false,
+   "stopHookActive": false
   }
  ],
  "max": 3,
@@ -36,93 +45,179 @@
   "primary": "Star on GitHub"
  },
  "manual": true,
- "roundKey": "de7f01ea463eb4cc:9aa726a3",
+ "roundKey": "6bc0d3a2d13333fd:1dc7b0cc",
  "roundFree": false,
  "idleFree": false,
  "blockKey": null,
- "fp": "de7f01ea463eb4cc",
+ "fp": "6bc0d3a2d13333fd",
  "page": "index.html",
  "found": {
   "fails": [
    {
-    "check": "flush",
-    "where": "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\"",
-    "msg": "section#diagram and section#numbers run together: -323px between their content, on one ground",
-    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
-    "widths": [
-     1440
-    ],
-    "from": "consistency",
-    "ids": [
-     "flush"
-    ],
-    "wheres": [
-     "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\""
-    ]
-   },
-   {
-    "check": "flush",
-    "where": "div.wrap > div.grid > div.span-6:nth-of-type(1) > p:nth-of-type(4) \"The kit measures both, on your workspace\"",
-    "msg": "section#numbers and section#compare run together: -40px between their content, on one ground",
-    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
-    "widths": [
-     1440
-    ],
-    "from": "consistency",
-    "ids": [
-     "flush"
-    ],
-    "wheres": [
-     "div.wrap > div.grid > div.span-6:nth-of-type(1) > p:nth-of-type(4) \"The kit measures both, on your workspace\""
-    ]
-   },
-   {
-    "check": "overlap-text",
-    "where": "h2#cmp-h \"Three ways to wire agents to MCP tools\"",
-    "msg": "lies over the text \"Per bulk step, 85–91% of tool payload ne\" (div.span-6:nth-of-type(1) > p:nth-of-type(3))",
-    "fix": "move the box off the text (or the text off the box)",
-    "widths": [
-     1440
-    ],
-    "from": "consistency",
-    "ids": [
-     "overlap-text"
-    ],
-    "wheres": [
-     "h2#cmp-h \"Three ways to wire agents to MCP tools\""
-    ]
-   },
-   {
-    "check": "cut-text",
-    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\"",
-    "msg": "cut 140px at the right by the overflow of div.ui.ui-panel > div.ui-win__body > div.ui-win__main > div.ui-term__screen",
-    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "check": "hero-fill",
+    "where": "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\"",
+    "msg": "the next section shows on the first screen: it starts at 687px on a 900px screen (the hero ends at 647px)",
+    "fix": "let the hero fill the first screen alone (min-height: 100svh, less above it): nothing of the next section on load",
     "widths": [
      1440,
      390
     ],
     "from": "consistency",
     "ids": [
-     "cut-text"
+     "hero-fill"
     ],
     "wheres": [
-     "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\""
+     "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\""
     ]
    },
    {
-    "check": "scroll-reveal",
-    "where": "section#diagram > div.wrap > div.dg \"one script GitHub Postgres Code graph SS\"",
-    "msg": "starts \"color\" (0.9 s) the moment it is scrolled into view (an IntersectionObserver) on div.dg-node.dg-node--core-pill",
-    "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+    "check": "flush",
+    "where": "main#top > div.statline.wrap > div.dl \"427 → 0 tool schemas in prompt 96–99% pa\"",
+    "msg": "its first line sits 0px under the top edge of div.statline.wrap, where the ground changes",
+    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "flush"
+    ],
+    "wheres": [
+     "main#top > div.statline.wrap > div.dl \"427 → 0 tool schemas in prompt 96–99% pa\""
+    ]
+   },
+   {
+    "check": "flush",
+    "where": "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\"",
+    "msg": "its last line sits 0px above the lower edge of section#term, where the ground changes to section#math",
+    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "flush"
+    ],
+    "wheres": [
+     "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\""
+    ]
+   },
+   {
+    "check": "flush",
+    "where": "section#install > div.wrap > div.steps > div.step:nth-of-type(1) \"STEP 1 Exposure Point your MCP servers a\"",
+    "msg": "its last line sits 0px above the lower edge of section#install, where the ground changes to section#faq",
+    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
     "widths": [
      1440
     ],
     "from": "consistency",
     "ids": [
-     "scroll-reveal"
+     "flush"
     ],
     "wheres": [
-     "section#diagram > div.wrap > div.dg \"one script GitHub Postgres Code graph SS\""
+     "section#install > div.wrap > div.steps > div.step:nth-of-type(1) \"STEP 1 Exposure Point your MCP servers a\""
+    ]
+   },
+   {
+    "check": "fold-cut",
+    "where": "section#family > div.wrap > h2.sec-h \"The kit family\"",
+    "msg": "a 40px line is sliced by the bottom of the first screen (43px of it below the fold)",
+    "fix": "size the hero so the heading ends above the fold, or starts below it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "fold-cut"
+    ],
+    "wheres": [
+     "section#family > div.wrap > h2.sec-h \"The kit family\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "main#top > section.hero.wrap \"Tool results, ready to stay out\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "main#top > section.hero.wrap \"Tool results, ready to stay out\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#family \"The kit family\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#family \"The kit family\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#work \"Built for real work\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#work \"Built for real work\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#term \"What a run actually looks like\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#term \"What a run actually looks like\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#math \"The honest math\"",
+    "msg": "pictures, effects and mocks cover 13% of this section; a feature section needs a visual (about 25% or more)",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#math \"The honest math\""
     ]
    },
    {
@@ -143,9 +238,26 @@
     ]
    },
    {
+    "check": "no-visual",
+    "where": "section#install \"Ready to customize\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#install \"Ready to customize\""
+    ]
+   },
+   {
     "check": "text-only",
     "where": "section#faq \"Questions about pi-codemode-kit\"",
-    "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+    "msg": "the section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
     "widths": [
      1440,
@@ -160,9 +272,59 @@
     ]
    },
    {
+    "check": "text-only",
+    "where": "main#top > div.ctaband \"Stop paying for results your agent never\"",
+    "msg": "the closing section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+    "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-only"
+    ],
+    "wheres": [
+     "main#top > div.ctaband \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "card-visual",
+    "where": "section#install > div.wrap > div.steps \"STEP 1 Exposure Point your MCP servers a\"",
+    "msg": "3 cards hold only text: no picture, icon, UI fragment or effect in any of them",
+    "fix": "give the cards a visual: an inset panel with a UI fragment, a photograph or real icons",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "card-visual"
+    ],
+    "wheres": [
+     "section#install > div.wrap > div.steps \"STEP 1 Exposure Point your MCP servers a\""
+    ]
+   },
+   {
+    "check": "copy-headline",
+    "where": "main#top > section.hero.wrap > h1 \"Tool results, ready to stay out\"",
+    "msg": "\"Tool results, ready to stay out\" does not name what is sold (code mode tooling for coding agents, code, mode, tooling, from flags); only the line under it does",
+    "fix": "put the category noun in the h1 (and who it is for, or where), in 2 to 8 words",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "copy-headline"
+    ],
+    "wheres": [
+     "main#top > section.hero.wrap > h1 \"Tool results, ready to stay out\""
+    ]
+   },
+   {
     "check": "copy-headings",
-    "where": "h2#run-h \"The script ledger, run by run\"",
-    "msg": "\"The script ledger, run by run\" names no product, part, place or section (4 headings like it; at most one brand line per page) (and 3 more like it: \"Four changes for your MC\", \"One script across your M\", \"The ledger is the proof.\")",
+    "where": "section#family > div.wrap > h2.sec-h \"The kit family\"",
+    "msg": "\"The kit family\" names no product, part, place or section (12 headings like it; at most one brand line per page) (and 11 more like it: \"run_saved_script\", \"secret-guard\", \"Built for real work\", \"Evidence chains\", ...)",
     "fix": "name the thing in every heading: the product, a part, the place or a section noun",
     "widths": [
      1440
@@ -172,13 +334,13 @@
      "copy-headings"
     ],
     "wheres": [
-     "h2#run-h \"The script ledger, run by run\""
+     "section#family > div.wrap > h2.sec-h \"The kit family\""
     ]
    },
    {
     "check": "text-contrast",
-    "where": "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\"",
-    "msg": "body text in #5a5850 on #d3d2ce reads 4.71:1 (needs 7:1)",
+    "where": "header > div.wrap > a.logo > b \"-kit\"",
+    "msg": "a caption, label or muted line in #427bd4 on #ffffff reads 4.19:1 (needs 4.5:1)",
     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
     "widths": [
      1440,
@@ -189,13 +351,13 @@
      "text-contrast"
     ],
     "wheres": [
-     "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\""
+     "header > div.wrap > a.logo > b \"-kit\""
     ]
    },
    {
     "check": "text-contrast",
-    "where": "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted \"Fine for one to three calls where every \"",
-    "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1); 3 like it, like \"Provider-scale: one po\", \"Local agents that run \"",
+    "where": "section#family > div.wrap > p.sec-sub \"Three extensions, each doing one job wit\"",
+    "msg": "body text in #6b6866 on #ffffff reads 5.53:1 (needs 7:1); 2 like it, like \"Ten recipes ship in th\"",
     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
     "widths": [
      1440,
@@ -206,62 +368,161 @@
      "text-contrast"
     ],
     "wheres": [
-     "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted \"Fine for one to three calls where every \""
+     "section#family > div.wrap > p.sec-sub \"Three extensions, each doing one job wit\""
+    ]
+   },
+   {
+    "check": "text-contrast",
+    "where": "div.wrap > div.term > pre > span.blu \"run_saved_script\"",
+    "msg": "a caption, label or muted line in #427bd4 on #f3f3f2 reads 3.77:1 (needs 4.5:1)",
+    "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-contrast"
+    ],
+    "wheres": [
+     "div.wrap > div.term > pre > span.blu \"run_saved_script\""
+    ]
+   },
+   {
+    "check": "text-contrast",
+    "where": "div.wrap > div.term > pre > span.grn:nth-of-type(8) \"✓ kept out: 2,225 chars (92%)\"",
+    "msg": "body text in #3e7a31 on #f3f3f2 reads 4.69:1 (needs 7:1); 3 like it, like \"Copied: 3 extensions, \", \"OK config · OK 18/18 s\"",
+    "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-contrast"
+    ],
+    "wheres": [
+     "div.wrap > div.term > pre > span.grn:nth-of-type(8) \"✓ kept out: 2,225 chars (92%)\""
     ]
    },
    {
     "check": "section-gaps",
-    "where": "main#top > section.hero.hero--triptych / section#run",
-    "msg": "420px between these sections, +73% against the median 243px",
+    "where": "section#faq / main#top > div.ctaband",
+    "msg": "170px between these sections, +110% against the median 81px of gaps at a change of ground",
     "fix": "use one gap between sections (all within 25% of each other)",
     "widths": [
-     1440
+     1440,
+     390
     ],
     "from": "consistency",
     "ids": [
      "section-gaps"
     ],
     "wheres": [
-     "main#top > section.hero.hero--triptych / section#run"
+     "section#faq / main#top > div.ctaband"
     ]
    },
    {
-    "check": "section-gaps",
-    "where": "section#run / section#benefits",
-    "msg": "87px between these sections, -64% against the median 243px",
-    "fix": "use one gap between sections (all within 25% of each other)",
+    "check": "section-tile",
+    "where": "section#install \"Ready to customize\"",
+    "msg": "the section is 642px tall (0.71 screens at 1440x900), shorter than the screen: its tile (the screen from its top) shows 566px of it and 259px of the next section, its heading \"Questions about pi-codemode-ki\" on screen (and 2 more like it: \"Questions about pi-c\", \"Stop paying for resu\")",
+    "fix": "set every section after the hero to one screen or two (height: calc(var(--h,1) * 100vh)) and fit its content above --padb",
     "widths": [
      1440
     ],
     "from": "consistency",
     "ids": [
-     "section-gaps"
+     "section-tile"
     ],
     "wheres": [
-     "section#run / section#benefits"
+     "section#install \"Ready to customize\""
     ]
    },
    {
-    "check": "section-gaps",
-    "where": "section#compare / section#install",
-    "msg": "536px between these sections, +121% against the median 243px",
-    "fix": "use one gap between sections (all within 25% of each other)",
+    "check": "empty-area",
+    "where": "main#top > section.hero.wrap \"Tool results, ready to stay out\"",
+    "msg": "55% of the section is empty: 57% beside content that covers under half the container, in its 424px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
     "widths": [
      1440
     ],
     "from": "consistency",
     "ids": [
-     "section-gaps"
+     "empty-area"
     ],
     "wheres": [
-     "section#compare / section#install"
+     "main#top > section.hero.wrap \"Tool results, ready to stay out\""
+    ]
+   },
+   {
+    "check": "hero-enter",
+    "where": "main#top > section.hero.wrap",
+    "msg": "the hero does not enter on load: no data-enter on the hero and no head line setting html.m-enter (motion.md, The hero's entrance)",
+    "fix": "put data-enter on the hero <section> and keep the head line from starter.html that sets html.m-enter",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "hero-enter"
+    ],
+    "wheres": [
+     "main#top > section.hero.wrap"
+    ]
+   },
+   {
+    "check": "moment-none",
+    "where": "(the page)",
+    "msg": "a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)",
+    "fix": "deal one (moments.mjs pick --page software) and mount it in its own section",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "moment-none"
+    ],
+    "wheres": [
+     "(the page)"
+    ]
+   },
+   {
+    "check": "hero-screen",
+    "where": "main#top > section.hero.wrap \"Tool results, ready to stay out Code Mod\"",
+    "msg": "the hero ends at 647px on a 900px screen, 253px above the fold: it ends at the fold, 1px either way (SR-1)",
+    "fix": "make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "hero-screen"
+    ],
+    "wheres": [
+     "main#top > section.hero.wrap \"Tool results, ready to stay out Code Mod\""
+    ]
+   },
+   {
+    "check": "hero-screen",
+    "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+    "msg": "213px of the next section shows on the first screen (from 687px on a 900px screen): nothing below the hero shows at load (SR-1)",
+    "fix": "end the hero at the fold so nothing of the next section shows at load (hero height: 100svh)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "hero-screen"
+    ],
+    "wheres": [
+     "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\""
     ]
    },
    {
     "check": "section-height",
-    "where": "section#numbers \"The ledger is the proof. The honest math\"",
-    "msg": "the section's content does not fit it: its content is 161px taller than the section (scrollHeight 1061, clientHeight 900); its lowest content ends 1057px below its top, past 828px (the section less 72px of bottom padding) (SR-2)",
-    "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+    "where": "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\"",
+    "msg": "the section is 83px tall (0.1 screens), 817px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+    "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
     "widths": [
      1440
     ],
@@ -270,14 +531,14 @@
      "section-height"
     ],
     "wheres": [
-     "section#numbers \"The ledger is the proof. The honest math\""
+     "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\""
     ]
    },
    {
     "check": "section-height",
-    "where": "section#diagram \"One script across your MCP servers The s\"",
-    "msg": "the section's content does not fit it: its content is 424px taller than the section (scrollHeight 1324, clientHeight 900); its lowest content ends 1036px below its top, past 828px (the section less 72px of bottom padding); 7 parts lie outside the section's box (SR-2)",
-    "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+    "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+    "msg": "the section is 121px tall (0.1 screens), 779px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+    "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
     "widths": [
      1440
     ],
@@ -286,13 +547,53 @@
      "section-height"
     ],
     "wheres": [
-     "section#diagram \"One script across your MCP servers The s\""
+     "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+     "main#top > div.ctaband \"Stop paying for results your agent never\""
     ]
    },
    {
     "check": "section-height",
-    "where": "section#run \"The script ledger, run by run Saved scri\"",
-    "msg": "the section's content does not fit it: its content is 30px taller than the section (scrollHeight 930, clientHeight 900); 5 parts lie outside the section's box (and 6 more like it: \"pi · saved scripts / evi\", \"1 · The scriptThe agent \", \"1 · The scriptThe agent \") (SR-2)",
+    "where": "section#work \"Built for real work Ten recipes ship in \"",
+    "msg": "the section starts at 1317px, 417px below the screen grid (1 x 900px): sections start on whole screens (SR-2)",
+    "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height",
+     "screen-short",
+     "screen-height"
+    ],
+    "wheres": [
+     "section#work \"Built for real work Ten recipes ship in \"",
+     "#work section \"Built for real work Ten recipes \""
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "section#compare \"Three ways to wire agents to MCP tools P\"",
+    "msg": "the section starts at 3057px, 357px below the screen grid (3 x 900px): sections start on whole screens (and 8 more like it: \"Questions about pi-codem\", \"The honest math Two numb\", \"427 → 0tool schemas in p\") (SR-2)",
+    "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height",
+     "screen-short",
+     "screen-height"
+    ],
+    "wheres": [
+     "section#compare \"Three ways to wire agents to MCP tools P\"",
+     "#compare section \"Three ways to wire agents to MCP\""
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "section#math \"The honest math Two numbers. Confusing t\"",
+    "msg": "the section's content does not fit it: its lowest content ends 559px below its top, past 506px (the section less 72px of bottom padding) (SR-2)",
     "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
     "widths": [
      1440,
@@ -301,18 +602,94 @@
     "from": "consistency",
     "ids": [
      "section-height",
+     "screen-short",
      "screen-height"
     ],
     "wheres": [
-     "section#run \"The script ledger, run by run Saved scri\"",
-     "#run section.section \"The script ledger, run by run Sa\""
+     "section#math \"The honest math Two numbers. Confusing t\"",
+     "#math section \"The honest math Two numbers. Con\""
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "section#term \"What a run actually looks like The ledge\"",
+    "msg": "the section's content does not fit it: its lowest content ends 483px below its top, past 433px (the section less 72px of bottom padding) (and 8 more like it: \"427 → 0tool schemas in p\", \"Questions about pi-codem\", \"Three ways to wire agent\") (SR-2)",
+    "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height",
+     "screen-short",
+     "screen-height"
+    ],
+    "wheres": [
+     "section#term \"What a run actually looks like The ledge\"",
+     "#term section \"What a run actually looks like T\""
     ]
    },
    {
     "check": "one-section",
-    "where": "section#diagram \"One script across your MCP servers The s\"",
-    "msg": "the screen at scroll 3600px (stride 4) shows 325px of section 4 beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+    "where": "section#math > div.wrap > h2.sec-h \"The honest math\"",
+    "msg": "the screen at scroll 1974px (the top of section 5) shows 395px of section 6 and the heading of section 6 whole and the content of 2 sections, over 24px each beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-section",
+     "neighbour"
+    ],
+    "wheres": [
+     "section#math > div.wrap > h2.sec-h \"The honest math\"",
+     "#math section \"The honest math Two numbers. Con\""
+    ]
+   },
+   {
+    "check": "one-section",
+    "where": "section#family \"The kit family Three extensions, each do\"",
+    "msg": "the screen at scroll 900px (stride 1) shows 342px of section 3 and the content of 2 sections, over 24px each beside section 4: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+    "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-section",
+     "neighbour"
+    ],
+    "wheres": [
+     "section#family \"The kit family Three extensions, each do\"",
+     "#family section \"The kit family Three extensions,\""
+    ]
+   },
+   {
+    "check": "one-section",
+    "where": "section#install > div.wrap > h2.sec-h \"Ready to customize\"",
+    "msg": "the screen at scroll 3057px (the top of section 7) shows 326px of section 8 and the heading of section 8 whole and the content of 2 sections, over 24px each beside section 7: a screen shows one section (another may peek 8px, 24px WARN) (and 10 more like it: scroll 2479px, scroll 4272px, scroll 2700px) (SR-4)",
+    "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-section",
+     "neighbour"
+    ],
+    "wheres": [
+     "section#install > div.wrap > h2.sec-h \"Ready to customize\"",
+     "#install section \"Ready to customize Four files la\""
+    ]
+   },
+   {
+    "check": "one-section",
+    "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+    "msg": "a <div> sits directly in <main>: every part of <main> is a <section> (SR-4)",
+    "fix": "put every block of <main> in a <section>, and give a band its own section instead of a ground inside one",
     "widths": [
      1440
     ],
@@ -321,14 +698,111 @@
      "one-section"
     ],
     "wheres": [
-     "section#diagram \"One script across your MCP servers The s\"",
-     "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\""
+     "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+     "main#top > div.ctaband \"Stop paying for results your agent never\"",
+     "main#top > div.statline.wrap > div.dl \"427 → 0tool schemas in prompt 96–99%payl\""
+    ]
+   },
+   {
+    "check": "one-heading",
+    "where": "section#work > div.wrap > h2.sec-h \"Built for real work\"",
+    "msg": "headings of two sections show whole on one screen at 25 of 88 scroll positions (28.4%; at scroll 600, 650, 700, 750px), here with \"The kit family\": at most 3% on a desktop (SR-5)",
+    "fix": "make the sections one screen tall so their headings sit a screen apart and two never share one",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-heading"
+    ],
+    "wheres": [
+     "section#work > div.wrap > h2.sec-h \"Built for real work\""
     ]
    },
    {
     "check": "container-edges",
-    "where": "section#diagram > div.wrap > div.panel > p.t-small.muted \"This sweep ran live: 16 servers discover\"",
-    "msg": "1 text block starts on a left line at x 102, 22px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (SR-6)",
+    "where": "main#top > div.ctaband \"Stop paying for results your agent never\"",
+    "msg": "the content of section 10 runs 518px from the left and 518px from the right (read from its outermost blocks: no .wrap): the page's container starts at 190px; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+    "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "main#top > div.ctaband \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "section#faq \"Questions about pi-codemode-kit Does thi\"",
+    "msg": "the content of section 9 runs 310px from the left and 310px from the right: the page's container starts at 190px; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (and 11 more like it: \"427 → 0tool schemas in p\", \"pi-codemode-kit The kitR\", \"Tool results, ready to s\") (SR-6)",
+    "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "section#faq \"Questions about pi-codemode-kit Does thi\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "header \"pi-codemode-kit The kitReal workThe math\"",
+    "msg": "a <header> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+    "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "header \"pi-codemode-kit The kitReal workThe math\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\"",
+    "msg": "a <footer> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (and 3 more like it: \"Tool results, ready to s\", \"427 → 0tool schemas in p\", \"Stop paying for results \") (SR-6)",
+    "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "main#top > div.ctaband > h2 \"Stop paying for results your agent never\"",
+    "msg": "\"Stop paying for results your age\" runs 332-1108px, outside the container lines of section 10 at 518-922px: full width is for background layers and grounds only (SR-6)",
+    "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "main#top > div.ctaband > h2 \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "section#compare > div.wrap > p.sec-sub \"Pick by where your agent runs.\"",
+    "msg": "1 text block starts on a left line at x 613, 423px from the container's left: text starts on the container's left, or on one split line (x 642, 732, 822) (and 24 more like it: x 605, \"The kit family\", x 580) (SR-6)",
     "fix": "start the text on the container's left, or on the one split line every split shares",
     "widths": [
      1440
@@ -338,45 +812,448 @@
      "container-edges"
     ],
     "wheres": [
-     "section#diagram > div.wrap > div.panel > p.t-small.muted \"This sweep ran live: 16 servers discover\""
+     "section#compare > div.wrap > p.sec-sub \"Pick by where your agent runs.\""
     ]
    },
    {
-    "check": "menu-toggle",
-    "where": "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\"",
-    "msg": "the menu button keeps aria-expanded=\"false\" after a click: its state never changes (system.js flips it on .nav__toggle)",
-    "fix": "use the starter's button: <button class=\"nav__toggle\" type=\"button\" aria-expanded=\"false\" aria-label=\"Menu\">; system.js flips it",
+    "check": "container-edges",
+    "where": "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\"",
+    "msg": "a box over half the container wide runs 290-1150px, not on the container's lines at 190-1250px (and 8 more like it: \"install $ git clone gith\", \"Evidence chains Graph se\", \"Raw MCP tool callsHosted\") (SR-6)",
+    "fix": "run the picture or box from the container's left line to its right line, or put it in a row or a split",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\""
+    ]
+   },
+   {
+    "check": "row-lines",
+    "where": "section#work > div.wrap > div.caps \"Evidence chains Graph search → callers →\"",
+    "msg": "a row of 3 items: its first item starts at 215px, the container's left line at 190px; its last item ends at 1225px, the container's right line at 1250px (2px either way) (SR-7)",
+    "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "section#work > div.wrap > div.caps \"Evidence chains Graph search → callers →\""
+    ]
+   },
+   {
+    "check": "row-lines",
+    "where": "section#family > div.wrap > div.cards3 \"run_saved_scriptCORE Saved bulk scripts \"",
+    "msg": "a row of 3 items: its first item starts at 214px, the container's left line at 190px; its last item ends at 1226px, the container's right line at 1250px (2px either way) (SR-7)",
+    "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "section#family > div.wrap > div.cards3 \"run_saved_scriptCORE Saved bulk scripts \""
+    ]
+   },
+   {
+    "check": "row-lines",
+    "where": "section#math > div.wrap > div.math \"Per bulk step, 85–91% of tool payload ne\"",
+    "msg": "a row of 2 items: its first item starts at 214px, the container's left line at 190px; its last item ends at 1226px, the container's right line at 1250px (2px either way) (and 1 more like it: \"STEP 1ExposurePoint your\") (SR-7)",
+    "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "section#math > div.wrap > div.math \"Per bulk step, 85–91% of tool payload ne\""
+    ]
+   },
+   {
+    "check": "row-lines",
+    "where": "main#top > div.ctaband > h2 \"Stop paying for results your agent never\"",
+    "msg": "\"Stop paying for results your age\" ends at 1108px, past the container's right line at 922px (SR-7)",
+    "fix": "end it at the container's right line",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "main#top > div.ctaband > h2 \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "flush",
+    "where": "section#install > div.wrap > div.steps > div.step:nth-of-type(3) \"STEP 3 Bulk work Ask for anything with f\"",
+    "msg": "its last line sits 0px above the lower edge of section#install, where the ground changes to section#faq",
+    "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
     "widths": [
      390
     ],
     "from": "consistency",
     "ids": [
-     "menu-toggle"
+     "flush"
     ],
     "wheres": [
-     "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\""
+     "section#install > div.wrap > div.steps > div.step:nth-of-type(3) \"STEP 3 Bulk work Ask for anything with f\""
     ]
    },
    {
-    "check": "off-viewport",
-    "where": "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\"",
-    "msg": "at 320px wide it runs 18px past the screen's right edge (cut there: the page clips what runs past it)",
-    "fix": "keep it inside the screen at this width: let it shrink, wrap or stack",
+    "check": "cut-text",
+    "where": "section#term > div.wrap > div.term > pre \"run_saved_script { \"name\": \"evidence-cha\"",
+    "msg": "cut 285px at the right by the overflow of section#term > div.wrap > div.term (and 1 more like it: \"· logged, append-only\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
     "widths": [
-     320
+     390
     ],
     "from": "consistency",
     "ids": [
-     "off-viewport"
+     "cut-text"
     ],
     "wheres": [
-     "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\""
+     "section#term > div.wrap > div.term > pre \"run_saved_script { \"name\": \"evidence-cha\""
+    ]
+   },
+   {
+    "check": "cut-text",
+    "where": "section#install > div.wrap > div.term > pre \"$ git clone github.com/Mnstanchev/pi-cod\"",
+    "msg": "cut 87px at the right by the overflow of section#install > div.wrap > div.term (and 1 more like it: \"OK config · OK 18/18 ser\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "cut-text"
+    ],
+    "wheres": [
+     "section#install > div.wrap > div.term > pre \"$ git clone github.com/Mnstanchev/pi-cod\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\""
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "main#top > section.hero.wrap / main#top > div.statline.wrap",
+    "msg": "95px between these sections, +61% against the median 59px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "main#top > section.hero.wrap / main#top > div.statline.wrap"
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "main#top > div.ctaband / footer",
+    "msg": "98px between these sections, +66% against the median 59px of gaps at a change of ground",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "main#top > div.ctaband / footer"
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work h3 \"Evidence chains\"",
+    "msg": "starts at x 241; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work h3 \"Evidence chains\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work p \"Graph search → callers → source \"",
+    "msg": "starts at x 241; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work p \"Graph search → callers → source \""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work h3 \"GitHub triage\"",
+    "msg": "starts at x 914.3; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work h3 \"GitHub triage\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work p \"Five repos of issues in parallel\"",
+    "msg": "starts at x 914.3; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work p \"Five repos of issues in parallel\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work h3 \"Fleet sweeps\"",
+    "msg": "starts at x 241; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work h3 \"Fleet sweeps\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work p \"Every MCP server discovered and \"",
+    "msg": "starts at x 241; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work p \"Every MCP server discovered and \""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work h3 \"Design research\"",
+    "msg": "starts at x 914.3; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work h3 \"Design research\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#work p \"Vibe-search N reference sites, p\"",
+    "msg": "starts at x 914.3; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#work p \"Vibe-search N reference sites, p\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#math p.statement \"Per bulk step, 85–91% of tool pa\"",
+    "msg": "starts at x 214; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#math p.statement \"Per bulk step, 85–91% of tool pa\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#math p \"End to end, about half the cost \"",
+    "msg": "starts at x 214; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#math p \"End to end, about half the cost \""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "#math p \"The \"99%\" you've seen elsewhere \"",
+    "msg": "starts at x 214; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "#math p \"The \"99%\" you've seen elsewhere \""
+    ]
+   },
+   {
+    "check": "spill",
+    "where": "div.ctaband h2 \"Stop paying for results your age\"",
+    "msg": "x 24 to 1416, the page runs 190 to 1250",
+    "fix": "keep it inside the .wrap; nothing past the right edge",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "spill"
+    ],
+    "wheres": [
+     "div.ctaband h2 \"Stop paying for results your age\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "footer span \"⚡ pi-codemode-kit · MIT\"",
+    "msg": "starts at x 214; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "footer span \"⚡ pi-codemode-kit · MIT\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "footer span \"github.com/Mnstanchev/pi-codemod\"",
+    "msg": "starts at x 481.6; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "footer span \"github.com/Mnstanchev/pi-codemod\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "footer span \"Every number on this page comes \"",
+    "msg": "starts at x 851.6; the lines are 190 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "footer span \"Every number on this page comes \""
+    ]
+   },
+   {
+    "check": "screen-short",
+    "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+    "msg": "572px tall; one screen under the nav is 900px",
+    "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "screen-short"
+    ],
+    "wheres": [
+     "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
     ]
    },
    {
     "check": "neighbour",
-    "where": "#numbers section.section.mo-la \"The ledger is the proof. The hon\"",
-    "msg": "framed, 325px of #diagram section.section \"One script across your MCP serve\" shows",
+    "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+    "msg": "framed, 16px of #family section \"The kit family Three extensions,\" shows",
     "fix": "keep the next section's heading and picture out of this screen",
     "widths": [
      1440
@@ -386,31 +1263,33 @@
      "neighbour"
     ],
     "wheres": [
-     "#numbers section.section.mo-la \"The ledger is the proof. The hon\""
+     "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
     ]
    },
    {
-    "check": "sparse",
-    "where": "#compare section.section \"Three ways to wire agents to MCP\"",
-    "msg": "its content fills 41% of its screen; merge it or give it its visual (0.55 is the aim)",
-    "fix": "fill the section or make it a screen shorter",
+    "check": "screen-short",
+    "where": "#family section \"The kit family Three extensions,\"",
+    "msg": "509px tall; one screen under the nav is 900px",
+    "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
     "widths": [
      1440
     ],
     "from": "layout",
     "ids": [
-     "sparse"
+     "screen-short",
+     "screen-height"
     ],
     "wheres": [
-     "#compare section.section \"Three ways to wire agents to MCP\""
+     "#family section \"The kit family Three extensions,\""
     ]
    },
    {
     "check": "neighbour",
-    "where": "#benefits section.section \"Four changes for your MCP server\"",
-    "msg": "framed, 100px of #diagram section.section \"One script across your MCP serve\" shows",
+    "where": "#work section \"Built for real work Ten recipes \"",
+    "msg": "framed, 64px of #term section \"What a run actually looks like T\" shows",
     "fix": "keep the next section's heading and picture out of this screen",
     "widths": [
+     1440,
      390
     ],
     "from": "layout",
@@ -418,15 +1297,16 @@
      "neighbour"
     ],
     "wheres": [
-     "#benefits section.section \"Four changes for your MCP server\""
+     "#work section \"Built for real work Ten recipes \""
     ]
    },
    {
     "check": "neighbour",
-    "where": "#install section.section \"Install pi-codemode-kit in two m\"",
-    "msg": "framed, 124px of #faq section.section.faq \"Questions about pi-codemode-kit \" shows",
+    "where": "#term section \"What a run actually looks like T\"",
+    "msg": "framed, 185px of #math section \"The honest math Two numbers. Con\" shows",
     "fix": "keep the next section's heading and picture out of this screen",
     "widths": [
+     1440,
      390
     ],
     "from": "layout",
@@ -434,30 +1314,115 @@
      "neighbour"
     ],
     "wheres": [
-     "#install section.section \"Install pi-codemode-kit in two m\""
+     "#term section \"What a run actually looks like T\""
     ]
    },
    {
-    "check": "hero-lines",
-    "where": "section.hero h1",
-    "msg": "the check fills the h1 to 34 characters (this hero's maxChars in heroes.json), not the page's own: it takes 3 lines at 390, 2 at most",
-    "fix": "the check fills the h1 to this hero's maxChars, not your own: take the next type pairing the deal printed (start.mjs); when the h1 is final and fits, waive it (target: section.hero h1)",
+    "check": "neighbour",
+    "where": "#compare section \"Three ways to wire agents to MCP\"",
+    "msg": "framed, 75px of #install section \"Ready to customize Four files la\" shows",
+    "fix": "keep the next section's heading and picture out of this screen",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "neighbour"
+    ],
+    "wheres": [
+     "#compare section \"Three ways to wire agents to MCP\""
+    ]
+   },
+   {
+    "check": "screen-short",
+    "where": "#install section \"Ready to customize Four files la\"",
+    "msg": "642px tall; one screen under the nav is 900px",
+    "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "screen-short",
+     "screen-height"
+    ],
+    "wheres": [
+     "#install section \"Ready to customize Four files la\""
+    ]
+   },
+   {
+    "check": "screen-short",
+    "where": "#faq section \"Questions about pi-codemode-kit \"",
+    "msg": "538px tall; one screen under the nav is 900px",
+    "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "screen-short",
+     "screen-height"
+    ],
+    "wheres": [
+     "#faq section \"Questions about pi-codemode-kit \""
+    ]
+   },
+   {
+    "check": "hero-fold",
+    "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+    "msg": "starts at y 75, not under the nav",
+    "fix": "the hero fills the first screen alone, its button inside it",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "hero-fold"
+    ],
+    "wheres": [
+     "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
+    ]
+   },
+   {
+    "check": "hero-fold",
+    "where": "#family section \"The kit family Three extensions,\"",
+    "msg": "shows on the first screen from y 884",
+    "fix": "the hero fills the first screen alone, its button inside it",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "hero-fold"
+    ],
+    "wheres": [
+     "#family section \"The kit family Three extensions,\""
+    ]
+   },
+   {
+    "check": "bleed-one-side",
+    "where": "#compare table \"Raw MCP tool callsHosted gateway\"",
+    "msg": "runs from x 31 out to the right viewport edge; the left side stays at 0",
+    "fix": "bleed the visual to both edges or keep it on the .wrap lines",
     "widths": [
      390
     ],
     "from": "layout",
     "ids": [
-     "hero-lines"
+     "bleed-one-side"
     ],
     "wheres": [
-     "section.hero h1"
+     "#compare table \"Raw MCP tool callsHosted gateway\""
     ]
    }
   ],
   "warns": [
    {
     "check": "placeholder",
-    "where": "div.grid > div.panel.card:nth-of-type(1) > p.t-small > a \"the template\"",
+    "where": "div.steps > div.step:nth-of-type(1) > p > a \"template\"",
     "msg": "1 link goes to a stand-in address (https://github.com/Mnstanchev/pi-codemode-kit/blob/master/te)",
     "fix": "put in the real address, domain and number before the page ships",
     "widths": [
@@ -466,39 +1431,9 @@
     "from": "consistency"
    },
    {
-    "check": "spill",
-    "where": "div.wrap > div.grid > div.span-6:nth-of-type(2) > div.panel \"Also on the ledger median script output \"",
-    "msg": "runs 258px past the bottom edge of the panel it sits on (section#diagram > div.wrap > div.panel) (inside a held section or scroll scene, whose motion --quick does not check)",
-    "fix": "keep the box inside the panel it starts on: shrink it, or grow the panel to hold it",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "overlap-text",
-    "where": "h2#num-h > span.mo-w:nth-of-type(1) > span.mo-c:nth-of-type(1) > span.mo-i \"T\"",
-    "msg": "lies over the text \"This sweep ran live: 16 servers discover\" (div.panel > p.t-small.muted) (inside a held section or scroll scene, whose motion --quick does not check)",
-    "fix": "move the box off the text (or the text off the box)",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "cut-text",
-    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__sum:nth-of-type(7) > span.ui-term__key \"Tool payload consumed\"",
-    "msg": "shortened with an ellipsis (and 3 more like it: \"Returned to model\", \"Copied: 3 extensions, 2 \", \"OK config · OK 18/18 ser\")",
-    "fix": "give the text room: no overflow clipping a line, no line past its box",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
     "check": "copy-headings",
-    "where": "div.wrap > div.grid > div.panel.card:nth-of-type(1) > h3 \"Schemas drop to zero\"",
-    "msg": "the card title \"Schemas drop to zero\" names no product, part, place or section (4 card titles like it) (and 3 more like it: \"Payload stops piling up\", \"One call, params in\", \"Keys stay locked, runs s\")",
+    "where": "div.wrap > div.steps > div.step:nth-of-type(2) > h3 \"The rubric\"",
+    "msg": "the card title \"The rubric\" names no product, part, place or section (2 card titles like it) (and 1 more like it: \"Bulk work\")",
     "fix": "name the thing in every heading: the product, a part, the place or a section noun",
     "widths": [
      1440
@@ -507,7 +1442,7 @@
    },
    {
     "check": "copy-buttons",
-    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Star on GitHub\"",
+    "where": "header > div.wrap > nav > a.btn.primary \"Star on GitHub\"",
     "msg": "\"Star on GitHub\" does not start with a verb (book, buy, try, start, get, see...)",
     "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
     "widths": [
@@ -516,10 +1451,10 @@
     "from": "consistency"
    },
    {
-    "check": "text-contrast",
-    "where": "div.ly-collage__set:nth-of-type(1) > div.ly-piece.pc-ledger > div.ln:nth-of-type(2) > b \"kept out 1,925\"",
-    "msg": "4 lines of text in drawn mocks read under 4.5:1 (1 colour pair), the worst \"kept out 1,925\" in #2456d6 on #d3d2ce at 4.11:1",
-    "fix": "lift the mocks' muted text (labels, meta, initials) to 4.5:1 on their own panel, or set it larger",
+    "check": "body-size",
+    "where": "div.caps > div.cap:nth-of-type(1) > p > code \"1,924 chars in, 178 out.\"",
+    "msg": "15 of 25 paragraphs of running text are set under 16px (13.1, 13.8, 14.9, 15.2px)",
+    "fix": "set running text at 16px or more",
     "widths": [
      1440,
      390
@@ -528,8 +1463,8 @@
    },
    {
     "check": "section-gaps",
-    "where": "section#benefits / section#diagram",
-    "msg": "146px between these sections, -40% against the median 243px",
+    "where": "main#top > section.hero.wrap / main#top > div.statline.wrap",
+    "msg": "111px between these sections, +37% against the median 81px",
     "fix": "use one gap between sections (all within 25% of each other)",
     "widths": [
      1440
@@ -538,8 +1473,8 @@
    },
    {
     "check": "section-gaps",
-    "where": "section#faq / footer#contact",
-    "msg": "uneven space at the edge of a band: 244px outside its edge, 117px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
+    "where": "main#top > div.ctaband / footer",
+    "msg": "uneven space at the edge of a band: 33px outside its edge, 65px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
     "fix": "use one gap between sections (all within 25% of each other)",
     "widths": [
      1440,
@@ -549,8 +1484,8 @@
    },
    {
     "check": "nav-labels",
-    "where": "header.nav > div.wrap.nav__bar > a.nav__logo \"pi-codemode-kit\"",
-    "msg": "\"pi-codemode-kit\" opens a section headed \"Code Mode for coding agents\"",
+    "where": "header > div.wrap > nav > a:nth-of-type(4) \"Compare\"",
+    "msg": "\"Compare\" opens a section headed \"Three ways to wire agents to MCP tools\"",
     "fix": "name each nav link after the heading of the section it opens",
     "widths": [
      1440
@@ -559,90 +1494,9 @@
    },
    {
     "check": "nav-labels",
-    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(1) > a.nav__link \"Product\"",
-    "msg": "\"Product\" opens a section headed \"The script ledger, run by run\"",
+    "where": "header > div.wrap > nav > a:nth-of-type(5) \"Install\"",
+    "msg": "\"Install\" opens a section headed \"Ready to customize\"",
     "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "nav-labels",
-    "where": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(1) > a:nth-of-type(1) \"Saved scriptsOne call, summary out\"",
-    "msg": "\"Saved scriptsOne call, summary out\" opens a section headed \"The script ledger, run by run\"",
-    "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "nav-labels",
-    "where": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(2) > a:nth-of-type(1) \"The honest mathWhat actually banks\"",
-    "msg": "\"The honest mathWhat actually banks\" opens a section headed \"The ledger is the proof.\"",
-    "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "nav-labels",
-    "where": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-3 \"OK mcp.json valid OK 18/18 servers OK co\"",
-    "msg": "\"OK mcp.json valid OK 18/18 servers OK co\" opens a section headed \"Install pi-codemode-kit in two minutes\"",
-    "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "nav-labels",
-    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(2) > a.nav__link \"Benefits\"",
-    "msg": "\"Benefits\" opens a section headed \"Four changes for your MCP servers\"",
-    "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "nav-labels",
-    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(4) > a.nav__link \"FAQ\"",
-    "msg": "\"FAQ\" opens a section headed \"Questions about pi-codemode-kit\"",
-    "fix": "name each nav link after the heading of the section it opens",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "label-centre",
-    "where": "div.wrap > div.hero-text.grid > div.span-3.start-10 > a.btn.btn--primary \"Star on GitHub\"",
-    "msg": "its label sits 140px off-centre (165px of room at the left, 25px at the right)",
-    "fix": "centre the label in its button, or fill the empty side with an icon",
-    "widths": [
-     1440
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "stranded-action",
-    "where": "div.wrap > div.hero-text.grid > div.span-3.start-10 > a.btn.btn--primary \"Star on GitHub\"",
-    "msg": "stands 676px across from the nearest text of its block (\"Code Mode for coding agents\")",
-    "fix": "put the button under or beside the text it belongs to",
-    "widths": [
-     1440,
-     390
-    ],
-    "from": "consistency"
-   },
-   {
-    "check": "copy-length",
-    "where": "h2#num-h \"The ledger is the proof.\"",
-    "msg": "a section heading of 5 words on 4 lines at 180px: a paragraph set in display type",
-    "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it",
     "widths": [
      1440
     ],
@@ -651,7 +1505,7 @@
    {
     "check": "copy-length",
     "where": "section#faq \"Questions about pi-codemode-kit\"",
-    "msg": "5 sections over 90 words a screen outside the UI mocks (\"Questions about pi-codem\" 178, \"Three ways to wire agent\" 148, \"The script ledger, run b\" 142); 110 words a screen across the page (876 words in 8 screens): a tech page says it in about 80 or fewer",
+    "msg": "4 sections over 90 words a screen outside the UI mocks (\"Questions about pi-codem\" 176, \"Built for real work\" 130, \"Ready to customize\" 106); 82 words a screen across the page (824 words in 10 screens): a tech page says it in about 80 or fewer",
     "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
     "widths": [
      1440
@@ -660,8 +1514,8 @@
    },
    {
     "check": "nav-current",
-    "where": "header.nav",
-    "msg": "the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+    "where": "header",
+    "msg": "the nav stays on screen with 5 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
     "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls",
     "widths": [
      1440
@@ -669,10 +1523,20 @@
     "from": "consistency"
    },
    {
-    "check": "empty-area",
-    "where": "section#compare \"Three ways to wire agents to MCP tools\"",
-    "msg": "44% of the section is empty: 320px under its last (p.t-small.muted), in its 720px of rows (WARN over 35%, FAIL over 50%)",
-    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "check": "one-screen",
+    "where": "section#family \"The kit family\"",
+    "msg": "7 sections are shorter than the screen, so the next one's heading or picture shows with them: \"The kit family\" is 509px of the 825px under the nav, and \"Built for real work\" shows below it (\"Built for real work\", \"What a run actually \", \"The honest math\")",
+    "fix": "give each section the screen (min-height: 100svh less the nav, its content centred), or join two short ones into one",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "skip-link",
+    "where": "header > div.wrap > a.logo \"pi-codemode-kit\"",
+    "msg": "the first Tab stop is \"pi-codemode-kit\", not a skip link: a keyboard user tabs through the whole nav on every visit",
+    "fix": "add the starter's skip link as the header's first child: <a class=\"skip-link\" href=\"#top\">Skip to content</a>",
     "widths": [
      1440
     ],
@@ -681,7 +1545,7 @@
    {
     "check": "share-meta",
     "where": "head",
-    "msg": "the head lacks og:image: a shared link shows no picture or title of its own",
+    "msg": "the head lacks og:image, theme-color: a shared link shows no picture or title of its own",
     "fix": "copy the head block of starter.html: og tags, twitter:card, the icon and theme-color (references/system.md, Head)",
     "widths": [
      1440
@@ -690,7 +1554,7 @@
    },
    {
     "check": "action-repeat",
-    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"star on github\"",
+    "where": "header > div.wrap > nav > a.btn.primary:nth-of-type(6) \"star on github\"",
     "msg": "\"star on github\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
     "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
     "widths": [
@@ -700,8 +1564,8 @@
    },
    {
     "check": "section-air",
-    "where": "section#compare / section#install",
-    "msg": "536px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+    "where": "section#math / section#compare",
+    "msg": "100px of air between the content of these two sections: 128-480px (64-600px WARN) (every gap out of the band at 1440px, top to bottom: 105px after \"427 → 0tool schemas \", 120px after \"The kit family Three\", 111px after \"Built for real work \", 103px after \"What a run actually \", 100px after \"The honest math Two \", 105px after \"Three ways to wire a\", 107px after \"Ready to customize F\") (SR-3)",
     "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
     "widths": [
      1440
@@ -710,39 +1574,51 @@
    },
    {
     "check": "section-air",
-    "where": "section#compare \"Three ways to wire agents to MCP tools P\"",
-    "msg": "the content fills 40.4% of the section's height (364 of 900px): 55% or more (40% WARN) (SR-3)",
-    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "where": "section#term / section#math",
+    "msg": "103px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+    "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
     "widths": [
      1440
     ],
     "from": "consistency"
    },
    {
-    "check": "one-section",
-    "where": "section#numbers \"The ledger is the proof. The honest math\"",
-    "msg": "the screen at scroll 4500px (stride 5) shows 68px of section 5 and the content of 2 sections, over 24px each beside section 6: a screen shows one section (another may peek 8px, 24px WARN) (it is in a scroll scene: told as a WARN) (SR-4)",
-    "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "check": "section-air",
+    "where": "main#top > div.statline.wrap / section#family",
+    "msg": "105px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+    "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
     "widths": [
      1440
     ],
     "from": "consistency"
    },
    {
-    "check": "nav",
-    "where": "header.nav > div.wrap.nav__bar > button.nav__toggle",
-    "msg": "the nav is lopsided: its last item ends 13px inside the content's edge (366px), while its first starts on the other edge",
-    "fix": "start the nav's first item and end its last on the content's two edges",
+    "check": "tap-size",
+    "where": "header > div.wrap > a.logo \"pi-codemode-kit\"",
+    "msg": "a 137x24px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
     "widths": [
-     390
+     390,
+     320
     ],
     "from": "consistency"
    },
    {
-    "check": "cut-text",
-    "where": "div.ui.ui-panel > div.ui-win__bar > span.ui-win__crumb > b \"pi · saved scripts\"",
-    "msg": "shortened with an ellipsis (and 5 more like it: \"Tool payload consumed\", \"Returned to model\", \"Copied: 3 extensions, 2 \", \"OK config · OK 18/18 ser\", ...)",
-    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "check": "tap-size",
+    "where": "footer > div.wrap > span:nth-of-type(2) > a \"github.com/Mnstanchev/pi-codemode-kit\"",
+    "msg": "a 263x16px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "no-visual",
+    "where": "section#math \"The honest math\"",
+    "msg": "pictures, effects and mocks cover 17% of this section; a feature section needs a visual (about 25% or more)",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
     "widths": [
      390
     ],
@@ -750,7 +1626,7 @@
    },
    {
     "check": "cta",
-    "where": "section#run \"The script ledger, run by run\"",
+    "where": "section#work \"Built for real work\"",
     "msg": "a section over 1.5 screens long with no link or button in it",
     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
     "widths": [
@@ -759,111 +1635,197 @@
     "from": "consistency"
    },
    {
-    "check": "cta",
-    "where": "section#benefits \"Four changes for your MCP servers\"",
-    "msg": "a section over 1.5 screens long with no link or button in it",
-    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "check": "heading-scale",
+    "where": "div.wrap > div.steps > div.step:nth-of-type(1) > h3 \"Exposure\"",
+    "msg": "h3 headings in 3 sizes, 16.8px (\"run_saved_script\") to 20px (x1.19)",
+    "fix": "size headings by level: the h1 largest, one size per level, each level below the one above",
     "widths": [
      390
     ],
     "from": "consistency"
    },
    {
-    "check": "copy-virtue",
-    "msg": "virtue words about the business (honest, calm, quiet, actually, simply...; a quiet room or calm water is literal and not counted): 3, budget 2",
-    "fix": "show it with a fact or a limit from the brief instead of saying it (references/copy-tells.md)",
+    "check": "copy-em-dash",
+    "msg": "7 em dashes in the body (budget 2)",
+    "fix": "use a comma, a colon, parentheses or a full stop where each is natural (references/copy-tells.md)",
     "widths": [],
     "from": "copy",
-    "where": "copy x3: \"honest\", \"actually\"",
+    "where": "(the copy)",
     "exact": false
    }
   ],
   "crashed": [],
   "seconds": {
-   "consistency": 236,
-   "layout": 14
+   "consistency": 118,
+   "layout": 13
   }
  },
  "open": [
   {
-   "check": "flush",
-   "where": "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\"",
-   "msg": "section#diagram and section#numbers run together: -323px between their content, on one ground",
-   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "flush"
-   ],
-   "wheres": [
-    "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\""
-   ]
-  },
-  {
-   "check": "flush",
-   "where": "div.wrap > div.grid > div.span-6:nth-of-type(1) > p:nth-of-type(4) \"The kit measures both, on your workspace\"",
-   "msg": "section#numbers and section#compare run together: -40px between their content, on one ground",
-   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "flush"
-   ],
-   "wheres": [
-    "div.wrap > div.grid > div.span-6:nth-of-type(1) > p:nth-of-type(4) \"The kit measures both, on your workspace\""
-   ]
-  },
-  {
-   "check": "overlap-text",
-   "where": "h2#cmp-h \"Three ways to wire agents to MCP tools\"",
-   "msg": "lies over the text \"Per bulk step, 85–91% of tool payload ne\" (div.span-6:nth-of-type(1) > p:nth-of-type(3))",
-   "fix": "move the box off the text (or the text off the box)",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "overlap-text"
-   ],
-   "wheres": [
-    "h2#cmp-h \"Three ways to wire agents to MCP tools\""
-   ]
-  },
-  {
-   "check": "cut-text",
-   "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\"",
-   "msg": "cut 140px at the right by the overflow of div.ui.ui-panel > div.ui-win__body > div.ui-win__main > div.ui-term__screen",
-   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "check": "hero-fill",
+   "where": "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\"",
+   "msg": "the next section shows on the first screen: it starts at 687px on a 900px screen (the hero ends at 647px)",
+   "fix": "let the hero fill the first screen alone (min-height: 100svh, less above it): nothing of the next section on load",
    "widths": [
     1440,
     390
    ],
    "from": "consistency",
    "ids": [
-    "cut-text"
+    "hero-fill"
    ],
    "wheres": [
-    "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\""
+    "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\""
    ]
   },
   {
-   "check": "scroll-reveal",
-   "where": "section#diagram > div.wrap > div.dg \"one script GitHub Postgres Code graph SS\"",
-   "msg": "starts \"color\" (0.9 s) the moment it is scrolled into view (an IntersectionObserver) on div.dg-node.dg-node--core-pill",
-   "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+   "check": "flush",
+   "where": "main#top > div.statline.wrap > div.dl \"427 → 0 tool schemas in prompt 96–99% pa\"",
+   "msg": "its first line sits 0px under the top edge of div.statline.wrap, where the ground changes",
+   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "flush"
+   ],
+   "wheres": [
+    "main#top > div.statline.wrap > div.dl \"427 → 0 tool schemas in prompt 96–99% pa\""
+   ]
+  },
+  {
+   "check": "flush",
+   "where": "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\"",
+   "msg": "its last line sits 0px above the lower edge of section#term, where the ground changes to section#math",
+   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "flush"
+   ],
+   "wheres": [
+    "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\""
+   ]
+  },
+  {
+   "check": "flush",
+   "where": "section#install > div.wrap > div.steps > div.step:nth-of-type(1) \"STEP 1 Exposure Point your MCP servers a\"",
+   "msg": "its last line sits 0px above the lower edge of section#install, where the ground changes to section#faq",
+   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
    "widths": [
     1440
    ],
    "from": "consistency",
    "ids": [
-    "scroll-reveal"
+    "flush"
    ],
    "wheres": [
-    "section#diagram > div.wrap > div.dg \"one script GitHub Postgres Code graph SS\""
+    "section#install > div.wrap > div.steps > div.step:nth-of-type(1) \"STEP 1 Exposure Point your MCP servers a\""
+   ]
+  },
+  {
+   "check": "fold-cut",
+   "where": "section#family > div.wrap > h2.sec-h \"The kit family\"",
+   "msg": "a 40px line is sliced by the bottom of the first screen (43px of it below the fold)",
+   "fix": "size the hero so the heading ends above the fold, or starts below it",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "fold-cut"
+   ],
+   "wheres": [
+    "section#family > div.wrap > h2.sec-h \"The kit family\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "main#top > section.hero.wrap \"Tool results, ready to stay out\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "main#top > section.hero.wrap \"Tool results, ready to stay out\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#family \"The kit family\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#family \"The kit family\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#work \"Built for real work\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#work \"Built for real work\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#term \"What a run actually looks like\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#term \"What a run actually looks like\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#math \"The honest math\"",
+   "msg": "pictures, effects and mocks cover 13% of this section; a feature section needs a visual (about 25% or more)",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#math \"The honest math\""
    ]
   },
   {
@@ -884,9 +1846,26 @@
    ]
   },
   {
+   "check": "no-visual",
+   "where": "section#install \"Ready to customize\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#install \"Ready to customize\""
+   ]
+  },
+  {
    "check": "text-only",
    "where": "section#faq \"Questions about pi-codemode-kit\"",
-   "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+   "msg": "the section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
    "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
    "widths": [
     1440,
@@ -901,273 +1880,59 @@
    ]
   },
   {
-   "check": "text-contrast",
-   "where": "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\"",
-   "msg": "body text in #5a5850 on #d3d2ce reads 4.71:1 (needs 7:1)",
-   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "check": "text-only",
+   "where": "main#top > div.ctaband \"Stop paying for results your agent never\"",
+   "msg": "the closing section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+   "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
    "widths": [
     1440,
     390
    ],
    "from": "consistency",
    "ids": [
-    "text-contrast"
+    "text-only"
    ],
    "wheres": [
-    "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\""
+    "main#top > div.ctaband \"Stop paying for results your agent never\""
    ]
   },
   {
-   "check": "text-contrast",
-   "where": "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted \"Fine for one to three calls where every \"",
-   "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1); 3 like it, like \"Provider-scale: one po\", \"Local agents that run \"",
-   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "check": "card-visual",
+   "where": "section#install > div.wrap > div.steps \"STEP 1 Exposure Point your MCP servers a\"",
+   "msg": "3 cards hold only text: no picture, icon, UI fragment or effect in any of them",
+   "fix": "give the cards a visual: an inset panel with a UI fragment, a photograph or real icons",
    "widths": [
     1440,
     390
    ],
    "from": "consistency",
    "ids": [
-    "text-contrast"
+    "card-visual"
    ],
    "wheres": [
-    "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted \"Fine for one to three calls where every \""
+    "section#install > div.wrap > div.steps \"STEP 1 Exposure Point your MCP servers a\""
    ]
   },
   {
-   "check": "section-gaps",
-   "where": "main#top > section.hero.hero--triptych / section#run",
-   "msg": "420px between these sections, +73% against the median 243px",
-   "fix": "use one gap between sections (all within 25% of each other)",
+   "check": "copy-headline",
+   "where": "main#top > section.hero.wrap > h1 \"Tool results, ready to stay out\"",
+   "msg": "\"Tool results, ready to stay out\" does not name what is sold (code mode tooling for coding agents, code, mode, tooling, from flags); only the line under it does",
+   "fix": "put the category noun in the h1 (and who it is for, or where), in 2 to 8 words",
    "widths": [
     1440
    ],
    "from": "consistency",
    "ids": [
-    "section-gaps"
+    "copy-headline"
    ],
    "wheres": [
-    "main#top > section.hero.hero--triptych / section#run"
+    "main#top > section.hero.wrap > h1 \"Tool results, ready to stay out\""
    ]
   },
-  {
-   "check": "section-gaps",
-   "where": "section#run / section#benefits",
-   "msg": "87px between these sections, -64% against the median 243px",
-   "fix": "use one gap between sections (all within 25% of each other)",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "section-gaps"
-   ],
-   "wheres": [
-    "section#run / section#benefits"
-   ]
-  },
-  {
-   "check": "section-gaps",
-   "where": "section#compare / section#install",
-   "msg": "536px between these sections, +121% against the median 243px",
-   "fix": "use one gap between sections (all within 25% of each other)",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "section-gaps"
-   ],
-   "wheres": [
-    "section#compare / section#install"
-   ]
-  },
-  {
-   "check": "section-height",
-   "where": "section#numbers \"The ledger is the proof. The honest math\"",
-   "msg": "the section's content does not fit it: its content is 161px taller than the section (scrollHeight 1061, clientHeight 900); its lowest content ends 1057px below its top, past 828px (the section less 72px of bottom padding) (SR-2)",
-   "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "section-height"
-   ],
-   "wheres": [
-    "section#numbers \"The ledger is the proof. The honest math\""
-   ]
-  },
-  {
-   "check": "section-height",
-   "where": "section#diagram \"One script across your MCP servers The s\"",
-   "msg": "the section's content does not fit it: its content is 424px taller than the section (scrollHeight 1324, clientHeight 900); its lowest content ends 1036px below its top, past 828px (the section less 72px of bottom padding); 7 parts lie outside the section's box (SR-2)",
-   "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "section-height"
-   ],
-   "wheres": [
-    "section#diagram \"One script across your MCP servers The s\""
-   ]
-  },
-  {
-   "check": "section-height",
-   "where": "section#run \"The script ledger, run by run Saved scri\"",
-   "msg": "the section's content does not fit it: its content is 30px taller than the section (scrollHeight 930, clientHeight 900); 5 parts lie outside the section's box (and 6 more like it: \"pi · saved scripts / evi\", \"1 · The scriptThe agent \", \"1 · The scriptThe agent \") (SR-2)",
-   "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
-   "widths": [
-    1440,
-    390
-   ],
-   "from": "consistency",
-   "ids": [
-    "section-height",
-    "screen-height"
-   ],
-   "wheres": [
-    "section#run \"The script ledger, run by run Saved scri\"",
-    "#run section.section \"The script ledger, run by run Sa\""
-   ]
-  },
-  {
-   "check": "one-section",
-   "where": "section#diagram \"One script across your MCP servers The s\"",
-   "msg": "the screen at scroll 3600px (stride 4) shows 325px of section 4 beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
-   "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "one-section"
-   ],
-   "wheres": [
-    "section#diagram \"One script across your MCP servers The s\"",
-    "section#diagram > div.wrap > div.panel \"This sweep ran live: 16 servers discover\""
-   ]
-  },
-  {
-   "check": "container-edges",
-   "where": "section#diagram > div.wrap > div.panel > p.t-small.muted \"This sweep ran live: 16 servers discover\"",
-   "msg": "1 text block starts on a left line at x 102, 22px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (SR-6)",
-   "fix": "start the text on the container's left, or on the one split line every split shares",
-   "widths": [
-    1440
-   ],
-   "from": "consistency",
-   "ids": [
-    "container-edges"
-   ],
-   "wheres": [
-    "section#diagram > div.wrap > div.panel > p.t-small.muted \"This sweep ran live: 16 servers discover\""
-   ]
-  },
-  {
-   "check": "menu-toggle",
-   "where": "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\"",
-   "msg": "the menu button keeps aria-expanded=\"false\" after a click: its state never changes (system.js flips it on .nav__toggle)",
-   "fix": "use the starter's button: <button class=\"nav__toggle\" type=\"button\" aria-expanded=\"false\" aria-label=\"Menu\">; system.js flips it",
-   "widths": [
-    390
-   ],
-   "from": "consistency",
-   "ids": [
-    "menu-toggle"
-   ],
-   "wheres": [
-    "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\""
-   ]
-  },
-  {
-   "check": "off-viewport",
-   "where": "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\"",
-   "msg": "at 320px wide it runs 18px past the screen's right edge (cut there: the page clips what runs past it)",
-   "fix": "keep it inside the screen at this width: let it shrink, wrap or stack",
-   "widths": [
-    320
-   ],
-   "from": "consistency",
-   "ids": [
-    "off-viewport"
-   ],
-   "wheres": [
-    "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\""
-   ]
-  },
-  {
-   "check": "neighbour",
-   "where": "#numbers section.section.mo-la \"The ledger is the proof. The hon\"",
-   "msg": "framed, 325px of #diagram section.section \"One script across your MCP serve\" shows",
-   "fix": "keep the next section's heading and picture out of this screen",
-   "widths": [
-    1440
-   ],
-   "from": "layout",
-   "ids": [
-    "neighbour"
-   ],
-   "wheres": [
-    "#numbers section.section.mo-la \"The ledger is the proof. The hon\""
-   ]
-  },
-  {
-   "check": "sparse",
-   "where": "#compare section.section \"Three ways to wire agents to MCP\"",
-   "msg": "its content fills 41% of its screen; merge it or give it its visual (0.55 is the aim)",
-   "fix": "fill the section or make it a screen shorter",
-   "widths": [
-    1440
-   ],
-   "from": "layout",
-   "ids": [
-    "sparse"
-   ],
-   "wheres": [
-    "#compare section.section \"Three ways to wire agents to MCP\""
-   ]
-  },
-  {
-   "check": "neighbour",
-   "where": "#benefits section.section \"Four changes for your MCP server\"",
-   "msg": "framed, 100px of #diagram section.section \"One script across your MCP serve\" shows",
-   "fix": "keep the next section's heading and picture out of this screen",
-   "widths": [
-    390
-   ],
-   "from": "layout",
-   "ids": [
-    "neighbour"
-   ],
-   "wheres": [
-    "#benefits section.section \"Four changes for your MCP server\""
-   ]
-  },
-  {
-   "check": "neighbour",
-   "where": "#install section.section \"Install pi-codemode-kit in two m\"",
-   "msg": "framed, 124px of #faq section.section.faq \"Questions about pi-codemode-kit \" shows",
-   "fix": "keep the next section's heading and picture out of this screen",
-   "widths": [
-    390
-   ],
-   "from": "layout",
-   "ids": [
-    "neighbour"
-   ],
-   "wheres": [
-    "#install section.section \"Install pi-codemode-kit in two m\""
-   ]
-  }
- ],
- "waived": [
   {
    "check": "copy-headings",
-   "where": "h2#run-h \"The script ledger, run by run\"",
-   "msg": "\"The script ledger, run by run\" names no product, part, place or section (4 headings like it; at most one brand line per page) (and 3 more like it: \"Four changes for your MC\", \"One script across your M\", \"The ledger is the proof.\")",
+   "where": "section#family > div.wrap > h2.sec-h \"The kit family\"",
+   "msg": "\"The kit family\" names no product, part, place or section (12 headings like it; at most one brand line per page) (and 11 more like it: \"run_saved_script\", \"secret-guard\", \"Built for real work\", \"Evidence chains\", ...)",
    "fix": "name the thing in every heading: the product, a part, the place or a section noun",
    "widths": [
     1440
@@ -1177,28 +1942,1093 @@
     "copy-headings"
    ],
    "wheres": [
-    "h2#run-h \"The script ledger, run by run\""
-   ],
-   "reason": "'The script ledger, run by run' names the section's own part (the script ledger); further renames lose the meaning"
+    "section#family > div.wrap > h2.sec-h \"The kit family\""
+   ]
   },
   {
-   "check": "hero-lines",
-   "where": "section.hero h1",
-   "msg": "the check fills the h1 to 34 characters (this hero's maxChars in heroes.json), not the page's own: it takes 3 lines at 390, 2 at most",
-   "fix": "the check fills the h1 to this hero's maxChars, not your own: take the next type pairing the deal printed (start.mjs); when the h1 is final and fits, waive it (target: section.hero h1)",
+   "check": "text-contrast",
+   "where": "header > div.wrap > a.logo > b \"-kit\"",
+   "msg": "a caption, label or muted line in #427bd4 on #ffffff reads 4.19:1 (needs 4.5:1)",
+   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-contrast"
+   ],
+   "wheres": [
+    "header > div.wrap > a.logo > b \"-kit\""
+   ]
+  },
+  {
+   "check": "text-contrast",
+   "where": "section#family > div.wrap > p.sec-sub \"Three extensions, each doing one job wit\"",
+   "msg": "body text in #6b6866 on #ffffff reads 5.53:1 (needs 7:1); 2 like it, like \"Ten recipes ship in th\"",
+   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-contrast"
+   ],
+   "wheres": [
+    "section#family > div.wrap > p.sec-sub \"Three extensions, each doing one job wit\""
+   ]
+  },
+  {
+   "check": "text-contrast",
+   "where": "div.wrap > div.term > pre > span.blu \"run_saved_script\"",
+   "msg": "a caption, label or muted line in #427bd4 on #f3f3f2 reads 3.77:1 (needs 4.5:1)",
+   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-contrast"
+   ],
+   "wheres": [
+    "div.wrap > div.term > pre > span.blu \"run_saved_script\""
+   ]
+  },
+  {
+   "check": "text-contrast",
+   "where": "div.wrap > div.term > pre > span.grn:nth-of-type(8) \"✓ kept out: 2,225 chars (92%)\"",
+   "msg": "body text in #3e7a31 on #f3f3f2 reads 4.69:1 (needs 7:1); 3 like it, like \"Copied: 3 extensions, \", \"OK config · OK 18/18 s\"",
+   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-contrast"
+   ],
+   "wheres": [
+    "div.wrap > div.term > pre > span.grn:nth-of-type(8) \"✓ kept out: 2,225 chars (92%)\""
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "section#faq / main#top > div.ctaband",
+   "msg": "170px between these sections, +110% against the median 81px of gaps at a change of ground",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "section#faq / main#top > div.ctaband"
+   ]
+  },
+  {
+   "check": "section-tile",
+   "where": "section#install \"Ready to customize\"",
+   "msg": "the section is 642px tall (0.71 screens at 1440x900), shorter than the screen: its tile (the screen from its top) shows 566px of it and 259px of the next section, its heading \"Questions about pi-codemode-ki\" on screen (and 2 more like it: \"Questions about pi-c\", \"Stop paying for resu\")",
+   "fix": "set every section after the hero to one screen or two (height: calc(var(--h,1) * 100vh)) and fit its content above --padb",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-tile"
+   ],
+   "wheres": [
+    "section#install \"Ready to customize\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "main#top > section.hero.wrap \"Tool results, ready to stay out\"",
+   "msg": "55% of the section is empty: 57% beside content that covers under half the container, in its 424px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "main#top > section.hero.wrap \"Tool results, ready to stay out\""
+   ]
+  },
+  {
+   "check": "hero-enter",
+   "where": "main#top > section.hero.wrap",
+   "msg": "the hero does not enter on load: no data-enter on the hero and no head line setting html.m-enter (motion.md, The hero's entrance)",
+   "fix": "put data-enter on the hero <section> and keep the head line from starter.html that sets html.m-enter",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "hero-enter"
+   ],
+   "wheres": [
+    "main#top > section.hero.wrap"
+   ]
+  },
+  {
+   "check": "moment-none",
+   "where": "(the page)",
+   "msg": "a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)",
+   "fix": "deal one (moments.mjs pick --page software) and mount it in its own section",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "moment-none"
+   ],
+   "wheres": [
+    "(the page)"
+   ]
+  },
+  {
+   "check": "hero-screen",
+   "where": "main#top > section.hero.wrap \"Tool results, ready to stay out Code Mod\"",
+   "msg": "the hero ends at 647px on a 900px screen, 253px above the fold: it ends at the fold, 1px either way (SR-1)",
+   "fix": "make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "hero-screen"
+   ],
+   "wheres": [
+    "main#top > section.hero.wrap \"Tool results, ready to stay out Code Mod\""
+   ]
+  },
+  {
+   "check": "hero-screen",
+   "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+   "msg": "213px of the next section shows on the first screen (from 687px on a 900px screen): nothing below the hero shows at load (SR-1)",
+   "fix": "end the hero at the fold so nothing of the next section shows at load (hero height: 100svh)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "hero-screen"
+   ],
+   "wheres": [
+    "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\"",
+   "msg": "the section is 83px tall (0.1 screens), 817px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+   "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height"
+   ],
+   "wheres": [
+    "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+   "msg": "the section is 121px tall (0.1 screens), 779px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+   "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height"
+   ],
+   "wheres": [
+    "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+    "main#top > div.ctaband \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "section#work \"Built for real work Ten recipes ship in \"",
+   "msg": "the section starts at 1317px, 417px below the screen grid (1 x 900px): sections start on whole screens (SR-2)",
+   "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height",
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "section#work \"Built for real work Ten recipes ship in \"",
+    "#work section \"Built for real work Ten recipes \""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "section#compare \"Three ways to wire agents to MCP tools P\"",
+   "msg": "the section starts at 3057px, 357px below the screen grid (3 x 900px): sections start on whole screens (and 8 more like it: \"Questions about pi-codem\", \"The honest math Two numb\", \"427 → 0tool schemas in p\") (SR-2)",
+   "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height",
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "section#compare \"Three ways to wire agents to MCP tools P\"",
+    "#compare section \"Three ways to wire agents to MCP\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "section#math \"The honest math Two numbers. Confusing t\"",
+   "msg": "the section's content does not fit it: its lowest content ends 559px below its top, past 506px (the section less 72px of bottom padding) (SR-2)",
+   "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height",
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "section#math \"The honest math Two numbers. Confusing t\"",
+    "#math section \"The honest math Two numbers. Con\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "section#term \"What a run actually looks like The ledge\"",
+   "msg": "the section's content does not fit it: its lowest content ends 483px below its top, past 433px (the section less 72px of bottom padding) (and 8 more like it: \"427 → 0tool schemas in p\", \"Questions about pi-codem\", \"Three ways to wire agent\") (SR-2)",
+   "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height",
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "section#term \"What a run actually looks like The ledge\"",
+    "#term section \"What a run actually looks like T\""
+   ]
+  },
+  {
+   "check": "one-section",
+   "where": "section#math > div.wrap > h2.sec-h \"The honest math\"",
+   "msg": "the screen at scroll 1974px (the top of section 5) shows 395px of section 6 and the heading of section 6 whole and the content of 2 sections, over 24px each beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+   "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section",
+    "neighbour"
+   ],
+   "wheres": [
+    "section#math > div.wrap > h2.sec-h \"The honest math\"",
+    "#math section \"The honest math Two numbers. Con\""
+   ]
+  },
+  {
+   "check": "one-section",
+   "where": "section#family \"The kit family Three extensions, each do\"",
+   "msg": "the screen at scroll 900px (stride 1) shows 342px of section 3 and the content of 2 sections, over 24px each beside section 4: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+   "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section",
+    "neighbour"
+   ],
+   "wheres": [
+    "section#family \"The kit family Three extensions, each do\"",
+    "#family section \"The kit family Three extensions,\""
+   ]
+  },
+  {
+   "check": "one-section",
+   "where": "section#install > div.wrap > h2.sec-h \"Ready to customize\"",
+   "msg": "the screen at scroll 3057px (the top of section 7) shows 326px of section 8 and the heading of section 8 whole and the content of 2 sections, over 24px each beside section 7: a screen shows one section (another may peek 8px, 24px WARN) (and 10 more like it: scroll 2479px, scroll 4272px, scroll 2700px) (SR-4)",
+   "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section",
+    "neighbour"
+   ],
+   "wheres": [
+    "section#install > div.wrap > h2.sec-h \"Ready to customize\"",
+    "#install section \"Ready to customize Four files la\""
+   ]
+  },
+  {
+   "check": "one-section",
+   "where": "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+   "msg": "a <div> sits directly in <main>: every part of <main> is a <section> (SR-4)",
+   "fix": "put every block of <main> in a <section>, and give a band its own section instead of a ground inside one",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section"
+   ],
+   "wheres": [
+    "main#top > div.statline.wrap \"427 → 0tool schemas in prompt 96–99%payl\"",
+    "main#top > div.ctaband \"Stop paying for results your agent never\"",
+    "main#top > div.statline.wrap > div.dl \"427 → 0tool schemas in prompt 96–99%payl\""
+   ]
+  },
+  {
+   "check": "one-heading",
+   "where": "section#work > div.wrap > h2.sec-h \"Built for real work\"",
+   "msg": "headings of two sections show whole on one screen at 25 of 88 scroll positions (28.4%; at scroll 600, 650, 700, 750px), here with \"The kit family\": at most 3% on a desktop (SR-5)",
+   "fix": "make the sections one screen tall so their headings sit a screen apart and two never share one",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-heading"
+   ],
+   "wheres": [
+    "section#work > div.wrap > h2.sec-h \"Built for real work\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "main#top > div.ctaband \"Stop paying for results your agent never\"",
+   "msg": "the content of section 10 runs 518px from the left and 518px from the right (read from its outermost blocks: no .wrap): the page's container starts at 190px; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+   "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "main#top > div.ctaband \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "section#faq \"Questions about pi-codemode-kit Does thi\"",
+   "msg": "the content of section 9 runs 310px from the left and 310px from the right: the page's container starts at 190px; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (and 11 more like it: \"427 → 0tool schemas in p\", \"pi-codemode-kit The kitR\", \"Tool results, ready to s\") (SR-6)",
+   "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "section#faq \"Questions about pi-codemode-kit Does thi\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "header \"pi-codemode-kit The kitReal workThe math\"",
+   "msg": "a <header> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+   "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "header \"pi-codemode-kit The kitReal workThe math\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\"",
+   "msg": "a <footer> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (and 3 more like it: \"Tool results, ready to s\", \"427 → 0tool schemas in p\", \"Stop paying for results \") (SR-6)",
+   "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "footer \"⚡ pi-codemode-kit · MIT github.com/Mnsta\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "main#top > div.ctaband > h2 \"Stop paying for results your agent never\"",
+   "msg": "\"Stop paying for results your age\" runs 332-1108px, outside the container lines of section 10 at 518-922px: full width is for background layers and grounds only (SR-6)",
+   "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "main#top > div.ctaband > h2 \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "section#compare > div.wrap > p.sec-sub \"Pick by where your agent runs.\"",
+   "msg": "1 text block starts on a left line at x 613, 423px from the container's left: text starts on the container's left, or on one split line (x 642, 732, 822) (and 24 more like it: x 605, \"The kit family\", x 580) (SR-6)",
+   "fix": "start the text on the container's left, or on the one split line every split shares",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "section#compare > div.wrap > p.sec-sub \"Pick by where your agent runs.\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\"",
+   "msg": "a box over half the container wide runs 290-1150px, not on the container's lines at 190-1250px (and 8 more like it: \"install $ git clone gith\", \"Evidence chains Graph se\", \"Raw MCP tool callsHosted\") (SR-6)",
+   "fix": "run the picture or box from the container's left line to its right line, or put it in a row or a split",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "section#term > div.wrap > div.term \"run_saved_script · evidence-chain run_sa\""
+   ]
+  },
+  {
+   "check": "row-lines",
+   "where": "section#work > div.wrap > div.caps \"Evidence chains Graph search → callers →\"",
+   "msg": "a row of 3 items: its first item starts at 215px, the container's left line at 190px; its last item ends at 1225px, the container's right line at 1250px (2px either way) (SR-7)",
+   "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "section#work > div.wrap > div.caps \"Evidence chains Graph search → callers →\""
+   ]
+  },
+  {
+   "check": "row-lines",
+   "where": "section#family > div.wrap > div.cards3 \"run_saved_scriptCORE Saved bulk scripts \"",
+   "msg": "a row of 3 items: its first item starts at 214px, the container's left line at 190px; its last item ends at 1226px, the container's right line at 1250px (2px either way) (SR-7)",
+   "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "section#family > div.wrap > div.cards3 \"run_saved_scriptCORE Saved bulk scripts \""
+   ]
+  },
+  {
+   "check": "row-lines",
+   "where": "section#math > div.wrap > div.math \"Per bulk step, 85–91% of tool payload ne\"",
+   "msg": "a row of 2 items: its first item starts at 214px, the container's left line at 190px; its last item ends at 1226px, the container's right line at 1250px (2px either way) (and 1 more like it: \"STEP 1ExposurePoint your\") (SR-7)",
+   "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "section#math > div.wrap > div.math \"Per bulk step, 85–91% of tool payload ne\""
+   ]
+  },
+  {
+   "check": "row-lines",
+   "where": "main#top > div.ctaband > h2 \"Stop paying for results your agent never\"",
+   "msg": "\"Stop paying for results your age\" ends at 1108px, past the container's right line at 922px (SR-7)",
+   "fix": "end it at the container's right line",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "main#top > div.ctaband > h2 \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "flush",
+   "where": "section#install > div.wrap > div.steps > div.step:nth-of-type(3) \"STEP 3 Bulk work Ask for anything with f\"",
+   "msg": "its last line sits 0px above the lower edge of section#install, where the ground changes to section#faq",
+   "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "flush"
+   ],
+   "wheres": [
+    "section#install > div.wrap > div.steps > div.step:nth-of-type(3) \"STEP 3 Bulk work Ask for anything with f\""
+   ]
+  },
+  {
+   "check": "cut-text",
+   "where": "section#term > div.wrap > div.term > pre \"run_saved_script { \"name\": \"evidence-cha\"",
+   "msg": "cut 285px at the right by the overflow of section#term > div.wrap > div.term (and 1 more like it: \"· logged, append-only\")",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "section#term > div.wrap > div.term > pre \"run_saved_script { \"name\": \"evidence-cha\""
+   ]
+  },
+  {
+   "check": "cut-text",
+   "where": "section#install > div.wrap > div.term > pre \"$ git clone github.com/Mnstanchev/pi-cod\"",
+   "msg": "cut 87px at the right by the overflow of section#install > div.wrap > div.term (and 1 more like it: \"OK config · OK 18/18 ser\")",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "section#install > div.wrap > div.term > pre \"$ git clone github.com/Mnstanchev/pi-cod\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "main#top > div.statline.wrap \"427 → 0 tool schemas in prompt 96–99% pa\""
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "main#top > section.hero.wrap / main#top > div.statline.wrap",
+   "msg": "95px between these sections, +61% against the median 59px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "main#top > section.hero.wrap / main#top > div.statline.wrap"
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "main#top > div.ctaband / footer",
+   "msg": "98px between these sections, +66% against the median 59px of gaps at a change of ground",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "main#top > div.ctaband / footer"
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work h3 \"Evidence chains\"",
+   "msg": "starts at x 241; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work h3 \"Evidence chains\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work p \"Graph search → callers → source \"",
+   "msg": "starts at x 241; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work p \"Graph search → callers → source \""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work h3 \"GitHub triage\"",
+   "msg": "starts at x 914.3; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work h3 \"GitHub triage\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work p \"Five repos of issues in parallel\"",
+   "msg": "starts at x 914.3; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work p \"Five repos of issues in parallel\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work h3 \"Fleet sweeps\"",
+   "msg": "starts at x 241; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work h3 \"Fleet sweeps\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work p \"Every MCP server discovered and \"",
+   "msg": "starts at x 241; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work p \"Every MCP server discovered and \""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work h3 \"Design research\"",
+   "msg": "starts at x 914.3; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work h3 \"Design research\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#work p \"Vibe-search N reference sites, p\"",
+   "msg": "starts at x 914.3; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#work p \"Vibe-search N reference sites, p\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#math p.statement \"Per bulk step, 85–91% of tool pa\"",
+   "msg": "starts at x 214; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#math p.statement \"Per bulk step, 85–91% of tool pa\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#math p \"End to end, about half the cost \"",
+   "msg": "starts at x 214; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#math p \"End to end, about half the cost \""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "#math p \"The \"99%\" you've seen elsewhere \"",
+   "msg": "starts at x 214; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "#math p \"The \"99%\" you've seen elsewhere \""
+   ]
+  },
+  {
+   "check": "spill",
+   "where": "div.ctaband h2 \"Stop paying for results your age\"",
+   "msg": "x 24 to 1416, the page runs 190 to 1250",
+   "fix": "keep it inside the .wrap; nothing past the right edge",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "spill"
+   ],
+   "wheres": [
+    "div.ctaband h2 \"Stop paying for results your age\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "footer span \"⚡ pi-codemode-kit · MIT\"",
+   "msg": "starts at x 214; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "footer span \"⚡ pi-codemode-kit · MIT\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "footer span \"github.com/Mnstanchev/pi-codemod\"",
+   "msg": "starts at x 481.6; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "footer span \"github.com/Mnstanchev/pi-codemod\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "footer span \"Every number on this page comes \"",
+   "msg": "starts at x 851.6; the lines are 190 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "footer span \"Every number on this page comes \""
+   ]
+  },
+  {
+   "check": "screen-short",
+   "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+   "msg": "572px tall; one screen under the nav is 900px",
+   "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "screen-short"
+   ],
+   "wheres": [
+    "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
+   ]
+  },
+  {
+   "check": "neighbour",
+   "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+   "msg": "framed, 16px of #family section \"The kit family Three extensions,\" shows",
+   "fix": "keep the next section's heading and picture out of this screen",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "neighbour"
+   ],
+   "wheres": [
+    "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
+   ]
+  },
+  {
+   "check": "screen-short",
+   "where": "#family section \"The kit family Three extensions,\"",
+   "msg": "509px tall; one screen under the nav is 900px",
+   "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "#family section \"The kit family Three extensions,\""
+   ]
+  },
+  {
+   "check": "neighbour",
+   "where": "#work section \"Built for real work Ten recipes \"",
+   "msg": "framed, 64px of #term section \"What a run actually looks like T\" shows",
+   "fix": "keep the next section's heading and picture out of this screen",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "neighbour"
+   ],
+   "wheres": [
+    "#work section \"Built for real work Ten recipes \""
+   ]
+  },
+  {
+   "check": "neighbour",
+   "where": "#term section \"What a run actually looks like T\"",
+   "msg": "framed, 185px of #math section \"The honest math Two numbers. Con\" shows",
+   "fix": "keep the next section's heading and picture out of this screen",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "neighbour"
+   ],
+   "wheres": [
+    "#term section \"What a run actually looks like T\""
+   ]
+  },
+  {
+   "check": "neighbour",
+   "where": "#compare section \"Three ways to wire agents to MCP\"",
+   "msg": "framed, 75px of #install section \"Ready to customize Four files la\" shows",
+   "fix": "keep the next section's heading and picture out of this screen",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "neighbour"
+   ],
+   "wheres": [
+    "#compare section \"Three ways to wire agents to MCP\""
+   ]
+  },
+  {
+   "check": "screen-short",
+   "where": "#install section \"Ready to customize Four files la\"",
+   "msg": "642px tall; one screen under the nav is 900px",
+   "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "#install section \"Ready to customize Four files la\""
+   ]
+  },
+  {
+   "check": "screen-short",
+   "where": "#faq section \"Questions about pi-codemode-kit \"",
+   "msg": "538px tall; one screen under the nav is 900px",
+   "fix": "make the section one full screen (--h: 1, layout-v4.md section 2)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "screen-short",
+    "screen-height"
+   ],
+   "wheres": [
+    "#faq section \"Questions about pi-codemode-kit \""
+   ]
+  },
+  {
+   "check": "hero-fold",
+   "where": "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \"",
+   "msg": "starts at y 75, not under the nav",
+   "fix": "the hero fills the first screen alone, its button inside it",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "hero-fold"
+   ],
+   "wheres": [
+    "section.hero.wrap section.hero.wrap \"Tool results, ready to stay out \""
+   ]
+  },
+  {
+   "check": "hero-fold",
+   "where": "#family section \"The kit family Three extensions,\"",
+   "msg": "shows on the first screen from y 884",
+   "fix": "the hero fills the first screen alone, its button inside it",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "hero-fold"
+   ],
+   "wheres": [
+    "#family section \"The kit family Three extensions,\""
+   ]
+  },
+  {
+   "check": "bleed-one-side",
+   "where": "#compare table \"Raw MCP tool callsHosted gateway\"",
+   "msg": "runs from x 31 out to the right viewport edge; the left side stays at 0",
+   "fix": "bleed the visual to both edges or keep it on the .wrap lines",
    "widths": [
     390
    ],
    "from": "layout",
    "ids": [
-    "hero-lines"
+    "bleed-one-side"
    ],
    "wheres": [
-    "section.hero h1"
-   ],
-   "reason": "h1 final: category+buyer naming required by copy rules; reads two lines at 390 in the triptych column"
+    "#compare table \"Raw MCP tool callsHosted gateway\""
+   ]
   }
  ],
- "warnCount": 32,
- "at": "2026-11-27T18:31:18.856Z"
+ "waived": [],
+ "warnCount": 23,
+ "at": "2026-11-27T19:37:05.973Z",
+ "openTold": true
 }
