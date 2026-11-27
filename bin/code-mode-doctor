@@ -13,7 +13,7 @@ descs=$(grep -c '"description"' "$MCP")
 echo "$descs/18 servers described"
 docker_entries=$(grep -c '"command": "docker"' "$MCP" || true)
 kiri_entries=$(grep -c -- '"--context"' "$MCP" || true)
-[ "$docker_entries" -eq "$kiri_entries" ] && echo "OK all $docker_entries docker MCP entries use --context kiri" || echo "FAIL $kiri_entries/$docker_entries docker entries use kiri — Docker Desktop leak"
+[ "$docker_entries" -eq "$kiri_entries" ] && echo "OK all $docker_entries docker MCP entries use --context <your-docker-context>" || echo "FAIL $kiri_entries/$docker_entries docker entries use kiri — Docker Desktop leak"
 grep -q '"codemode"' "$SETT" && echo "OK codemode settings knob present" || echo "FAIL codemode knob missing"
 grep -q 'defaultTools.*codemode\|"+codemode"' "$SETT" && echo "OK codemode in defaultTools" || echo "FAIL codemode not in defaultTools"
 vr=$(grep -c "^## R" "$SKILL")
