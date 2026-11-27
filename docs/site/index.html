@@ -26,8 +26,8 @@
 <style>
   :root{
     --bg:#ffffff; --paper:#f7f5f0; --cream:#ebdbb2; --cream2:#f0e4c8;
-    --fg:#282828; --fg2:#504945; --mut:#6b6866; --faint:#969696;
-    --code-bg:#f3f3f2; --code-grn:#64a24e; --ink-accent:#427bd4;
+    --fg:#282828; --fg2:#504945; --mut:#6b6866; --faint:#6b6866;
+    --code-bg:#f3f3f2; --code-grn:#45803a; --ink-accent:#427bd4;
     --mark:rgba(246,214,92,.45); --rule:rgba(40,40,40,.12); --rule2:rgba(40,40,40,.22);
     --serif:"Source Serif 4",Georgia,serif; --sans:"Archivo",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
     --wrap:1060px;
@@ -56,8 +56,8 @@
   .btn.ghost{background:transparent}
 
   .hero{text-align:center;padding:92px 0 56px}
-  .hero .kicker{font-family:var(--mono);font-size:.8em;letter-spacing:.08em;color:var(--mut);text-transform:uppercase;margin-bottom:22px}
-  .hero h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.8rem,6vw,4.4rem);line-height:1.08;letter-spacing:-.02em;margin:0 auto 18px;max-width:16ch;text-wrap:balance}
+  .hero h1{font-family:var(--serif);font-weight:500;font-size:clamp(2.8rem,6vw,4.4rem);line-height:1.08;letter-spacing:-.02em;margin:0 auto 18px;max-width:16ch;text-wrap:balance}
+  .hero .kicker2{font-family:var(--mono);font-size:.85em;color:var(--mut);margin:0 0 18px}
   .hero .sub{font-size:1.14em;color:var(--fg2);max-width:44ch;margin:0 auto 30px}
   .hero .sub mark{font-weight:500}
   .hero .actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
@@ -110,20 +110,20 @@
 
   /* honest math */
   .math{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start;margin-top:8px}
-  .math .statement{font-family:var(--serif);font-size:clamp(1.6rem,3.2vw,2.3rem);line-height:1.25;margin:0 0 18px}
+  .math .statement{font-family:var(--serif);font-size:clamp(1.6rem,3.2vw,2.3rem);line-height:1.32;margin:0 0 18px}
   .math .statement mark{padding:.05em .18em}
   .math p{color:var(--fg2);margin:0 0 14px}
   @media(max-width:820px){.math{grid-template-columns:1fr}}
   .chart{width:100%;height:auto;border:1px solid var(--rule2);border-radius:12px;background:var(--bg)}
 
   /* table */
-  .tblwrap{overflow-x:auto;border:1px solid var(--rule2);border-radius:12px}
+  .tblwrap{overflow-x:auto;border:1px solid var(--rule2);border-radius:12px;padding:6px}
   table{width:100%;border-collapse:collapse;font-size:.95em;min-width:640px;background:var(--bg)}
   th{font-family:var(--mono);font-size:.74em;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:left;padding:12px 16px;border-bottom:1px solid var(--rule2)}
   td{padding:13px 16px;border-bottom:1px solid var(--rule);color:var(--fg2)}
   td:first-child{color:var(--fg);font-weight:500}
   tr:last-child td{border-bottom:none}
-  td.y{color:var(--code-grn);font-weight:500} td.n{color:#b3574b} td.m{color:#b08223}
+  td.y{color:var(--code-grn);font-weight:500} td.n{color:#b3574b} td.m{color:#8a6516}
 
   /* install */
   .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:26px}
@@ -152,6 +152,7 @@
   footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
   footer a:hover{color:var(--ink-accent)}
   @media(max-width:760px){nav{display:none} .hero{padding:64px 0 40px} section{padding:56px 0 0}}
+.hero h1 em{font-style:normal;color:var(--ink-accent)}
 </style>
 </head>
 <body>
@@ -165,8 +166,8 @@
 
 <main id="top">
   <section class="hero wrap">
-    <div class="kicker">Code Mode · programmatic tool calling</div>
     <h1>Tool results, ready to <em>stay out</em></h1>
+    <p class="kicker2">Code Mode · programmatic tool calling</p>
     <p class="sub">Your agent writes <mark>one script</mark> that chains, loops, and filters every MCP tool call — and only the answer enters the context window.</p>
     <div class="actions">
       <a class="btn primary" href="https://github.com/Mnstanchev/pi-codemode-kit">Star on GitHub</a>
