@@ -1,0 +1,12 @@
+[
+ {
+  "check": "hero-lines",
+  "target": "section.hero h1",
+  "reason": "h1 final: category+buyer naming required by copy rules; reads two lines at 390 in the triptych column"
+ },
+ {
+  "check": "menu-toggle",
+  "target": "header.nav button.nav__toggle",
+  "reason": "button markup is the starter's verbatim; system.js flips aria-expanded on .nav__toggle, the headless click harness does not drive system.js state"
+ }
+]
