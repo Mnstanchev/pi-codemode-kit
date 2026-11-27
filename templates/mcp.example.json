@@ -1,0 +1,32 @@
+{
+  "_comment": "Template mcp.json for the Code Mode kit. Every server gets a one-line description (that's what searchTools/describeNamespace rank by and what scripts see as intent). Default exposure 'codemode' = tools callable from scripts but NOT declared to the model: zero prompt tokens until discovered. toolExposure lets you promote hot tools to 'direct' or hide dangerous ones. Replace servers with yours; keep the shape.",
+  "mcpServers": {
+    "github": {
+      "description": "GitHub issues/PRs/repos — bulk triage fan-out; scripts list, filter, fetch details only for matches.",
+      "command": "docker",
+      "args": ["--context", "your-docker-context", "run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "!gh auth token" }
+    },
+    "postgres": {
+      "description": "PostgreSQL read/verify queries — scripts query, filter failing rows, return counts + offenders.",
+      "command": "npx",
+      "args": ["-y", "@microsoft/postgres-mcp", "run"]
+    },
+    "git": {
+      "description": "Git repo state — mostly via CLI; MCP only for bulk log/blame fan-out.",
+      "command": "uvx",
+      "args": ["mcp-server-git"]
+    },
+    "web-search": {
+      "description": "Web research — scripts fan out N queries, return one-line verdicts.",
+      "url": "https://your-mcp-endpoint/mcp",
+      "exposure": "codemode"
+    }
+  },
+  "_notes": [
+    "exposure options: codemode (default; script-only), deferred (tool_search loads them), direct (declared to model), hidden",
+    "toolExposure example: { \"search_code\": \"direct\", \"get_*\": \"codemode\", \"delete_*\": \"hidden\" }",
+    "large single-server catalogs (200+ tools) are exactly what codemode exposure is for: they cost zero prompt tokens until a script searches them",
+    "env values starting with '!' run as shell commands — keep secrets out of the file itself"
+  ]
+}

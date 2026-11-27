@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# install.sh — copies the pi-codemode-kit into your pi agent directory.
+# Never edits your config files: it prints the snippets to add instead.
+set -euo pipefail
+PI_DIR="${PI_DIR:-$HOME/.pi/agent}"
+KIT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+[ -d "$PI_DIR" ] || { echo "pi agent dir not found at $PI_DIR (set PI_DIR to override)"; exit 1; }
+
+mkdir -p "$PI_DIR/extensions" "$PI_DIR/skills" "$PI_DIR/bin"
+cp "$KIT_DIR/extensions/saved-runner.ts"      "$PI_DIR/extensions/"
+cp "$KIT_DIR/extensions/codemode-savings.ts"  "$PI_DIR/extensions/"
+cp "$KIT_DIR/extensions/secret-guard.ts"      "$PI_DIR/extensions/"
+cp -r "$KIT_DIR/skills/code-mode-recipes"     "$PI_DIR/skills/"
+cp -r "$KIT_DIR/skills/code-mode-saved"       "$PI_DIR/skills/"
+cp "$KIT_DIR/bin/code-mode-doctor"            "$PI_DIR/bin/"
+chmod +x "$PI_DIR/bin/code-mode-doctor"
+
+echo "Copied: 3 extensions, 2 skills, doctor -> $PI_DIR"
+echo
+echo "Next steps:"
+echo "1. Make sure codemode is enabled in $PI_DIR/settings.json:"
+cat <<'EOF'
+   "defaultTools": ["+codemode"],
+   "codemode": { "inlineBudget": 1500 },
+EOF
+echo "2. (optional) Point MCP servers at codemode exposure — see templates/mcp.example.json"
+echo "3. Paste templates/AGENTS-rubric.md into your AGENTS.md  <- highest leverage"
+echo "4. Start a new pi session and run: $PI_DIR/bin/code-mode-doctor"
