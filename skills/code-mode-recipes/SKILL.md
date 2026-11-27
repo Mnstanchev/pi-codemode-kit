@@ -1,6 +1,6 @@
 ---
 name: code-mode-recipes
-description: Tested codemode/ctx_batch script skeletons for bulk work. Use whenever a task hits the AGENTS.md Code Mode rubric (fan-out, loops, >10 items, large results) — copy and adapt a recipe instead of writing a script from scratch. Triggers: codemode script, bulk, fan-out, loop over issues/pages/rows/hosts, evidence chain, triage.
+description: "Tested codemode/ctx_batch script skeletons for bulk work. Use whenever a task hits the AGENTS.md Code Mode rubric (fan-out, loops, >10 items, large results) — copy and adapt a recipe instead of writing a script from scratch. Triggers: codemode script, bulk, fan-out, loop over issues/pages/rows/hosts, evidence chain, triage."
 ---
 
 # Code Mode recipes (pi codemode)
@@ -38,7 +38,7 @@ return {
 
 ## R2 — postgres query → filter → counts
 
-Verified live 2026-11-27 (profile `<profile>` → Kiri container <host:port>, db <your-db>; 6k+ rows, 2 queries + parse + counts in one script).
+Verified live 2026-11-27 (profile `stankov` → Kiri container stankov-postgres-1:5499, db stankov_t_main_warehouse; 6288 products, 2 queries + parse + counts in one script).
 
 Setup once per stack: `npx -y @microsoft/postgres-mcp connection add <name> "postgresql://<user>@<host>:<port>/<db>"` then `connection set-password <name>` (password goes to macOS Keychain; the MCP server picks up `~/.postgres-mcp/connections.yaml` on its own — no mcp.json edit).
 
@@ -89,7 +89,7 @@ Verified live 2026-11-26. Tool name is `ssh_execute` (the `execute` shorthand fa
 
 ```js
 const cmds = ["systemctl --failed --no-pager", "df -h / | tail -1", "journalctl -p err -n 5 --no-pager"];
-const out = await Promise.allSettled(cmds.map(c => tools.mcp__<ssh-server>({ tool: "ssh_execute", args: { command: c } })));
+const out = await Promise.allSettled(cmds.map(c => tools.mcp__dikrasin_ssh({ tool: "ssh_execute", args: { command: c } })));
 return out.map((r, i) => ({ cmd: cmds[i],
   verdict: r.status === "fulfilled" ? String(r.value).replace(/\s+/g, " ").slice(0, 160) : "ERR " + String(r.reason).slice(0, 100) }));
 ```
@@ -97,7 +97,7 @@ return out.map((r, i) => ({ cmd: cmds[i],
 ## R5 — session-start prefetch (skip later discovery lookups)
 
 ```js
-const namespaces = ["mcp__github", "mcp__postgres", "mcp__codebase_memory_mcp", "mcp__<ssh-server>"];
+const namespaces = ["mcp__github", "mcp__postgres", "mcp__codebase_memory_mcp", "mcp__dikrasin_ssh"];
 const descs = await Promise.allSettled(namespaces.map(n => describeNamespace(n)));
 const brief = Object.fromEntries(descs.map((d, i) => [namespaces[i],
   d.status === "fulfilled" ? { tools: (d.value?.tools || []).slice(0, 25) } : "unavailable"])); // tools are plain name strings
@@ -118,7 +118,7 @@ const kept = items.filter((_, i) => verdicts[i].answers?.keep?.probability > 0.8
 return { scanned: items.length, kept: kept.slice(0, 5) };  // model reads 5 items, not N
 ```
 
-Verified live: R1 (77.9% char reduction, live evidence chain), R2 (2026-11-27, <profile> profile: connect → 2 queries → parse → counts, one script), R3 (2026-11-27, 5-repo issue fan-out via Kiri github server), R4 (SSH probe verified live, verdicts only), R5 (4 namespaces cached in 0.3s), R6 (classifier triage 0.96/0.01/0.95 on 3 items), R8 (2026-11-27, 3 inspo vibe-searches in one script, 3.8s).
+Verified live: R1 (77.9% char reduction, Dikrasin.bg evidence chain), R2 (2026-11-27, stankov profile: connect → 2 queries → parse → counts, one script), R3 (2026-11-27, 5-repo issue fan-out via Kiri github server), R4 (production SSH probe: 2 commands, verdicts only), R5 (4 namespaces cached in 0.3s), R6 (classifier triage 0.96/0.01/0.95 on 3 items), R8 (2026-11-27, 3 inspo vibe-searches in one script, 3.8s).
 
 ## R7 — Orca coordinator repo sweep (bash-side, 11 repos in one round-trip)
 

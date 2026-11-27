@@ -1,6 +1,6 @@
 ---
 name: code-mode-saved
-description: Library of WORKING codemode scripts saved from real runs (Coral/agent-swarm practice). Before writing a new codemode script for a recurring task, check here first — call the saved script's code as-is, adjusting only its parameters. After a codemode script works and the task recurs, append it here. Triggers: recurring task, same script as last time, saved script, don't rewrite.
+description: "Library of WORKING codemode scripts saved from real runs (Coral/agent-swarm practice). Before writing a new codemode script for a recurring task, check here first — call the saved script's code as-is, adjusting only its parameters. After a codemode script works and the task recurs, append it here. Triggers: recurring task, same script as last time, saved script, don't rewrite."
 ---
 
 # Saved codemode scripts (working instances, not templates)
@@ -38,7 +38,7 @@ Works as of 2026-11-26. Quirks: `describeNamespace().tools` is an array of plain
 
 ```js
 // @options: {"max_output_tokens": 800, "timeout_ms": 60000}
-const namespaces = ["mcp__github", "mcp__postgres", "mcp__codebase_memory_mcp", "mcp__<ssh-server1>"];
+const namespaces = ["mcp__github", "mcp__postgres", "mcp__codebase_memory_mcp", "mcp__dikrasin_ssh"];
 const descs = await Promise.allSettled(namespaces.map(n => describeNamespace(n)));
 const brief = Object.fromEntries(descs.map((d, i) => [namespaces[i],
   d.status === "fulfilled" ? { tools: (d.value?.tools || []).slice(0, 25) } : "unavailable"]));
