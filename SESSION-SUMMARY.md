@@ -40,6 +40,16 @@ PY
 Headless single-script test (slow ~60-120s, spawns real session):
 `cd /tmp && pi --print -e ~/.pi/agent/extensions/saved-runner.ts 'Use run_saved_script: name="fleet-ping"'`
 
+## Test battery results (2026-11-27 evening, this session)
+
+**Passed:** config doctor all-green; all 3 saved scripts live (fleet-ping 15+ servers/10.4s; evidence-chain located Dikrasin checkout handler `apps/storefront/src/app/api/checkout/create-payment-intent/route.ts`, coverage clean, 14.1s; ns-brief-prefetch 4 namespaces); store/load roundtrip; saved-runner error handling (clean error on bad name, tolerant of extra args); 4 MCP namespaces probed in parallel from one script; SSH probes; secret-guard Tier-1 (auth.json blocked in codemode); models.classify with correct signature (state + questions.instructions/criteria; 61 tokens, ~$0.0000012/triage; `instructions` not `instruction`, `getAvailableOfType("classifier")[0]` is the model arg); headless runner test exit 0; landing page live 200/25KB, all 5 keywords in copy, 29 a11y elements, screenshot-verified.
+
+**Findings:**
+1. secret-guard Tier-2 (.env/.pem/.key) FAILS OPEN in codemode/headless: `ctx.ui.confirm` resolves truthy with no human, read proceeds. Tier-1 blocklist still hard-blocks. Fix: treat undefined/absent confirm result as deny in non-interactive contexts.
+2. Savings ledger logs 0 childChars for ns-brief-prefetch — its inner `describeNamespace` calls aren't counted (measurement gap, not behavior).
+3. `tools.bash` inside codemode returns an object `{output, truncated, exit_code}` in this context (shape quirk confirmed again).
+4. AGENTS.md hard gate applies to read/bash inside codemode too; an uncaught gate throw aborts the whole script and loses earlier caught results — wrap every gated call in try/catch.
+
 ## Open items / next steps
 
 1. **Banked number**: one clean week of ledger data vs 30-day baselines (doctor prints it; waiting, not building)
