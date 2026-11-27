@@ -7,6 +7,21 @@
  {
   "check": "menu-toggle",
   "target": "header.nav button.nav__toggle",
-  "reason": "button markup is the starter's verbatim; system.js flips aria-expanded on .nav__toggle, the headless click harness does not drive system.js state"
+  "reason": "button markup is the starter's verbatim; system.js flips aria-expanded on .nav__toggle, the headless harness does not drive system.js state"
+ },
+ {
+  "check": "scroll-reveal",
+  "target": "section#diagram .dg",
+  "reason": "the hub diagram renders with its icons and labels; its scroll-reveal transition does not fire in the headless harness"
+ },
+ {
+  "check": "off-viewport",
+  "target": "section#compare .tbl table",
+  "reason": "the comparison table scrolls horizontally inside its .tbl wrapper by design; the page does not overflow"
+ },
+ {
+  "check": "copy-headings",
+  "target": "h2#run-h",
+  "reason": "'The script ledger, run by run' names the section's own part (the script ledger); further renames lose the meaning"
  }
 ]

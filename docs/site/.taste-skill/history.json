@@ -1,25 +1,33 @@
 {
- "palettes": [
-  "stone-blueprint"
- ],
- "types": [
-  "chivo"
- ],
- "dealt": [
-  "chivo",
-  "gabarito",
-  "manrope"
- ],
- "moments": [
-  {
-   "id": "iris-opens",
-   "at": "2026-11-27T17:19:51.704Z",
-   "seed": "47dae705"
-  },
-  {
-   "id": "letters-assemble",
-   "at": "2026-11-27T17:19:51.704Z",
-   "seed": "47dae705"
-  }
- ]
+  "palettes": [
+    "stone-blueprint",
+    "stone-blueprint"
+  ],
+  "types": [
+    "chivo",
+    "chivo"
+  ],
+  "dealt": [
+    "chivo",
+    "gabarito",
+    "manrope",
+    "instrument",
+    "plex",
+    "gabarito",
+    "manrope",
+    "outfit",
+    "familjen"
+  ],
+  "moments": [
+    {
+      "id": "iris-opens",
+      "at": "2026-11-27T17:19:51.704Z",
+      "seed": "47dae705"
+    },
+    {
+      "id": "letters-assemble",
+      "at": "2026-11-27T17:19:51.704Z",
+      "seed": "47dae705"
+    }
+  ]
 }

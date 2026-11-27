@@ -1,16 +1,46 @@
 {
  "page": "/Users/stanchito/pi-codemode-kit/docs/site/index.html",
  "url": "http://127.0.0.1:5200/index.html",
- "at": "2026-11-27T17:35:56.247Z",
+ "at": "2026-11-27T18:26:50.954Z",
  "out": "/Users/stanchito/pi-codemode-kit/docs/site/.taste-skill/gate/consistency",
  "widths": [
   {
    "width": 1440,
    "height": 900,
-   "screens": 13,
+   "screens": 11,
    "held": 0,
    "errors": [],
    "findings": [
+    {
+     "check": "flush",
+     "sev": "FAIL",
+     "sel": "section#diagram > div.wrap > div.panel",
+     "text": "This sweep ran live: 16 servers discovered, 7 pi",
+     "msg": "section#diagram and section#numbers run together: -323px between their content, on one ground",
+     "stop": 5,
+     "crop": "1440-19-flush.jpg",
+     "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)"
+    },
+    {
+     "check": "flush",
+     "sev": "FAIL",
+     "sel": "div.wrap > div.grid > div.span-6:nth-of-type(1) > p:nth-of-type(4)",
+     "text": "The kit measures both, on your workspace, from t",
+     "msg": "section#numbers and section#compare run together: -40px between their content, on one ground",
+     "stop": 5,
+     "crop": "1440-20-flush.jpg",
+     "fix": "give the section its padding at the edge where the ground changes (the closing call keeps a clear gap above the footer)"
+    },
+    {
+     "check": "overlap-text",
+     "sev": "FAIL",
+     "sel": "h2#cmp-h",
+     "text": "Three ways to wire agents to MCP tools",
+     "msg": "lies over the text \"Per bulk step, 85–91% of tool payload ne\" (div.span-6:nth-of-type(1) > p:nth-of-type(3))",
+     "stop": 5,
+     "crop": "1440-21-overlap-text.jpg",
+     "fix": "move the box off the text (or the text off the box)"
+    },
     {
      "check": "cut-text",
      "sev": "FAIL",
@@ -22,212 +52,134 @@
      "fix": "give the text room: no overflow clipping a line, no line past its box"
     },
     {
-     "check": "cut-text",
+     "check": "scroll-reveal",
      "sev": "FAIL",
-     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed",
-     "text": "git clone github.com/Mnstanchev/pi-codemode-kit ",
-     "msg": "cut 257px at the right by the overflow of div.grid > div.span-8 > div.ui.ui-panel > div.ui-term__screen",
-     "stop": 9,
-     "crop": "1440-25-cut-text.jpg",
-     "fix": "give the text room: no overflow clipping a line, no line past its box"
-    },
-    {
-     "check": "cut-text",
-     "sev": "FAIL",
-     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path",
-     "text": "OK mcp.json valid · OK 18/18 servers · OK codemo",
-     "msg": "cut 30px at the right by the overflow of div.wrap > div.grid > div.span-8 > div.ui.ui-panel",
-     "stop": 9,
-     "crop": "1440-26-cut-text.jpg",
-     "fix": "give the text room: no overflow clipping a line, no line past its box"
-    },
-    {
-     "check": "no-visual",
-     "sev": "FAIL",
-     "sel": "section#diagram",
-     "text": "One script, every server",
-     "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+     "sel": "section#diagram > div.wrap > div.dg",
+     "text": "one script GitHub Postgres Code graph SSH hosts ",
+     "msg": "starts \"color\" (0.9 s) the moment it is scrolled into view (an IntersectionObserver) on div.dg-node.dg-node--core-pill",
      "stop": 4,
-     "crop": "1440-17-no-visual.jpg",
-     "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits"
+     "crop": "1440-17-scroll-reveal.jpg",
+     "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view"
     },
     {
      "check": "no-visual",
      "sev": "FAIL",
      "sel": "section#compare",
-     "text": "Three ways to connect agents and tools",
+     "text": "Three ways to wire agents to MCP tools",
      "msg": "no picture, effect or mock in this section; a feature section needs a visual",
-     "stop": 8,
-     "crop": "1440-22-no-visual.jpg",
+     "stop": 6,
+     "crop": "1440-24-no-visual.jpg",
      "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits"
+    },
+    {
+     "check": "text-only",
+     "sev": "FAIL",
+     "sel": "section#faq",
+     "text": "Questions about pi-codemode-kit",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
+     "stop": 8,
+     "crop": "1440-28-text-only.jpg",
+     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
     },
     {
      "check": "copy-headings",
      "sev": "FAIL",
      "sel": "h2#run-h",
-     "text": "The ledger beside the run",
-     "msg": "\"The ledger beside the run\" names no product, part, place or section (5 headings like it; at most one brand line per page) (and 4 more like it: \"Four changes that land o\", \"One script, every server\", \"The honest math\", \"Install in two minutes\")",
+     "text": "The script ledger, run by run",
+     "msg": "\"The script ledger, run by run\" names no product, part, place or section (4 headings like it; at most one brand line per page) (and 3 more like it: \"Four changes for your MC\", \"One script across your M\", \"The ledger is the proof.\")",
      "stop": 1,
      "crop": "1440-10-copy-headings.jpg",
      "fix": "name the thing in every heading: the product, a part, the place or a section noun"
     },
     {
-     "check": "contrast",
+     "check": "text-contrast",
      "sev": "FAIL",
      "sel": "div.grid > div.span-4 > div.panel > p.t-small.muted",
      "text": "Every run writes this row. The doctor reads the ",
      "stop": 1,
-     "msg": "body text over a effect reads at 4.4:1 at its worst tenth (needs 4.5:1) (and 1 more like it: \"median script output 323\")",
-     "crop": "1440-11-contrast.jpg",
-     "fix": "put the text on a calm part of the picture, or on a solid panel"
+     "msg": "body text in #5a5850 on #d3d2ce reads 4.71:1 (needs 7:1)",
+     "crop": "1440-11-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
     },
     {
      "check": "text-contrast",
      "sev": "FAIL",
-     "sel": "section#compare > div.wrap > p.t-small.muted",
-     "text": "Gateways solve this for hosted agents at provide",
-     "stop": 8,
-     "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1)",
-     "crop": "1440-23-text-contrast.jpg",
+     "sel": "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted",
+     "text": "Fine for one to three calls where every result n",
+     "stop": 6,
+     "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1); 3 like it, like \"Provider-scale: one po\", \"Local agents that run \"",
+     "crop": "1440-25-text-contrast.jpg",
      "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
+    },
+    {
+     "check": "section-gaps",
+     "sev": "FAIL",
+     "sel": "main#top > section.hero.hero--triptych / section#run",
+     "text": "",
+     "stop": 11,
+     "msg": "420px between these sections, +73% against the median 243px",
+     "crop": "1440-31-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
     },
     {
      "check": "section-gaps",
      "sev": "FAIL",
      "sel": "section#run / section#benefits",
      "text": "",
-     "stop": null,
-     "msg": "1361px between these sections (never on one screen), +153% against the median 537px",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "FAIL",
-     "sel": "section#benefits / section#diagram",
-     "text": "",
-     "stop": 4,
-     "msg": "146px between these sections, -73% against the median 537px",
-     "crop": "1440-18-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "FAIL",
-     "sel": "section#numbers / section#compare",
-     "text": "",
-     "stop": null,
-     "msg": "1356px between these sections (never on one screen), +153% against the median 537px",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#run",
-     "text": "The ledger beside the run",
-     "msg": "71% of the section is empty: 1152px under its last (div.ui.ui-panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
      "stop": 2,
-     "crop": "1440-14-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+     "msg": "87px between these sections, -64% against the median 243px",
+     "crop": "1440-14-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
     },
     {
-     "check": "empty-area",
+     "check": "section-gaps",
      "sev": "FAIL",
-     "sel": "section#diagram",
-     "text": "One script, every server",
-     "msg": "84% of the section is empty: 608px under its last (p.lead), in its 720px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 5,
-     "crop": "1440-19-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#numbers",
-     "text": "The honest math",
-     "msg": "71% of the section is empty: 1152px under its last (div.panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 7,
-     "crop": "1440-21-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#compare",
-     "text": "Three ways to connect agents and tools",
-     "msg": "51% of the section is empty: 368px under its last (p.t-small.muted), in its 720px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 8,
-     "crop": "1440-24-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#install",
-     "text": "Install in two minutes",
-     "msg": "51% of the section is empty: 272px under its last (div.panel), 13% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 10,
-     "crop": "1440-28-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#get",
-     "text": "Stop paying for results your agent never",
-     "msg": "64% of the section is empty: 448px under its last (p.t-small), 1% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 12,
-     "crop": "1440-32-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+     "sel": "section#compare / section#install",
+     "text": "",
+     "stop": 13,
+     "msg": "536px between these sections, +121% against the median 243px",
+     "crop": "1440-32-section-gaps.jpg",
+     "fix": "use one gap between sections (all within 25% of each other)"
     },
     {
      "check": "placeholder",
      "sev": "WARN",
-     "sel": "div.span-4 > div.panel > p.t-small:nth-of-type(2) > a",
-     "text": "template",
+     "sel": "div.grid > div.panel.card:nth-of-type(1) > p.t-small > a",
+     "text": "the template",
      "msg": "1 link goes to a stand-in address (https://github.com/Mnstanchev/pi-codemode-kit/blob/master/te)",
      "fix": "put in the real address, domain and number before the page ships",
-     "stop": 9,
+     "stop": 7,
      "crop": "1440-27-placeholder.jpg"
+    },
+    {
+     "check": "spill",
+     "sev": "WARN",
+     "sel": "div.wrap > div.grid > div.span-6:nth-of-type(2) > div.panel",
+     "text": "Also on the ledger median script output 323 char",
+     "msg": "runs 258px past the bottom edge of the panel it sits on (section#diagram > div.wrap > div.panel) (inside a held section or scroll scene, whose motion --quick does not check)",
+     "stop": 5,
+     "crop": "1440-22-spill.jpg",
+     "fix": "keep the box inside the panel it starts on: shrink it, or grow the panel to hold it"
+    },
+    {
+     "check": "overlap-text",
+     "sev": "WARN",
+     "sel": "h2#num-h > span.mo-w:nth-of-type(1) > span.mo-c:nth-of-type(1) > span.mo-i",
+     "text": "T",
+     "msg": "lies over the text \"This sweep ran live: 16 servers discover\" (div.panel > p.t-small.muted) (inside a held section or scroll scene, whose motion --quick does not check)",
+     "stop": 4,
+     "crop": "1440-18-overlap-text.jpg",
+     "fix": "move the box off the text (or the text off the box)"
     },
     {
      "check": "cut-text",
      "sev": "WARN",
      "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__sum:nth-of-type(7) > span.ui-term__key",
      "text": "Tool payload consumed",
-     "msg": "shortened with an ellipsis (and 2 more like it: \"Returned to model\", \"Copied: 3 extensions, 2 \")",
+     "msg": "shortened with an ellipsis (and 3 more like it: \"Returned to model\", \"Copied: 3 extensions, 2 \", \"OK config · OK 18/18 ser\")",
      "stop": 1,
      "crop": "1440-12-cut-text.jpg",
      "fix": "give the text room: no overflow clipping a line, no line past its box"
-    },
-    {
-     "check": "text-only",
-     "sev": "WARN",
-     "sel": "section#faq",
-     "text": "Questions people actually ask",
-     "msg": "the section is only text: no picture, icon, mock or effect in it",
-     "stop": 11,
-     "crop": "1440-29-text-only.jpg",
-     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
-    },
-    {
-     "check": "cta",
-     "sev": "WARN",
-     "sel": "section#run",
-     "text": "The ledger beside the run",
-     "msg": "a section over 1.5 screens long with no link or button in it",
-     "stop": 2,
-     "crop": "1440-15-cta.jpg",
-     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
-    },
-    {
-     "check": "cta",
-     "sev": "WARN",
-     "sel": "section#numbers",
-     "text": "The honest math",
-     "msg": "a section over 1.5 screens long with no link or button in it",
-     "stop": 6,
-     "crop": "1440-20-cta.jpg",
-     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
     },
     {
      "check": "copy-headings",
@@ -235,8 +187,8 @@
      "sel": "div.wrap > div.grid > div.panel.card:nth-of-type(1) > h3",
      "text": "Schemas drop to zero",
      "msg": "the card title \"Schemas drop to zero\" names no product, part, place or section (4 card titles like it) (and 3 more like it: \"Payload stops piling up\", \"One call, params in\", \"Keys stay locked, runs s\")",
-     "stop": 3,
-     "crop": "1440-16-copy-headings.jpg",
+     "stop": 2,
+     "crop": "1440-15-copy-headings.jpg",
      "fix": "name the thing in every heading: the product, a part, the place or a section noun"
     },
     {
@@ -262,20 +214,20 @@
     {
      "check": "section-gaps",
      "sev": "WARN",
-     "sel": "section#diagram / section#numbers",
+     "sel": "section#benefits / section#diagram",
      "text": "",
-     "stop": 14,
-     "msg": "823px between these sections, +53% against the median 537px",
-     "crop": "1440-33-section-gaps.jpg",
+     "stop": 3,
+     "msg": "146px between these sections, -40% against the median 243px",
+     "crop": "1440-16-section-gaps.jpg",
      "fix": "use one gap between sections (all within 25% of each other)"
     },
     {
      "check": "section-gaps",
      "sev": "WARN",
-     "sel": "section#faq / section#get",
+     "sel": "section#faq / footer#contact",
      "text": "",
-     "stop": 11,
-     "msg": "361px between these sections, -33% against the median 537px",
+     "stop": 9,
+     "msg": "uneven space at the edge of a band: 244px outside its edge, 117px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
      "crop": "1440-30-section-gaps.jpg",
      "fix": "use one gap between sections (all within 25% of each other)"
     },
@@ -294,7 +246,7 @@
      "sev": "WARN",
      "sel": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(1) > a.nav__link",
      "text": "Product",
-     "msg": "\"Product\" opens a section headed \"The ledger beside the run\"",
+     "msg": "\"Product\" opens a section headed \"The script ledger, run by run\"",
      "stop": 0,
      "crop": "1440-04-nav-labels.jpg",
      "fix": "name each nav link after the heading of the section it opens"
@@ -304,7 +256,16 @@
      "sev": "WARN",
      "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(1) > a:nth-of-type(1)",
      "text": "Saved scriptsOne call, summary out",
-     "msg": "\"Saved scriptsOne call, summary out\" opens a section headed \"The ledger beside the run\"",
+     "msg": "\"Saved scriptsOne call, summary out\" opens a section headed \"The script ledger, run by run\"",
+     "stop": null,
+     "fix": "name each nav link after the heading of the section it opens"
+    },
+    {
+     "check": "nav-labels",
+     "sev": "WARN",
+     "sel": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(2) > a:nth-of-type(1)",
+     "text": "The honest mathWhat actually banks",
+     "msg": "\"The honest mathWhat actually banks\" opens a section headed \"The ledger is the proof.\"",
      "stop": null,
      "fix": "name each nav link after the heading of the section it opens"
     },
@@ -313,7 +274,7 @@
      "sev": "WARN",
      "sel": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-3",
      "text": "OK mcp.json valid OK 18/18 servers OK co",
-     "msg": "\"OK mcp.json valid OK 18/18 servers OK co\" opens a section headed \"Install in two minutes\"",
+     "msg": "\"OK mcp.json valid OK 18/18 servers OK co\" opens a section headed \"Install pi-codemode-kit in two minutes\"",
      "stop": null,
      "fix": "name each nav link after the heading of the section it opens"
     },
@@ -322,7 +283,7 @@
      "sev": "WARN",
      "sel": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(2) > a.nav__link",
      "text": "Benefits",
-     "msg": "\"Benefits\" opens a section headed \"Four changes that land on day one\"",
+     "msg": "\"Benefits\" opens a section headed \"Four changes for your MCP servers\"",
      "stop": 0,
      "crop": "1440-05-nav-labels.jpg",
      "fix": "name each nav link after the heading of the section it opens"
@@ -332,7 +293,7 @@
      "sev": "WARN",
      "sel": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(4) > a.nav__link",
      "text": "FAQ",
-     "msg": "\"FAQ\" opens a section headed \"Questions people actually ask\"",
+     "msg": "\"FAQ\" opens a section headed \"Questions about pi-codemode-kit\"",
      "stop": 0,
      "crop": "1440-06-nav-labels.jpg",
      "fix": "name each nav link after the heading of the section it opens"
@@ -360,12 +321,22 @@
     {
      "check": "copy-length",
      "sev": "WARN",
+     "sel": "h2#num-h",
+     "text": "The ledger is the proof.",
+     "msg": "a section heading of 5 words on 4 lines at 180px: a paragraph set in display type",
+     "stop": 5,
+     "crop": "1440-23-copy-length.jpg",
+     "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it"
+    },
+    {
+     "check": "copy-length",
+     "sev": "WARN",
      "sel": "section#faq",
-     "text": "Questions people actually ask",
-     "msg": "3 sections over 90 words a screen outside the UI mocks (\"Questions people actuall\" 179, \"Four changes that land o\" 131, \"Three ways to connect ag\" 124); 71 words a screen across the page (784 words in 11 screens): a tech page says it in about 80 or fewer",
+     "text": "Questions about pi-codemode-kit",
+     "msg": "5 sections over 90 words a screen outside the UI mocks (\"Questions about pi-codem\" 178, \"Three ways to wire agent\" 148, \"The script ledger, run b\" 142); 110 words a screen across the page (876 words in 8 screens): a tech page says it in about 80 or fewer",
      "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
-     "stop": 11,
-     "crop": "1440-31-copy-length.jpg"
+     "stop": 8,
+     "crop": "1440-29-copy-length.jpg"
     },
     {
      "check": "nav-current",
@@ -378,13 +349,14 @@
      "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls"
     },
     {
-     "check": "moment-none",
+     "check": "empty-area",
      "sev": "WARN",
-     "sel": "(the page)",
-     "text": "",
-     "msg": "a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)",
-     "fix": "deal one (moments.mjs pick --page software) and mount it in its own section",
-     "stop": null
+     "sel": "section#compare",
+     "text": "Three ways to wire agents to MCP tools",
+     "msg": "44% of the section is empty: 320px under its last (p.t-small.muted), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+     "stop": 6,
+     "crop": "1440-26-empty-area.jpg",
+     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
     },
     {
      "check": "share-meta",
@@ -400,141 +372,95 @@
      "sev": "WARN",
      "sel": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary",
      "text": "star on github",
-     "stop": 16,
+     "stop": 14,
      "msg": "\"star on github\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
-     "crop": "1440-34-action-repeat.jpg",
+     "crop": "1440-33-action-repeat.jpg",
      "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once"
     },
     {
      "check": "section-height",
      "sev": "FAIL",
-     "sel": "footer.footer-dark",
-     "text": "pi-codemode-kit Code Mode for coding age",
-     "msg": "the section is 68px tall (0.1 screens), 832px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
-     "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
-     "rule": "SR-2 T-height",
+     "sel": "section#numbers",
+     "text": "The ledger is the proof. The honest math",
+     "msg": "the section's content does not fit it: its content is 161px taller than the section (scrollHeight 1061, clientHeight 900); its lowest content ends 1057px below its top, past 828px (the section less 72px of bottom padding) (SR-2)",
+     "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+     "rule": "SR-2 T-fit",
      "crop": "1440-rhythm-01-section-height.jpg"
     },
     {
      "check": "section-height",
      "sev": "FAIL",
-     "sel": "footer.footer-dark",
-     "text": "pi-codemode-kit Code Mode for coding age",
-     "msg": "the section's content does not fit it: its lowest content ends 68px below its top, past -4px (the section less 72px of bottom padding) (SR-2)",
+     "sel": "section#diagram",
+     "text": "One script across your MCP servers The s",
+     "msg": "the section's content does not fit it: its content is 424px taller than the section (scrollHeight 1324, clientHeight 900); its lowest content ends 1036px below its top, past 828px (the section less 72px of bottom padding); 7 parts lie outside the section's box (SR-2)",
+     "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
+     "rule": "SR-2 T-fit"
+    },
+    {
+     "check": "section-height",
+     "sev": "FAIL",
+     "sel": "section#run",
+     "text": "The script ledger, run by run Saved scri",
+     "msg": "the section's content does not fit it: its content is 30px taller than the section (scrollHeight 930, clientHeight 900); 5 parts lie outside the section's box (and 6 more like it: \"pi · saved scripts / evi\", \"1 · The scriptThe agent \", \"1 · The scriptThe agent \") (SR-2)",
      "fix": "fit the content above the section's bottom padding (--padb), or make it two screens (.g2) in two groups",
      "rule": "SR-2 T-fit"
     },
     {
      "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#run / section#benefits",
+     "sev": "WARN",
+     "sel": "section#compare / section#install",
      "text": "",
-     "msg": "1485px of air between the content of these two sections: 128-480px (64-600px WARN) (every gap out of the band at 1440px, top to bottom: 1485px after \"The ledger beside th\", 823px after \"One script, every se\", 1382px after \"The honest math The \", 583px after \"Three ways to connec\", 633px after \"Install in two minut\") (SR-3)",
+     "msg": "536px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
      "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
      "rule": "SR-3 T-gap",
-     "crop": "1440-rhythm-02-section-air.jpg"
+     "crop": "1440-rhythm-04-section-air.jpg"
     },
     {
      "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#numbers / section#compare",
-     "text": "",
-     "msg": "1382px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
-     "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
-     "rule": "SR-3 T-gap"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#diagram / section#numbers",
-     "text": "",
-     "msg": "823px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
-     "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
-     "rule": "SR-3 T-gap"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#diagram",
-     "text": "One script, every server The sandbox rea",
-     "msg": "the content fills 8.5% of the section's height (77 of 900px): 55% or more (40% WARN) (SR-3)",
+     "sev": "WARN",
+     "sel": "section#compare",
+     "text": "Three ways to wire agents to MCP tools P",
+     "msg": "the content fills 40.4% of the section's height (364 of 900px): 55% or more (40% WARN) (SR-3)",
      "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
      "rule": "SR-3 T-fill"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#run",
-     "text": "The ledger beside the run Saved scripts ",
-     "msg": "the content fills 24.3% of the section's height (439 of 1800px): 55% or more (40% WARN) (SR-3)",
-     "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
-     "rule": "SR-3 T-fill"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "section#numbers",
-     "text": "The honest math The 99% savings posts ar",
-     "msg": "the content fills 24.6% of the section's height (444 of 1800px): 55% or more (40% WARN) (and 3 more like it: \"Stop paying for results \", \"Three ways to connect ag\", \"Install in two minutes F\") (SR-3)",
-     "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
-     "rule": "SR-3 T-fill"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(1)",
-     "text": "",
-     "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (SR-3)",
-     "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
-     "rule": "SR-3 T-dividers"
-    },
-    {
-     "check": "section-air",
-     "sev": "FAIL",
-     "sel": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(2)",
-     "text": "",
-     "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (and 1 more like it: div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(3)) (SR-3)",
-     "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
-     "rule": "SR-3 T-dividers"
     },
     {
      "check": "one-section",
      "sev": "FAIL",
-     "sel": "footer.footer-dark",
-     "text": "pi-codemode-kit Code Mode for coding age",
-     "msg": "the screen at scroll 9068px (the top of section 10) shows 71px of section 10 and the content of 2 sections, over 24px each beside section 9: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+     "sel": "section#diagram",
+     "text": "One script across your MCP servers The s",
+     "msg": "the screen at scroll 3600px (stride 4) shows 325px of section 4 beside section 5: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
      "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
      "rule": "SR-4 T-views",
-     "crop": "1440-rhythm-03-one-section.jpg"
+     "crop": "1440-rhythm-02-one-section.jpg"
+    },
+    {
+     "check": "one-section",
+     "sev": "WARN",
+     "sel": "section#numbers",
+     "text": "The ledger is the proof. The honest math",
+     "msg": "the screen at scroll 4500px (stride 5) shows 68px of section 5 and the content of 2 sections, over 24px each beside section 6: a screen shows one section (another may peek 8px, 24px WARN) (it is in a scroll scene: told as a WARN) (SR-4)",
+     "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+     "rule": "SR-4 T-views"
+    },
+    {
+     "check": "one-section",
+     "sev": "FAIL",
+     "sel": "section#diagram > div.wrap > div.panel",
+     "text": "This sweep ran live: 16 servers discover",
+     "msg": "a band: a box 89% of the section wide on a ground of its own that holds only text: the section's own ground is the band (SR-4)",
+     "fix": "put every block of <main> in a <section>, and give a band its own section instead of a ground inside one",
+     "rule": "SR-4 T-dom"
     },
     {
      "check": "container-edges",
      "sev": "FAIL",
-     "sel": "footer.footer-dark",
-     "text": "pi-codemode-kit Code Mode for coding age",
-     "msg": "a <footer> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
-     "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
-     "rule": "SR-6 T1-structure",
-     "crop": "1440-rhythm-04-container-edges.jpg"
-    },
-    {
-     "check": "split-pair",
-     "sev": "FAIL",
-     "sel": "section#run > div.wrap > div.grid",
-     "text": "pi · saved scripts / evidence-chain run_",
-     "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
-     "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
-     "rule": "SR-8 T-pair",
-     "crop": "1440-rhythm-05-split-pair.jpg"
-    },
-    {
-     "check": "split-pair",
-     "sev": "FAIL",
-     "sel": "section#install > div.wrap > div.grid",
-     "text": "installzsh $git clone github.com/Mnstanc",
-     "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
-     "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
-     "rule": "SR-8 T-pair"
+     "sel": "section#diagram > div.wrap > div.panel > p.t-small.muted",
+     "text": "This sweep ran live: 16 servers discover",
+     "msg": "1 text block starts on a left line at x 102, 22px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (SR-6)",
+     "fix": "start the text on the container's left, or on the one split line every split shares",
+     "rule": "SR-6 T3-left-lines",
+     "crop": "1440-rhythm-03-container-edges.jpg"
     }
    ],
    "glAsked": 0
@@ -557,153 +483,44 @@
      "fix": "give the text room: no overflow clipping a line, no line past its box"
     },
     {
-     "check": "cut-text",
-     "sev": "FAIL",
-     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed",
-     "text": "git clone github.com/Mnstanchev/pi-codemode-kit ",
-     "msg": "cut 355px at the right by the overflow of div.grid > div.span-8 > div.ui.ui-panel > div.ui-term__screen",
-     "stop": 10,
-     "crop": "390-19-cut-text.jpg",
-     "fix": "give the text room: no overflow clipping a line, no line past its box"
-    },
-    {
-     "check": "cut-text",
-     "sev": "FAIL",
-     "sel": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path",
-     "text": "OK mcp.json valid · OK 18/18 servers · OK codemo",
-     "msg": "cut 128px at the right by the overflow of div.wrap > div.grid > div.span-8 > div.ui.ui-panel",
-     "stop": 10,
-     "crop": "390-20-cut-text.jpg",
-     "fix": "give the text room: no overflow clipping a line, no line past its box"
-    },
-    {
-     "check": "no-visual",
-     "sev": "FAIL",
-     "sel": "section#diagram",
-     "text": "One script, every server",
-     "msg": "no picture, effect or mock in this section; a feature section needs a visual",
-     "stop": 5,
-     "crop": "390-12-no-visual.jpg",
-     "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits"
-    },
-    {
      "check": "no-visual",
      "sev": "FAIL",
      "sel": "section#compare",
-     "text": "Three ways to connect agents and tools",
+     "text": "Three ways to wire agents to MCP tools",
      "msg": "no picture, effect or mock in this section; a feature section needs a visual",
-     "stop": 9,
-     "crop": "390-18-no-visual.jpg",
+     "stop": 8,
+     "crop": "390-10-no-visual.jpg",
      "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits"
     },
     {
      "check": "text-only",
      "sev": "FAIL",
      "sel": "section#faq",
-     "text": "Questions people actually ask",
-     "msg": "the section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+     "text": "Questions about pi-codemode-kit",
+     "msg": "the closing section is only text: no picture, icon, mock or effect in it",
      "stop": 12,
-     "crop": "390-23-text-only.jpg",
+     "crop": "390-12-text-only.jpg",
      "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
-    },
-    {
-     "check": "text-only",
-     "sev": "FAIL",
-     "sel": "section#get",
-     "text": "Stop paying for results your agent never reads",
-     "msg": "the closing section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
-     "stop": 13,
-     "crop": "390-25-text-only.jpg",
-     "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground"
-    },
-    {
-     "check": "heading-scale",
-     "sev": "FAIL",
-     "sel": "div.grid > div.span-6:nth-of-type(2) > div.panel > p:nth-of-type(2)",
-     "text": "85–91%",
-     "msg": "the figure \"85–91%\" is set at 35.2px, larger than the section headings (h2 30px); 1 more like it",
-     "fix": "set figures at the h2 size or under: a stat reads as data, not as the heading",
-     "stop": 7,
-     "crop": "390-15-heading-scale.jpg"
-    },
-    {
-     "check": "contrast",
-     "sev": "FAIL",
-     "sel": "div.grid > div.span-4 > div.panel > p.t-small.muted",
-     "text": "Every run writes this row. The doctor reads the ",
-     "stop": 2,
-     "msg": "body text over a effect reads at 4.3:1 at its worst tenth (needs 4.5:1) (and 2 more like it: \"\"99%\" modeled → 85–91% m\", \"median script output 323\")",
-     "crop": "390-08-contrast.jpg",
-     "fix": "put the text on a calm part of the picture, or on a solid panel"
     },
     {
      "check": "text-contrast",
      "sev": "FAIL",
-     "sel": "section#compare > div.wrap > p.t-small.muted",
-     "text": "Gateways solve this for hosted agents at provide",
-     "stop": 10,
-     "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1)",
-     "crop": "390-21-text-contrast.jpg",
+     "sel": "div.grid > div.span-4 > div.panel > p.t-small.muted",
+     "text": "Every run writes this row. The doctor reads the ",
+     "stop": 2,
+     "msg": "body text in #5a5850 on #d3d2ce reads 4.71:1 (needs 7:1)",
+     "crop": "390-07-text-contrast.jpg",
      "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
     },
     {
-     "check": "section-gaps",
+     "check": "text-contrast",
      "sev": "FAIL",
-     "sel": "main#top > section.hero.hero--triptych / section#run",
-     "text": "",
-     "stop": 1,
-     "msg": "118px between these sections, -60% against the median 297px",
-     "crop": "390-06-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "FAIL",
-     "sel": "section#run / section#benefits",
-     "text": "",
-     "stop": null,
-     "msg": "945px between these sections (never on one screen), +218% against the median 297px",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "FAIL",
-     "sel": "section#diagram / section#numbers",
-     "text": "",
-     "stop": 15,
-     "msg": "738px between these sections, +148% against the median 297px",
-     "crop": "390-28-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "FAIL",
-     "sel": "section#numbers / section#compare",
-     "text": "",
-     "stop": 16,
-     "msg": "829px between these sections, +179% against the median 297px",
-     "crop": "390-29-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#run",
-     "text": "The ledger beside the run",
-     "msg": "51% of the section is empty: 784px under its last (div.panel), in its 1544px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 2,
-     "crop": "390-09-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "FAIL",
-     "sel": "section#diagram",
-     "text": "One script, every server",
-     "msg": "82% of the section is empty: 576px under its last (p.lead), in its 700px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 6,
-     "crop": "390-14-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
+     "sel": "div.wrap > div.grid > div.span-4:nth-of-type(1) > p.t-small.muted",
+     "text": "Fine for one to three calls where every result n",
+     "stop": 9,
+     "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1); 3 like it, like \"Provider-scale: one po\", \"Local agents that run \"",
+     "crop": "390-11-text-contrast.jpg",
+     "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels"
     },
     {
      "check": "menu-toggle",
@@ -730,39 +547,29 @@
      "sev": "WARN",
      "sel": "div.ui.ui-panel > div.ui-win__bar > span.ui-win__crumb > b",
      "text": "pi · saved scripts",
-     "msg": "shortened with an ellipsis (and 4 more like it: \"Tool payload consumed\", \"Returned to model\", \"Copied: 3 extensions, 2 \", \"paste the rubric into AG\")",
+     "msg": "shortened with an ellipsis (and 5 more like it: \"Tool payload consumed\", \"Returned to model\", \"Copied: 3 extensions, 2 \", \"OK config · OK 18/18 ser\", ...)",
      "stop": 1,
-     "crop": "390-07-cut-text.jpg",
+     "crop": "390-06-cut-text.jpg",
      "fix": "give the text room: no overflow clipping a line, no line past its box"
     },
     {
      "check": "cta",
      "sev": "WARN",
      "sel": "section#run",
-     "text": "The ledger beside the run",
+     "text": "The script ledger, run by run",
      "msg": "a section over 1.5 screens long with no link or button in it",
      "stop": 2,
-     "crop": "390-10-cta.jpg",
+     "crop": "390-08-cta.jpg",
      "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
     },
     {
      "check": "cta",
      "sev": "WARN",
      "sel": "section#benefits",
-     "text": "Four changes that land on day one",
+     "text": "Four changes for your MCP servers",
      "msg": "a section over 1.5 screens long with no link or button in it",
      "stop": 4,
-     "crop": "390-11-cta.jpg",
-     "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
-    },
-    {
-     "check": "cta",
-     "sev": "WARN",
-     "sel": "section#numbers",
-     "text": "The honest math",
-     "msg": "a section over 1.5 screens long with no link or button in it",
-     "stop": 7,
-     "crop": "390-16-cta.jpg",
+     "crop": "390-09-cta.jpg",
      "fix": "add the action: a button in the hero, one on every priced item, one in the closing section"
     },
     {
@@ -778,41 +585,11 @@
     {
      "check": "section-gaps",
      "sev": "WARN",
-     "sel": "section#benefits / section#diagram",
-     "text": "",
-     "stop": 5,
-     "msg": "142px between these sections, -52% against the median 297px",
-     "crop": "390-13-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "WARN",
-     "sel": "section#compare / section#install",
-     "text": "",
-     "stop": 10,
-     "msg": "144px between these sections, -52% against the median 297px",
-     "crop": "390-22-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "WARN",
-     "sel": "section#faq / section#get",
+     "sel": "section#faq / footer#contact",
      "text": "",
      "stop": 12,
-     "msg": "146px between these sections, -51% against the median 297px",
-     "crop": "390-24-section-gaps.jpg",
-     "fix": "use one gap between sections (all within 25% of each other)"
-    },
-    {
-     "check": "section-gaps",
-     "sev": "WARN",
-     "sel": "section#get / footer.footer-dark",
-     "text": "",
-     "stop": 13,
-     "msg": "399px between these sections, +34% against the median 297px",
-     "crop": "390-26-section-gaps.jpg",
+     "msg": "uneven space at the edge of a band: 52px outside its edge, 94px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
+     "crop": "390-13-section-gaps.jpg",
      "fix": "use one gap between sections (all within 25% of each other)"
     },
     {
@@ -824,26 +601,6 @@
      "stop": 0,
      "crop": "390-04-stranded-action.jpg",
      "fix": "put the button under or beside the text it belongs to"
-    },
-    {
-     "check": "empty-area",
-     "sev": "WARN",
-     "sel": "section#numbers",
-     "text": "The honest math",
-     "msg": "43% of the section is empty: 672px under its last (div.panel), in its 1544px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 8,
-     "crop": "390-17-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
-    },
-    {
-     "check": "empty-area",
-     "sev": "WARN",
-     "sel": "section#get",
-     "text": "Stop paying for results your agent never",
-     "msg": "46% of the section is empty: 320px under its last (a), in its 700px of rows (WARN over 35%, FAIL over 50%)",
-     "stop": 13,
-     "crop": "390-27-empty-area.jpg",
-     "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)"
     }
    ],
    "glAsked": 0
@@ -862,7 +619,7 @@
  ],
  "shaders": 0,
  "hidden": {
-  "screens": 24,
+  "screens": 18,
   "quick": true
  },
  "sweep": {
@@ -882,30 +639,20 @@
   "errors": [],
   "findings": [
    {
-    "check": "tap-size",
-    "sev": "WARN",
-    "sel": "footer.footer-dark > div.wrap > p.t-small.muted:nth-of-type(3) > a",
-    "text": "github.com/Mnstanchev/pi-codemode-kit",
-    "msg": "a 265x40px tap target: under the 44px a phone needs",
-    "crop": "narrow-320-01-tap-size.jpg",
-    "width": 320,
-    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box"
-   },
-   {
     "check": "off-viewport",
     "sev": "FAIL",
     "sel": "div.wrap > div.tbl > table",
     "text": "Raw MCP tool calls Hosted gateway pi-codemode-ki",
     "msg": "at 320px wide it runs 18px past the screen's right edge (cut there: the page clips what runs past it)",
-    "crop": "narrow-320-02-off-viewport.jpg",
+    "crop": "narrow-320-01-off-viewport.jpg",
     "width": 320,
     "fix": "keep it inside the screen at this width: let it shrink, wrap or stack"
    }
   ]
  },
  "counts": {
-  "FAIL": 49,
-  "WARN": 37
+  "FAIL": 26,
+  "WARN": 34
  },
  "checks": {
   "assets": "PASS",
@@ -913,26 +660,26 @@
   "gl-fallback": "PASS",
   "empty-visual": "PASS",
   "hero-fill": "PASS",
-  "flush": "PASS",
+  "flush": "FAIL",
   "placeholder": "WARN",
   "sample-label": "PASS",
   "caption": "PASS",
   "credit-wall": "PASS",
   "nav": "WARN",
   "nav-covers": "PASS",
-  "spill": "PASS",
+  "spill": "WARN",
   "off-viewport": "FAIL",
   "fold-card": "PASS",
   "hover-spill": "not checked",
-  "overlap-text": "PASS",
+  "overlap-text": "FAIL",
   "collide": "PASS",
-  "tap-size": "WARN",
+  "tap-size": "PASS",
   "row-gap": "PASS",
   "cut-text": "FAIL",
   "fold-cut": "PASS",
   "marquee": "PASS",
   "scroll-linked": "not checked",
-  "scroll-reveal": "not checked",
+  "scroll-reveal": "FAIL",
   "pinned": "PASS",
   "loop-pause": "not checked",
   "reduced-motion": "not checked",
@@ -960,7 +707,7 @@
   "copy-headings": "FAIL",
   "copy-buttons": "WARN",
   "copy-actions": "PASS",
-  "heading-scale": "FAIL",
+  "heading-scale": "PASS",
   "stagger": "PASS",
   "top-stagger": "PASS",
   "off-grid": "PASS",
@@ -968,7 +715,7 @@
   "right-edge": "PASS",
   "centre-axis": "PASS",
   "tilt": "PASS",
-  "contrast": "FAIL",
+  "contrast": "PASS",
   "text-contrast": "FAIL",
   "body-size": "PASS",
   "busy-ground": "PASS",
@@ -1014,7 +761,7 @@
   "visual-empty": "PASS",
   "effect-kind": "PASS",
   "hero-enter": "PASS",
-  "moment-none": "WARN",
+  "moment-none": "PASS",
   "street-number": "PASS",
   "postcode": "PASS",
   "coordinates": "PASS",
@@ -1022,17 +769,17 @@
   "phone-number": "PASS",
   "hero-screen": "PASS",
   "section-height": "FAIL",
-  "section-air": "FAIL",
+  "section-air": "WARN",
   "one-section": "FAIL",
   "one-heading": "PASS",
   "container-edges": "FAIL",
   "row-lines": "PASS",
-  "split-pair": "FAIL",
+  "split-pair": "PASS",
   "motion-layer": "PASS",
   "count-text": "PASS",
   "loop-cycle": "PASS",
   "section-tile": "PASS",
-  "empty-area": "FAIL",
+  "empty-area": "WARN",
   "a11y-name": "PASS",
   "img-alt": "PASS",
   "field-label": "PASS",
