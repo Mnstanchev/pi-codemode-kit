@@ -1,29 +1,29 @@
 <div align="center">
 
-# ⚡ pi-codemode-kit
+# ⚡ pi-codemode-kit — Code Mode for MCP
 
 **Your agent re-reads every tool result it has ever received. This stops that.**
 
-Instead of calling tools one by one — every raw JSON payload landing in context, paid for again on every turn — the agent writes **one script** that chains, loops, and filters. Only the answer comes back.
+**Code Mode** (a.k.a. **programmatic tool calling**) fixes the **MCP context window problem**: instead of your agent calling tools one by one — every raw JSON payload landing in context, paid for again on every turn, "too many tools" filling the prompt — the agent writes **one script** that chains, loops, and filters. Only the answer comes back. Built for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent; the pattern generalizes to any tool-calling agent.
 
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
-<img src="assets/context.svg" alt="Same task: 1,924 chars of tool payload vs 178 chars returned — 90.8% kept out of context; 427 tool schemas to 0" width="880"/>
+<img src="assets/context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned — 90.8% kept out of context window; 427 tool schemas down to 0" width="880"/>
 
 </div>
 
 ---
 
-## Why your agent is burning money right now
+## The MCP context window problem (a.k.a. "too many tools")
 
-Every AI agent with MCP tools does this dance:
+Every AI agent doing **MCP tool calling** hits the same wall:
 
 1. Every tool schema sits in the prompt — a 263-tool server alone eats tens of thousands of tokens **before any work starts**
 2. Every tool call returns raw JSON **into the context window**
 3. That payload is **re-read in full on every subsequent turn** — you pay for the same bytes once per step
 4. The model — an expensive reasoning engine — is used as a *copy machine between calls*
 
-Code Mode replaces the dance with one script. The model decides what program to write; the program does the glue.
+Code Mode (programmatic tool calling) replaces the dance with one script: the model decides what program to write; the program does the glue. This is **context engineering** for tool calling — where the savings compound.
 
 ## What you gain
 
@@ -85,6 +85,10 @@ You've seen "99% cost reduction" posts. Those are modeled *per-step* numbers —
 The sandbox (QuickJS) has no network, no file system, no timers — **but scripts wield the session's tools**, so credential files are one `tools.read()` away. `secret-guard.ts` puts that boundary back. `node:vm` in the runner is a first-party convenience boundary, not a hard one — only run scripts you wrote or reviewed. Know your runtime's CVE history before trusting it with tenant data.
 
 ## FAQ
+
+**Does this solve "MCP too many tools" and the "context window problem"?** Yes — that's the core mechanism: schemas on demand, payloads filtered in the sandbox. See the chart above.
+
+**Is this the same as Anthropic's programmatic tool calling?** Same pattern, different layer: PTC runs on the model-provider side; this kit implements it harness-side, locally, with the measurement and guards included.
 
 **Does it work with my MCP server?** Yes — any MCP server. `codemode` exposure means its tools cost zero prompt tokens and are callable from scripts. The `templates/mcp.example.json` shows the config shape.
 
