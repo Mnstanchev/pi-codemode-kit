@@ -1,0 +1,24 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: script syntax
+        run: |
+          for f in skills/code-mode-saved/scripts/*.js; do node --check "$f"; done
+          bash -n bin/code-mode-doctor && bash -n install.sh
+      - name: install smoke test
+        run: |
+          export TESTDIR=$(mktemp -d); mkdir -p "$TESTDIR/.pi/agent"
+          PI_DIR="$TESTDIR/.pi/agent" ./install.sh > /dev/null
+          test -f "$TESTDIR/.pi/agent/extensions/saved-runner.ts"
+          test -f "$TESTDIR/.pi/agent/skills/code-mode-recipes/SKILL.md"
+          test -x "$TESTDIR/.pi/agent/bin/code-mode-doctor"
+          echo "install verified"
+      - name: sanitize check (no private names in public kit)
+        run: |
+          ! grep -rniE "stankov|dikrasin|martymiele|kurtev|netinsky|amabel|46\.224|:5499" --include="*.md" --include="*.js" --include="*.ts" --include="*.json" . || { echo "private names leaked"; exit 1; }
