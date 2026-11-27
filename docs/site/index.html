@@ -2,193 +2,218 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>pi-codemode-kit: Code Mode for MCP: stop paying for tool results your agent never reads</title>
+<title>pi-codemode-kit — Code Mode for MCP: stop paying for tool results your agent never reads</title>
 <meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem and 'too many MCP tools': 427 tool schemas → 0 in prompt, 85–91% of tool payloads kept out of context, context rot stopped, measured per script. Install in 2 minutes.">
 <meta name="keywords" content="code mode, codemode, programmatic tool calling, mcp context window, mcp tools limit, too many mcp tools, context rot, context engineering, agent tool calling, token cost, agent sandbox, coding agent, pi agent, mcp gateway">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta property="og:title" content="pi-codemode-kit: Code Mode for MCP">
+<meta property="og:title" content="pi-codemode-kit — Code Mode for MCP">
 <meta property="og:description" content="Agents write ONE script instead of calling MCP tools one by one. 427 tool schemas → 0 in prompt. 85–91% of tool payloads kept out of context. Context rot, stopped. Measured per script.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://mnstanchev.github.io/pi-codemode-kit/context.svg">
-<meta property="og:url" content="https://mnstanchev.github.io/pi-codemode-kit/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="pi-codemode-kit: Code Mode for MCP">
-<meta name="twitter:description" content="Agents write ONE script instead of calling MCP tools one by one. 427 schemas → 0. 85–91% of payloads kept out of context.">
 <link rel="canonical" href="https://mnstanchev.github.io/pi-codemode-kit/">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230a0c10'/><path d='M3 12.5V9h2.2v3.5H3zm3.9 0V6.5h2.2v6H6.9zm3.9 0V4h2.2v8.5h-2.2z' fill='%233fb950'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "SoftwareApplication",
-      "name": "pi-codemode-kit",
-      "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "macOS, Linux",
-      "description": "Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. 85–91% of tool payloads kept out of the context window, measured per script.",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "license": "https://opensource.org/licenses/MIT",
-      "url": "https://mnstanchev.github.io/pi-codemode-kit/"
-    },
-    {
-      "@type": "SoftwareSourceCode",
-      "name": "pi-codemode-kit",
-      "codeRepository": "https://github.com/Mnstanchev/pi-codemode-kit",
-      "programmingLanguage": ["TypeScript", "JavaScript", "Shell"],
-      "license": "https://opensource.org/licenses/MIT"
-    }
-  ]
-}
+{"@context":"https://schema.org","@graph":[
+ {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. 85–91% of tool payloads kept out of the context window, measured per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
+ {"@type":"SoftwareSourceCode","name":"pi-codemode-kit","codeRepository":"https://github.com/Mnstanchev/pi-codemode-kit","programmingLanguage":["TypeScript","JavaScript","Shell"],"license":"https://opensource.org/licenses/MIT"}]}
 </script>
 <style>
-  :root{--bg:#0d1117;--panel:#161b22;--border:#30363d;--fg:#e6edf3;--mut:#8b949e;--grn:#3fb950;--grn2:#7ee2b8;--blu:#58a6ff;--acc:#238636}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;line-height:1.6}
-  a{color:var(--blu);text-decoration:none} a:hover{text-decoration:underline}
-  .wrap{max-width:980px;margin:0 auto;padding:0 24px}
-  header{border-bottom:1px solid var(--border);padding:14px 0;position:sticky;top:0;background:rgba(13,17,23,.92);backdrop-filter:blur(6px);z-index:9}
-  header .wrap{display:flex;align-items:center;justify-content:space-between}
-  .logo{font-weight:800;font-size:1.05em;color:var(--fg)} .logo span{color:var(--grn)}
-  nav a{margin-left:18px;font-size:.92em;color:var(--mut)} nav a:hover{color:var(--fg);text-decoration:none}
-  .hero{text-align:center;padding:64px 0 40px}
-  .badge-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
-  .badge{border:1px solid var(--border);background:var(--panel);color:var(--mut);border-radius:999px;padding:4px 14px;font-size:.85em}
-  h1{font-size:clamp(2em,5vw,3.1em);margin:0 0 16px;letter-spacing:-.02em}
-  h1 em{font-style:normal;color:var(--grn)}
-  .sub{font-size:1.15em;color:var(--mut);max-width:720px;margin:0 auto 26px}
-  .cta{display:inline-block;background:var(--acc);color:#fff;font-weight:700;padding:13px 26px;border-radius:10px;margin:4px 6px}
-  .cta.ghost{background:transparent;border:1px solid var(--border);color:var(--fg)}
-  .cta:hover{text-decoration:none;filter:brightness(1.12)}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:36px 0 8px}
-  .stat{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 10px;text-align:center}
-  .stat b{display:block;font-size:1.7em;color:var(--grn)} .stat span{color:var(--mut);font-size:.86em}
-  section{padding:52px 0;border-top:1px solid var(--border)}
-  h2{font-size:1.7em;margin:0 0 10px} h2 em{font-style:normal;color:var(--blu)}
-  .lead{color:var(--mut);max-width:760px;margin:0 0 28px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:22px}
-  .card h3{margin:0 0 8px;font-size:1.05em;display:flex;align-items:center;gap:10px}
-  .card h3 svg{flex:none} .card p{margin:0;color:var(--mut);font-size:.95em}
-  .card code{background:#0d1117;border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-size:.85em;color:var(--grn2)}
-  img.chart{width:100%;height:auto;border:1px solid var(--border);border-radius:12px;margin:18px 0}
-  pre{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px;overflow-x:auto;font-size:.9em;line-height:1.5}
-  .term{color:var(--mut)} .term b{color:var(--grn2);font-weight:600} .term .p{color:#e6edf3}
-  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:.95em}
-  th{background:#1c2129;text-align:left;padding:12px 16px;color:var(--mut);font-weight:600}
-  td{padding:12px 16px;border-top:1px solid var(--border);vertical-align:top}
-  td.y{color:var(--grn);font-weight:600} td.n{color:#f85149} td.m{color:#e3b341}
-  .faq details{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin:10px 0}
-  .faq summary{cursor:pointer;font-weight:600} .faq p{color:var(--mut);margin:10px 0 0}
-  footer{border-top:1px solid var(--border);padding:28px 0;color:var(--mut);font-size:.9em;text-align:center}
-  @media(max-width:640px){nav a{margin-left:10px;font-size:.85em}}
+  :root{
+    --bg:#0a0c10; --panel:#0e1116; --rule:#1e232c; --rule2:#2a3039;
+    --fg:#e9edf3; --mut:#a9b1bc; --dim:#7b8494;
+    --ink:#3fb950; --ink2:#7ee2b8; --amber:#e3b341; --blu:#58a6ff;
+    --serif:"Instrument Serif",Georgia,serif; --sans:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16.5px;line-height:1.65}
+  ::selection{background:#1f4d2e;color:var(--ink2)}
+  ::-webkit-scrollbar{width:11px} ::-webkit-scrollbar-thumb{background:#262c36;border:3px solid var(--bg);border-radius:8px}
+  :focus-visible{outline:2px solid var(--blu);outline-offset:3px;border-radius:4px}
+  a{color:var(--blu);text-decoration:none;text-underline-offset:3px} a:hover{color:var(--ink2)}
+  .wrap{max-width:920px;margin:0 auto;padding:0 28px}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  header{border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px)}
+  header .wrap{display:flex;justify-content:space-between;align-items:center;padding-block:14px}
+  .logo{font-family:var(--mono);font-size:.95em;font-weight:600;letter-spacing:-.01em}
+  .logo b{color:var(--ink);font-weight:600}
+  nav a{color:var(--mut);font-size:.92em;margin-left:22px}
+  nav a:hover{color:var(--fg);text-decoration:underline;text-decoration-color:var(--rule2)}
+
+  .hero{padding:88px 0 64px;max-width:840px}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.6rem,6.2vw,4.4rem);line-height:1.04;letter-spacing:-0.032em;margin:0 0 24px;text-wrap:balance}
+  h1 em{font-style:italic;color:var(--ink2)}
+  .hero p.lead{font-size:1.14em;color:var(--mut);max-width:34em;margin:0 0 34px}
+  .hero p.lead strong{color:var(--fg);font-weight:600}
+
+  .ledger{font-family:var(--mono);font-size:.95em;border-block:1px solid var(--rule);padding:18px 0;display:flex;flex-wrap:wrap;gap:10px 34px;margin-bottom:34px}
+  .ledger div{white-space:nowrap}
+  .ledger b{color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums}
+  .ledger span{color:var(--dim)}
+  .cta{display:inline-block;font-weight:600;padding:13px 26px;border-radius:8px;margin:0 10px 10px 0;border:1px solid transparent;transition:transform .25s cubic-bezier(.16,1,.3,1),background .25s}
+  .cta:hover{transform:translateY(-2px);text-decoration:none}
+  .cta.solid{background:var(--ink);color:#03130a} .cta.solid:hover{background:var(--ink2)}
+  .cta.ghost{border-color:var(--rule2);color:var(--fg)} .cta.ghost:hover{border-color:var(--ink);color:var(--ink2)}
+  .hero img{width:100%;height:auto;border:1px solid var(--rule);border-radius:10px;margin-top:44px;display:block}
+
+  section{padding:84px 0;border-top:1px solid var(--rule)}
+  h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+  h2 em{font-style:italic;color:var(--ink2)}
+  .lead{color:var(--mut);max-width:38em;margin:0 0 40px}
+
+  .rows{border-top:1px solid var(--rule)}
+  .row{display:grid;grid-template-columns:minmax(220px,38%) 1fr;gap:20px 44px;padding:26px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+  .row h3{margin:0;font-size:1.06em;font-weight:600;letter-spacing:-.01em}
+  .row h3 .mono{display:block;font-family:var(--mono);font-size:.78em;color:var(--dim);font-weight:400;margin-top:4px}
+  .row p{margin:0;color:var(--mut)}
+  .row p b{color:var(--fg);font-weight:600}
+  code{font-family:var(--mono);font-size:.84em;color:var(--ink2);background:var(--panel);border:1px solid var(--rule);border-radius:5px;padding:1px 7px}
+  @media(max-width:720px){.row{grid-template-columns:1fr;gap:8px}}
+
+  pre{font-family:var(--mono);font-size:.88em;line-height:1.7;background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:22px;overflow-x:auto}
+  pre .c{color:var(--dim)} pre .g{color:var(--ink2)} pre .w{color:var(--fg)}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start}
+  @media(max-width:720px){.two{grid-template-columns:1fr}}
+  img.chart{width:100%;height:auto;border:1px solid var(--rule);border-radius:10px}
+
+  .tbl{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.95em}
+  th{font-family:var(--mono);font-size:.78em;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule2)}
+  td{padding:13px 14px;border-bottom:1px solid var(--rule);vertical-align:top;color:var(--mut)}
+  td:first-child{color:var(--fg)}
+  td.y{color:var(--ink2)} td.n{color:#f08484} td.m{color:var(--amber)}
+
+  .faq details{border-bottom:1px solid var(--rule);padding:6px 0}
+  .faq summary{cursor:pointer;font-weight:600;padding:12px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";font-family:var(--mono);color:var(--ink);font-size:1.2em}
+  .faq details[open] summary::after{content:"–"}
+  .faq p{color:var(--mut);margin:0 0 16px;max-width:44em}
+
+  footer{border-top:1px solid var(--rule);padding:34px 0;color:var(--dim);font-size:.92em}
+  footer .mono{font-family:var(--mono);font-size:.85em}
+
+  @keyframes rise{from{opacity:0;transform:translateY(18px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+  .hero h1,.hero .lead,.hero .ledger,.hero .cta{animation:rise .9s cubic-bezier(.16,1,.3,1) both}
+  .hero .lead{animation-delay:.12s}.hero .ledger{animation-delay:.24s}.hero .cta{animation-delay:.34s}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="logo">⚡ pi-codemode<span>-kit</span></div>
+  <div class="logo">pi-codemode<b>-kit</b></div>
   <nav>
-    <a href="#benefits">Benefits</a>
-    <a href="#architecture">Architecture</a>
-    <a href="#compare">Compare</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/Mnstanchev/pi-codemode-kit">GitHub →</a>
+    <a href="#benefits">Benefits</a><a href="#architecture">Architecture</a><a href="#compare">Compare</a><a href="#faq">FAQ</a>
+    <a href="https://github.com/Mnstanchev/pi-codemode-kit">GitHub ↗</a>
   </nav>
 </div></header>
 
 <div class="hero wrap">
-  <div class="badge-row">
-    <span class="badge">MIT</span><span class="badge">Node ≥ 22</span><span class="badge">works with any MCP server</span><span class="badge">measured, not claimed</span>
+  <h1>Your agent re-reads every tool result it has ever received. <em>This stops that.</em></h1>
+  <p class="lead">Code Mode (<strong>programmatic tool calling</strong>) replaces the tool-call dance: instead of every raw MCP payload landing in the context window, the agent writes <strong>one script</strong> that chains, loops, and filters. Only the answer returns.</p>
+  <div class="ledger" role="list" aria-label="Measured results">
+    <div role="listitem"><b>427 → 0</b> <span>tool schemas in prompt</span></div>
+    <div role="listitem"><b>85–91%</b> <span>payload kept out of context</span></div>
+    <div role="listitem"><b>~50%</b> <span>end-to-end cost, banked</span></div>
+    <div role="listitem"><b>323</b> <span>median chars the model reads</span></div>
   </div>
-  <h1>Agents write <em>one script</em> instead of calling MCP tools one by one</h1>
-  <p class="sub">Your agent re-reads every tool result it has ever received: and pays for the same bytes on every turn, plus every tool schema before any work starts. <strong style="color:var(--fg)">Code Mode (programmatic tool calling) stops that</strong>: one script, sandboxed, only the answer returns.</p>
-  <a class="cta" href="https://github.com/Mnstanchev/pi-codemode-kit">★ Star on GitHub</a>
+  <a class="cta solid" href="https://github.com/Mnstanchev/pi-codemode-kit">★ Star on GitHub</a>
   <a class="cta ghost" href="#install">Install in 2 minutes</a>
-  <div class="stats">
-    <div class="stat"><b>427 → 0</b><span>tool schemas in prompt</span></div>
-    <div class="stat"><b>85–91%</b><span>tool payload kept out of context</span></div>
-    <div class="stat"><b>~50%</b><span>end-to-end cost reduction</span></div>
-    <div class="stat"><b>323</b><span>median chars the model reads</span></div>
-  </div>
-</div>
-
-<div class="wrap">
-  <img class="chart" src="context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned: 90.8% kept out of the context window; 427 tool schemas down to 0 in prompt" loading="lazy">
+  <img src="context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned — 90.8% kept out of the context window; 427 tool schemas down to 0 in prompt" loading="lazy">
 </div>
 
 <section id="benefits"><div class="wrap">
-  <h2>Six reasons this pays for itself <em>on day one</em></h2>
-  <p class="lead">Every benefit below is measured in a real workspace: 11 repos, production servers, 18 MCP servers — not modeled on a benchmark.</p>
-  <div class="grid">
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M8 1a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2H9v5a1 1 0 1 1-2 0V9H2a1 1 0 1 1 0-2h5V2a1 1 0 0 1 1-1z"/></svg>Hit the MCP tools limit? They cost zero now</h3>
-      <p>Every tool schema sits in your prompt before any work starts. Here, <strong>all 427 schemas dropped to 0</strong> — a 263-tool server costs nothing until a script searches it. Tools are discovered on demand via <code>searchTools()</code> and <code>describeTool()</code>.</p></div>
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3 5L8 10 5 7l1-1 2 2 3-4 1 1z"/></svg>Context rot stops here</h3>
-      <p>Piled-up tool payloads degrade model performance and bloat every turn. Scripts consume <strong>1,924 chars of tool data and return 178</strong> — 90.8% never touches the context window. Stale, repeated payload simply stops existing.</p></div>
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M1 3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1H1V3zm0 3h14v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6zm3 2h8v2H7v-2z"/></svg>Recurring work = one call</h3>
-      <p>Saved scripts become <strong>first-class tools</strong>: <code>run_saved_script</code> with params — zero script-authoring tokens on repeat work, and nested calls stay out of the transcript. Write once, fix in place, inherit forever.</p></div>
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M0 1h16v2H0V1zm0 4h16v2H0V5zm0 4h10v2H0V9zm0 4h7v2H0v-2z"/></svg>Measured, not claimed</h3>
-      <p>A per-script ledger logs what every script's tool calls consumed vs what it returned. The <code>doctor</code> prints config sanity, cost trajectory, daily trend and savings. You see your numbers — not a benchmark someone else ran.</p></div>
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M8 1a4 4 0 0 1 4 4v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1V5a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2z"/></svg>Your keys stay locked</h3>
-      <p>The sandbox has no network and no file system, but scripts wield your session's tools. The <strong>credential guard</strong> hard-blocks <code>auth.json</code>, <code>.ssh</code>, publisher keys; repo <code>.env</code> files ask first.</p></div>
-    <div class="card"><h3><svg width="20" height="20" viewBox="0 0 16 16" fill="#3fb950"><path d="M2 2h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm0 7h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/></svg>Prompt cache stays hot</h3>
-      <p>Small, stable context means higher cache hit rates — the compounding saving nobody measures. Our baseline sits at <strong>~98% cache-hit</strong> and the doctor tracks it daily, so you'll see regressions before the bill does.</p></div>
+  <h2>Six things that change <em>on day one</em></h2>
+  <p class="lead">Measured in a real workspace: 11 repos, production servers, 18 MCP servers. Not modeled on a benchmark.</p>
+  <div class="rows">
+    <div class="row"><h3>Hit the MCP tools limit? <span class="mono">cost: zero</span></h3>
+      <p>Every tool schema sits in your prompt before work starts. Here, <b>all 427 dropped to 0</b>: a 263-tool server costs nothing until a script searches it. Tools load on demand via <code>searchTools()</code> and <code>describeTool()</code>.</p></div>
+    <div class="row"><h3>Context rot stops here <span class="mono">per-run: 90.8%</span></h3>
+      <p>Piled-up tool payloads degrade performance and bloat every turn. Scripts consume <b>1,924 chars of tool data and return 178</b>; stale payload stops existing instead of accumulating.</p></div>
+    <div class="row"><h3>Recurring work is one call <span class="mono">tokens: none</span></h3>
+      <p>Saved scripts become <b>first-class tools</b>: <code>run_saved_script</code> with params. Zero authoring tokens on repeat work; nested calls never enter the transcript. Write once, fix in place, inherit forever.</p></div>
+    <div class="row"><h3>Measured, not claimed <span class="mono">ledger: append-only</span></h3>
+      <p>Every script logs what its tool calls consumed versus what it returned. The <code>doctor</code> prints config sanity, cost trajectory, daily trend and savings. <b>Your numbers, not someone's benchmark.</b></p></div>
+    <div class="row"><h3>Keys stay locked <span class="mono">guard: hard-block</span></h3>
+      <p>The sandbox has no network and no file system, but scripts wield your session's tools. The <b>credential guard</b> blocks <code>auth.json</code>, <code>.ssh</code>, publisher keys; repo <code>.env</code> asks first.</p></div>
+    <div class="row"><h3>Prompt cache stays hot <span class="mono">hit rate: ~98%</span></h3>
+      <p>Small, stable context is the compounding saving nobody measures. The doctor tracks cache-hit rate daily, <b>so you see regressions before the bill does</b>.</p></div>
   </div>
 </div></section>
 
 <section id="architecture"><div class="wrap">
-  <h2>Architecture: <em>one script, sandboxed, answer only</em></h2>
-  <p class="lead">The model decides what program to write; the program does the glue. Every nested tool call still passes your permission gates.</p>
-  <pre class="term">
-<span class="p">model</span> ──writes ONE script──▶ <b>QuickJS sandbox</b> (no network · no fs · no timers)
-                                ├─ <b>Promise.allSettled</b> over N tools: github · postgres · graph · ssh
-                                ├─ filter + join + paginate in script variables
-                                ├─ <b>store() / load()</b> for state across calls
-                                └─ <b>return</b> summary only ──▶ model context</pre>
-  <img class="chart" src="savings.svg" alt="Per-run savings ledger: fleet sweep of 16 MCP servers kept 3,875 of 3,875 chars out of context; evidence chain 2,223 of 2,415; the model reads a median of 323 characters" loading="lazy">
+  <h2>One script, sandboxed, <em>answer only</em></h2>
+  <p class="lead">The model decides what program to write; the program does the glue. Permission gates still apply to every nested call.</p>
+  <div class="two">
+<pre>
+<span class="c">model</span> ──writes ONE script──▶ <span class="g">QuickJS sandbox</span>
+<span class="c">                              no network · no fs · no timers</span>
+  ├─ <span class="g">Promise.allSettled</span> over N tools
+  │    github · postgres · graph · ssh
+  ├─ filter + join + paginate
+  │    in script variables
+  ├─ <span class="g">store() / load()</span> state across calls
+  └─ <span class="w">return</span> summary only ──▶ <span class="g">model context</span>
+</pre>
+    <img class="chart" src="savings.svg" alt="Per-run savings ledger: fleet sweep of 16 MCP servers kept 3,875 of 3,875 chars out of context; evidence chain best run 2,223 of 2,415; the model reads a median of 323 characters" loading="lazy">
+  </div>
 </div></section>
 
 <section id="compare"><div class="wrap">
-  <h2>Compare: three ways to connect agents and tools</h2>
-  <table>
-    <tr><th></th><th>Raw MCP tool calls</th><th>Hosted gateway / server-side Code Mode</th><th>pi-codemode-kit (this)</th></tr>
-    <tr><td>Tool schemas in prompt</td><td class="n">all of them</td><td class="y">2 meta-tools</td><td class="y">0, discovered on demand</td></tr>
-    <tr><td>Runs locally with your agent</td><td class="y">yes</td><td class="n">hosted infra</td><td class="y">yes — 4 files</td></tr>
-    <tr><td>Works with any MCP server</td><td class="y">yes</td><td class="m">their runtime</td><td class="y">yes</td></tr>
-    <tr><td>Per-script savings ledger</td><td class="n">no</td><td class="n">provider dashboards</td><td class="y">yes, append-only</td></tr>
-    <tr><td>Credential guard</td><td class="n">no</td><td class="m">policy layer</td><td class="y">hard-blocked + asks</td></tr>
-    <tr><td>Recurring work as one call</td><td class="n">no</td><td class="m">durable workflows</td><td class="y">saved-script runner</td></tr>
-  </table>
+  <h2>Three ways to connect <em>agents and tools</em></h2>
+  <p class="lead">Same problem, three layers. Pick by where your agent runs.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Raw MCP tool calls</th><th>Hosted gateway</th><th>pi-codemode-kit</th></tr></thead>
+    <tbody>
+      <tr><td>Tool schemas in prompt</td><td class="n">all of them</td><td class="y">2 meta-tools</td><td class="y">0, on demand</td></tr>
+      <tr><td>Runs locally with your agent</td><td class="y">yes</td><td class="n">hosted infra</td><td class="y">yes, four files</td></tr>
+      <tr><td>Works with any MCP server</td><td class="y">yes</td><td class="m">their runtime</td><td class="y">yes</td></tr>
+      <tr><td>Per-script savings ledger</td><td class="n">no</td><td class="n">provider dashboards</td><td class="y">append-only</td></tr>
+      <tr><td>Credential guard</td><td class="n">no</td><td class="m">policy layer</td><td class="y">hard-block + ask</td></tr>
+      <tr><td>Recurring work as one call</td><td class="n">no</td><td class="m">durable workflows</td><td class="y">saved-script runner</td></tr>
+    </tbody>
+  </table></div>
 </div></section>
 
 <section id="install"><div class="wrap">
-  <h2>Install in <em>2 minutes</em></h2>
-  <pre class="term">
-<span class="p">$</span> git clone https://github.com/Mnstanchev/pi-codemode-kit.git
-<span class="p">$</span> cd pi-codemode-kit && ./install.sh
-<b>Copied: 3 extensions, 2 skills, doctor → ~/.pi/agent</b>
-<span class="p">$</span> ~/.pi/agent/bin/code-mode-doctor
-<b>OK mcp.json valid · OK 18/18 servers described · OK codemode enabled · …</b>
+  <h2>Install in <em>two minutes</em></h2>
+  <p class="lead">Four files land in <code>~/.pi/agent</code>. Nothing else changes.</p>
+<pre>
+<span class="c">$</span> git clone https://github.com/Mnstanchev/pi-codemode-kit.git
+<span class="c">$</span> cd pi-codemode-kit && ./install.sh
+<span class="g">Copied: 3 extensions, 2 skills, doctor → ~/.pi/agent</span>
+<span class="c">$</span> ~/.pi/agent/bin/code-mode-doctor
+<span class="g">OK mcp.json valid · OK 18/18 servers described · OK codemode enabled · …</span>
 
-<span class="p">$</span> <i># then just ask your agent:</i>
-<span class="p">$</span> <span class="p">"Use codemode to list every MCP server and ping the safe ones in parallel"</span>
-<b>→ one script · 16 servers · one summary</b></pre>
-  <p class="lead">Then paste <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/AGENTS-rubric.md">the rubric</a> into your <code>AGENTS.md</code> — the rules that make the agent choose scripts are the highest-leverage part.</p>
+<span class="c">$</span> <span class="w"># then just ask your agent:</span>
+<span class="c">$</span> "Use codemode to list every MCP server and ping the safe ones in parallel"
+<span class="g">→ one script · 16 servers · one summary</span>
+</pre>
+  <p class="lead">Then paste <a href="https://github.com/Mnstanchev/pi-codemode-kit/blob/master/templates/AGENTS-rubric.md">the rubric</a> into your <code>AGENTS.md</code>: the rules that make the agent choose scripts are the highest-leverage part.</p>
 </div></section>
 
-<section class="faq"><div class="wrap">
-  <h2>FAQ</h2>
+<section id="faq" class="faq"><div class="wrap">
+  <h2>Questions <em>people actually ask</em></h2>
   <details open><summary>Does this solve the "MCP too many tools" problem?</summary>
-    <p>Yes — that's the core mechanism. Schemas load on demand inside scripts, payloads get filtered before returning. A 263-tool server costs zero prompt tokens until a script searches it.</p></details>
+    <p>Yes, that's the core mechanism. Schemas load on demand inside scripts; payloads get filtered before returning. A 263-tool server costs zero prompt tokens until a script searches it.</p></details>
   <details><summary>Is this the same as programmatic tool calling?</summary>
     <p>Same pattern, different layer. Provider-side programmatic tool calling runs on the model host; this kit implements it harness-side, locally, with the savings ledger and credential guard included.</p></details>
   <details><summary>Does it help with context rot?</summary>
-    <p>That's most of what it does. Stale, repeated tool payload is what degrades long sessions — scripts consume payloads in sandbox variables and return summaries, so rot stops accumulating.</p></details>
-  <details><summary>Do I need a gateway or hosted infra?</summary>
+    <p>That's most of what it does. Stale, repeated tool payload is what degrades long sessions: scripts consume payloads in sandbox variables and return summaries, so rot stops accumulating.</p></details>
+  <details><summary>Do I need a gateway or hosted infrastructure?</summary>
     <p>No. Gateways solve this for hosted agents; this runs locally next to your coding agent. Four files, MIT, no accounts.</p></details>
   <details><summary>Is it safe to let an agent run scripts?</summary>
-    <p>The sandbox has no network, no file system, no timers — and permission gates still apply to every nested tool call. Credential stores are hard-blocked. Read the security section of the README for the honest limits.</p></details>
+    <p>The sandbox has no network, no file system, no timers, and permission gates still apply to every nested tool call. Credential stores are hard-blocked. The README's security section covers the honest limits.</p></details>
 </div></section>
 
 <footer><div class="wrap">
-  <p>⚡ pi-codemode-kit · MIT · <a href="https://github.com/Mnstanchev/pi-codemode-kit">github.com/Mnstanchev/pi-codemode-kit</a> · measured in a real 11-repo workspace, numbers in the README</p>
+  <div class="mono">⚡ pi-codemode-kit · MIT · <a href="https://github.com/Mnstanchev/pi-codemode-kit">github.com/Mnstanchev/pi-codemode-kit</a></div>
+  <p style="margin:.5em 0 0">Measured in a real 11-repo workspace. Every number on this page comes from the kit's own ledger.</p>
 </div></footer>
 </body>
 </html>
