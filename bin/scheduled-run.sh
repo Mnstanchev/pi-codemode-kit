@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # scheduled-run.sh <script-name> [args-json] — run a saved script headlessly, log the result.
+# NOTE: relies on pi's defaultModel. If your default model hangs (e.g. a broken local Ollama
+# model), every run wedges until `timeout 240` kills it — verify with `pi --print 'hi'` first,
+# or pin --model here.
 # Usage: scheduled-run.sh fleet-ping '{}' ; results append to ~/.pi/codemode-savings/scheduled.log
 set -euo pipefail
 NAME="${1:?script name required}"; ARGS="${2:-{}}"
