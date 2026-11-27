@@ -64,61 +64,55 @@ The idea the kit implements — the agent writes **one program** that calls tool
 
 ---
 
-## Part 2 — Improvement plan
+## Part 1.5 — Second pass (same day, deeper): the economics layer
 
-Priorities: **P0 = credibility/safety blockers, P1 = differentiation, P2 = reach, P3 = radar.** Ordered so each step makes the next sellable.
+SearXNG + Firecrawl (our own oss-web stack on Kiri) surfaced what the first pass missed: **the 2026 debate is no longer "does code mode save tokens" but "do token savings survive contact with cache economics, latency, and accuracy".** Five findings reshape the plan:
 
-### P0-1. Permission passthrough inside scripts (~1 day)
-- In `saved-runner.ts`/codemode shim: every `ctx.executeTool` call from inside a script checks a per-script allowlist derived from the user's current permission state; un-allowed tool calls pause (or deny in non-interactive contexts — matching the secret-guard fail-open lesson).
-- Ship behind a setting (`codemode.permissions: "passthrough" | "open"`), default `passthrough`.
-- Verify: script calling a permission-gated MCP tool is blocked/asked; direct call unchanged.
+### The paper that kills naive claims: *Token Reduction Is Not Cost Reduction* (arXiv 2607.12161, Jul 2026)
+Evaluated three token-reduction approaches against an unmodified Claude Code baseline, measuring **provider-billed cost**, task success, **cache traffic**, and behavior. Largest compression cut delivered tool-output tokens 38.4% — and **increased billed cost 6.8%**. Token reduction correlated with cost reduction at **Pearson r = 0.15** (i.e., barely). Cost decomposition: **prompt-cache creation and reads dominate input-side cost**. Implication: any ledger that counts *characters kept out of context* is measuring the wrong currency. The kit's "honest math" positioning is validated — and must now get honest-er: **bill dollars and cache traffic, not tokens.**
 
-### P0-2. Sandbox honesty + hardening (~2 days)
-- Document precisely what the QuickJS sandbox does and does not isolate today (no fs/network of its own; tools wield session powers).
-- Add the claude-code-mode-style outer layers where cheap: CPU/timeout already exist; add **output size caps** and **tool-call budget per script** (loop protection — a runaway script calling tools 500× is the DoS case Check Point-style research would flag).
-- Add a `SECURITY.md` in the kit naming the attack surface (result→code injection), what's mitigated, what's not, and the Check Point disclosure as motivation.
+### Accuracy is now proven, not assumed: *The Bitter Lesson of Tool Calling* (arXiv 2608.06370, Aug 2026)
+PTC vs native JSON tool calling across **14 models on BFCL v4**: PTC matches or exceeds in **11 of 14**, GPT-5.6 family **+10.6%**, wins in **13 of 14 under parallel fan-out**, and **holds stable under context-rot conditions where the JSON baseline degrades 2.3%**. Code mode is not just cheaper — it is *more accurate under long context*. The kit can now cite peer-reviewed-style evidence, not just engineering blogs.
 
-### P0-3. Public bench with traps (~2 days)
-- Port claude-code-mode's bench design to pi headless: 6 tasks against a fake MCP server with traps (pagination, nested fields, oversized results, absence checks); measure correctness, tokens, cost, seconds — **with and without code mode**, n=5.
-- Add the blocks.ai `count_tokens`-style determinism check: schema tokens at init, per-tool schema cost, printed by `code-mode-doctor`.
-- Publish results in README next to the ledger numbers (honest math: name interactive-vs-headless, model, date).
+### Session economics: where the waste actually is
+- **LangWatch "Context Tax"** (2,451 sessions, 287,748 traced calls, 873 compactions): each **doubling of context costs ~6× more**; compact between **250k–450k tokens**; a compaction drops you to ~66k and context regrows ~1,470 tok/step, so a too-high threshold means the whole cycle is spent recovering from the last compaction (~55 steps of degraded work); **verbatim older context was rarely needed — summaries did the job** in most audited steps; "no justifiable benefit in letting an agent run anywhere near 1M".
+- **Vantage**: agentic sessions run **~25:1 input:output**; input price — not the famous output price — drives the bill.
+- **Earendil (pi's maker), "Prompt Caching In Agents"** (Jul 2026): agents mostly *append* — the reusable prefix is the asset; pi's `/session` already reports cached % (95% in their example), cumulative hit rate, and **"cache re-billed" dollars from significant misses**. Cache stability is a *first-class cost lever*, and the kit touches the prompt every time it changes discovery output.
+- **ACP RFD (agentclientprotocol.com/rfds/session-usage)**: a standardized `usage_update` notification (context utilization + cumulative session cost) is being proposed so *clients* can show session burn. The kit's ledger should speak this shape.
+- **Cache Engineering for Agents** (arXiv 2610.28577, Oct 2026): agents can directly control their active KV cache without re-prefilling — research direction worth tracking.
 
-### P1-1. Tool-hints system (~1–2 days)
-- `hints/<server>.md` files (formats, required args, limits, gotchas), surfaced to the model via the discovery shim when a namespace is first described; user-approved like saved scripts.
-- Let the agent *propose* hint edits when a tool errors (claude-code-mode pattern) — turns retry loops into accumulated knowledge.
+### Latency and the small-catalog penalty
+Bifrost measurements (via getmaxim): with a **single MCP server, code mode is ~7% slower** (more output tokens); with large catalogs it's **~40% faster** because code mode needs **3–4× fewer LLM round trips**. Code mode is a *scale* technology. The kit should tell users when NOT to use it.
 
-### P1-2. Typed API generation — scoped-down Cloudflare move (~3 days)
-- A script that reads a namespace's tool schemas (`describeNamespace`) and emits a **`.d.ts`-style cheat sheet** (not a full TS compiler pipeline): one file per server, doc comments from descriptions, stored with saved scripts.
-- Model gets better-written programs, fewer retries; no new runtime risk.
-
-### P1-3. Ledger → dollars dashboard (ongoing, mostly built)
-- The ledger + `openrouter-workspace-cost` already give real dollars per script. Add: weekly rollup in doctor output and a `savings.svg` refresh hook, so the landing page shows a live number, not a static claim.
-
-### P2-1. Cross-agent portability (~2–3 days)
-- Export the rubric + recipes as agent-agnostic assets: a `CLAUDE.md`/`AGENTS.md` drop-in, a Claude Code plugin manifest pointing at the same scripts, a Codex instructions snippet.
-- Message: "the measurement and the guardrails travel with the pattern" — the ledger format is agent-neutral JSON; make a tiny reader for it.
-
-### P2-2. Positioning vs provider-native PTC (~1 day, writing)
-- README section: "When your host has native PTC (Claude Code Code Mode, OpenAI PTC, Anthropic advanced tool use), the kit still adds: the ledger, secret-guard, saved scripts, recipes, and cost attribution. When it doesn't, the kit *is* your code mode." Compare honestly in a table (this research doc gives every row).
-- Mention Speakeasy dynamic toolsets and CLI-alternatives as complements/alternatives with their tradeoff (2–3× more calls).
-
-### P3 — Radar (no commitment)
-- sPTC-style speculative execution (2.4× on long chains; relevant when pi runs local models where decode is the bottleneck).
-- MCP 2026-07-28 conformance (tasks, elicitation) in scripts.
-- UTCP interop (call UTCP tools from the same scripts).
-
-### Sequencing
-1. **Week 1:** P0-3 bench (it's the story) + P0-2 hardening + SECURITY.md → release v1.1 "measured & guarded".
-2. **Week 2:** P0-1 permissions + P1-1 hints → release v1.2 "safe by default".
-3. **Week 3+:** P1-2 typed cheat sheets, P2-1 portability, P2-2 positioning → v1.3; P1-3 continuous.
-
-### Non-goals
-- Competing with provider-native PTC implementations head-on.
-- A full TypeScript compile pipeline (Cloudflare-scale).
-- Any feature that can't show a number in the ledger.
+### What the flagship actually ships (parity check)
+- **Claude Code Code Mode docs** (code.claude.com/docs/en/code-mode): experimental, off by default, needs v2.1.323+, `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`. Security note worth quoting: the sandbox covers *shell commands* — **"The JavaScript itself and its file, web, and MCP tool calls run outside the sandbox"**; full isolation requires running Claude Code in a container/VM. The kit's in-process QuickJS sandbox is *already stronger* than the flagship's default — say so loudly.
+- **Anthropic PTC docs**: `tool_use` pause/continue protocol — code execution pauses at each tool call, the API returns a `tool_use` block, the caller supplies the result, execution resumes; intermediates never enter context.
+- **StackOne "4 approaches compared"**: search-first discovery + response filtering covers most cases; code mode earns its keep on high-volume workflows; **the common failure is optimizing schema bloat while leaving response bloat unaddressed — measure both input and output sides**.
+- **Uber MCP Gateway** (InfoQ/ByteByteGo, Nov 2026): 800+ servers / 5,000+ tools behind governance; the enterprise end-state is a gateway, not a client plugin.
 
 ---
 
+## Part 2 — Improvement plan
+
+**Moved to [`docs/plan-v2.md`](./plan-v2.md)** — reorganized after the second research pass around cache economics, round trips, accuracy, and session waste (v1 backlog preserved at the bottom of that file for reference).
+
+---
 ## Source list (all read 2026-11-27)
 
 Anthropic: [code-execution-with-mcp](https://www.anthropic.com/engineering/code-execution-with-mcp) · [advanced tool use](https://www.anthropic.com/news/advanced-tool-use) · OpenAI: [programmatic tool calling](https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling) · Cloudflare: [code mode](https://blog.cloudflare.com/code-mode/) · Check Point: *When Agentic Glue Melts* (title via news feed; full text not retrievable) · [UTCP code-mode](https://github.com/universal-tool-calling-protocol/code-mode) · [Port of Context](https://portofcontext.com) · [claude-code-mode](https://github.com/gabe4coding/claude-code-mode) · [pi-ptc](https://github.com/cegersdoerfer/pi-ptc) · [spec-ptc](https://alexzhang13.github.io/blog/2026/spec-ptc/) · [Speakeasy dynamic toolsets](https://www.speakeasy.com/blog/how-we-reduced-token-usage-by-100x-dynamic-toolsets-v2) · [Apideck CLI vs MCP](https://www.apideck.com/blog/mcp-server-eating-context-window-cli-alternative) · [blocks.ai MCP vs CLI](https://blocks.ai/blog/mcp-vs-cli-context-window-cost) · [octri 267×](https://octri.dev/blog/how-we-reduced-mcp-context-window-usage) · [Context Rot (Chroma)](https://research.trychroma.com/context-rot) · [MCP spec changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) · HN Algolia + GitHub search + Google News (story discovery).
+
+**Second-pass additions (2026-11-27, fetched via our SearXNG + Firecrawl stack):**
+- [Claude Code Code Mode docs](https://code.claude.com/docs/en/code-mode) — experimental, v2.1.323+, JS runs outside the sandbox
+- [Anthropic programmatic tool calling docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling) — tool_use pause/continue protocol
+- [Token Reduction Is Not Cost Reduction (arXiv 2607.12161)](https://arxiv.org/abs/2607.12161) — r = 0.15; cache dominates input cost
+- [The Bitter Lesson of Tool Calling (arXiv 2608.06370)](https://arxiv.org/abs/2608.06370) — PTC ≥ JSON in 11/14 models, stable under context rot
+- [Cache Engineering for Agents (arXiv 2610.28577)](https://arxiv.org/abs/2610.28577)
+- [Prompt Caching In Agents (Earendil)](https://earendil.com/posts/prompt-caching) — prefix reuse, hit-rate accounting
+- [The Context Tax (LangWatch)](https://langwatch.ai/blog/context-tax-when-to-compact) — 2,451 sessions; compact 250–450k
+- [Hidden Cost Driver in Agentic Coding (Vantage)](https://www.vantage.sh/blog/agentic-coding-costs) — 25:1 input:output
+- [ACP RFD: session usage](https://agentclientprotocol.com/rfds/session-usage) — usage_update notification
+- [MCP Token Optimization: 4 approaches (StackOne)](https://www.stackone.com/blog/mcp-token-optimization/) — measure both sides
+- [Claude Code Code Mode (InfoQ)](https://www.infoq.com/news/2026/11/claude-code-mode/)
+- [Code execution with MCP (getmaxim/Bifrost)](https://www.getmaxim.ai/articles/code-execution-with-mcp-how-code-mode-cuts-agent-token-costs-by-90) — 3–4× fewer round trips; 7% slower single-server
+- [Uber MCP Gateway](https://www.uber.com/us/en/blog/designing-mcp-gateway/) · [forkast: standardizing on a pattern nobody named](https://forkast.news/bifrost-and-cloudflare-both-replaced-tool-catalogs-with-code-generation-the-agent-tooling-layer-is-standardizing-on-a-pattern-nobody-named/)
+- Raw texts archived in `~/research/code-mode/` and `~/research/code-mode2/`.

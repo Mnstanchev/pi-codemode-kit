@@ -1,0 +1,116 @@
+> v2, same day. Supersedes the v1 backlog below it (kept for history at the bottom). Reorganized around what the second-pass research proved: **cache economics decide cost**, **round trips decide latency**, **accuracy is measurable**, and **session waste is a first-class metric**.
+
+## Pillar A — Measurement that survives cache economics (the kit's core moat, upgraded)
+
+**A1. Ledger v2: dollars and cache traffic, not chars.** arXiv 2607.12161 showed token reduction correlates with cost reduction at r = 0.15 — the largest token cut *increased* billed cost 6.8%. The savings ledger must record, per script and per session: provider-billed cost delta, cacheWrite/cacheRead tokens, cache-hit rate, and re-billed miss cost. pi already logs `cost.cacheRead/cacheWrite/total` per message in session JSONL and `/session` computes hit rate + "cache re-billed" — surface it.
+**A2. Script-level cache attribution.** A script that saves 3,000 chars but forces a cache-breaking prompt rewrite can cost more than it saves. Record whether the script's output landed in a stable position (append-only) vs invalidating the prefix. Doctor flags scripts with negative net cost.
+**A3. Input AND output side.** StackOne's finding: teams optimize schema bloat and ignore response bloat. The ledger already counts both sides — add a per-task split (schema-side vs response-side savings) to the doctor output.
+**A4. Round-trip count as a first-class metric.** Bifrost: code mode needs 3–4× fewer LLM round trips → ~40% faster at scale. Log round trips saved per script (each `await tool()` inside a script vs a separate model turn).
+**A5. Session waste profiler (new killer feature).** Parse session JSONL and report waste: duplicate file reads, identical repeated tool calls, gate-block loops, compaction events, cache-miss bursts, aborted requests. One command: `code-mode-doctor --waste-audit <session.jsonl>`. Directly answers "where did this session burn money for nothing".
+**A6. Adopt the ACP `usage_update` shape.** Emit context-utilization + cumulative-cost in the RFD's proposed format so any ACP client (and future pi) can display burn live.
+
+## Pillar B — Fewer tokens *and* fewer dollars (cache engineering)
+
+**B1. Append-only discipline.** Discovery results, hints, and ledger summaries must land in stable prompt positions. Cache stability is already a rule in AGENTS.md ("don't edit mcp.json descriptions mid-session") — turn it into a measured invariant: doctor warns when a session's cache-hit rate drops below a threshold and correlates it with a prompt change.
+**B2. Session fixed-cost accounting.** Every fresh session re-pays system prompt + AGENTS.md + skills + tool plumbing (tens of K tokens). Doctor prints "session fixed cost" and "cost per task"; the scheduled-run path batches scripts per session instead of one session per script (the current `scheduled-run.sh` does one session per run — batch N scripts per invocation).
+**B3. Compaction policy guidance, measured.** LangWatch: compact between 250k–450k, each context doubling ≈ 6× cost, compaction itself buys ~55 degraded steps. pi's settings (`keepRecentTokens`, `reserveTokens`) are already tunable — publish the kit's recommended values with the reasoning, and record compaction events + their cost in the waste profiler.
+**B4. When NOT to use code mode.** Bifrost: single-server workflows run ~7% *slower* in code mode. Doctor gets a triage line: "you called 1 tool from 1 server 4× — direct calls were cheaper this turn." Honesty sells the honest kit.
+
+## Pillar C — Accuracy as a selling point
+
+**C1. Cite the Bitter Lesson.** PTC ≥ JSON calling in 11/14 models, +10.6% for GPT-5.6-class, stable under context rot where the baseline degrades. Add to README with the arXiv link — the kit's "measured" badge gets academic backing.
+**C2. Context-rot framing.** Every payload kept out of context is not just cost — it's accuracy (Chroma's Context Rot + LangWatch's audited steps). Reframe the README pitch: cheaper *and* less degraded.
+**C3. Bench with accuracy scoring.** The v1 P0-3 bench (trap-laden fake MCP server) now scores correctness AND cost AND cache traffic AND round trips — the four axes the field measures.
+
+## Pillar D — Security (lead with the flagship's own gap)
+
+**D1. Quote Claude Code's docs back at the category:** its JS "runs outside the sandbox" — full isolation needs a container/VM. The kit's QuickJS sandbox with no fs/network of its own is a stronger default. Put this in README + SECURITY.md.
+**D2. Permission passthrough inside scripts** (v1 P0-1, unchanged): per-tool allowlist derived from the session's permission state; deny (not fail-open) in non-interactive contexts.
+**D3. Injection defense documented + tested.** Check Point demonstrated an exploit chain against Cloudflare Code Mode (title-verified; full text paywalled). SECURITY.md names the surface: a malicious tool result becomes data the *next* script line acts on. Mitigations to add: result-size caps, tool-call budget per script (loop/DoS guard), no `eval` of tool output, structured-return-only convention, and a bench task where a tool result contains an injection attempt that must NOT change the script's behavior.
+**D4. secret-guard parity** (already fixed fail-open; add the same deny-by-default to permission passthrough).
+
+## Pillar E — Agent productivity (hints, types, reuse)
+
+**E1. Hints system** (v1 P1-1): per-server `hints/<server>.md`, surfaced on first `describeNamespace`, user-approved, agent-proposed fixes on tool error. Fewer retries = fewer tokens AND fewer round trips.
+**E2. Typed cheat sheets** (v1 P1-2, scoped down): describeNamespace → one `.d.ts`-style file per server.
+**E3. Saved-function promotion**: a script that ran successfully N times gets proposed as a `run_saved_script` entry with a ledger-proven savings number attached ("this script kept 96.7% out, 14.1s, $0.0009").
+**E4. Parallelism lint**: the rubric mandates `Promise.allSettled` fan-out; doctor's waste audit flags serial loops over >10 items as recoverable round trips.
+
+## Pillar F — Portability and positioning
+
+**F1. Cross-agent export** (v1 P2-1): rubric + recipes + ledger format as agent-neutral drop-ins (CLAUDE.md snippet, Claude Code plugin manifest, Codex instructions). The ledger JSON is already portable.
+**F2. Honest comparison table** (v1 P2-2, updated with new facts): Claude Code Code Mode (experimental, v2.1.323+, JS outside sandbox), OpenAI PTC (default-on in Agents API), Anthropic advanced tool use (defer_loading + PTC + tool use examples), Cloudflare (TS generation in Workers), UTCP, Port of Context, claude-code-mode, pi-ptc. Kit's row: the only one with a continuous dollar-cost ledger, cache attribution, waste profiler, and secret-guard.
+**F3. Gateway-awareness note**: enterprise end-state is a gateway (Uber: 800+ servers/5,000 tools; Bifrost). Kit positions as the client-side measurement + guardrail layer that complements gateways.
+
+## Pillar G — Radar (tracked, not committed)
+
+- **Speculative PTC** (arXiv-grade work by Alex Zhang, ~2.4×: execute sub-calls during decode). Relevant when decode-bound (local models).
+- **Cache Engineering for Agents** (arXiv 2610.28577): direct KV-cache control without re-prefilling.
+- **MCP 2026-07-28 conformance** (tasks, elicitation) inside scripts.
+- **UTCP interop**: call UTCP tools from the same scripts.
+
+## Sequencing (v2)
+
+1. **Week 1 — "honest math v2":** A1+A2+A5 (cost-aware ledger + waste profiler) + D1 SECURITY.md + C1 README citations → release v1.1. This is the differentiating release: nobody in the field bills dollars-and-cache per script.
+2. **Week 2 — "safe by default":** D2–D4 + C3 bench (4 axes) → v1.2.
+3. **Week 3 — "productive":** E1–E3 + B2 session batching in scheduled-run → v1.3.
+4. **Ongoing:** B1/B3/B4 guidance lines in doctor, F1/F2, A6.
+
+## Non-goals (unchanged)
+
+Competing with provider-native PTC; full TS compile pipeline; anything that can't show a number in the ledger.
+
+---
+
+## v1 backlog (2026-11-27, superseded by v2 — kept for the parts v2 didn't touch)
+
+Priorities: **P0 = credibility/safety blockers, P1 = differentiation, P2 = reach, P3 = radar.**
+
+### P0-1. Permission passthrough inside scripts (~1 day)
+- In `saved-runner.ts`/codemode shim: every `ctx.executeTool` call from inside a script checks a per-script allowlist derived from the user's current permission state; un-allowed tool calls pause (or deny in non-interactive contexts — matching the secret-guard fail-open lesson).
+- Ship behind a setting (`codemode.permissions: "passthrough" | "open"`), default `passthrough`.
+- Verify: script calling a permission-gated MCP tool is blocked/asked; direct call unchanged.
+
+### P0-2. Sandbox honesty + hardening (~2 days)
+- Document precisely what the QuickJS sandbox does and does not isolate today (no fs/network of its own; tools wield session powers).
+- Add the claude-code-mode-style outer layers where cheap: CPU/timeout already exist; add **output size caps** and **tool-call budget per script** (loop protection — a runaway script calling tools 500× is the DoS case Check-Point-style research would flag).
+- Add a `SECURITY.md` in the kit naming the attack surface (result→code injection), what's mitigated, what's not, and the Check Point disclosure as motivation.
+
+### P0-3. Public bench with traps (~2 days)
+- Port claude-code-mode's bench design to pi headless: 6 tasks against a fake MCP server with traps (pagination, nested fields, oversized results, absence checks); measure correctness, tokens, cost, seconds — **with and without code mode**, n=5.
+- Add the blocks.ai `count_tokens`-style determinism check: schema tokens at init, per-tool schema cost, printed by `code-mode-doctor`.
+- Publish results in README next to the ledger numbers (honest math: name interactive-vs-headless, model, date).
+
+### P1-1. Tool-hints system (~1–2 days)
+- `hints/<server>.md` files (formats, required args, limits, gotchas), surfaced to the model via the discovery shim when a namespace is first described; user-approved like saved scripts.
+- Let the agent *propose* hint edits when a tool errors (claude-code-mode pattern) — turns retry loops into accumulated knowledge.
+
+### P1-2. Typed API generation — scoped-down Cloudflare move (~3 days)
+- A script that reads a namespace's tool schemas (`describeNamespace`) and emits a **`.d.ts`-style cheat sheet** (not a full TS compiler pipeline): one file per server, doc comments from descriptions, stored with saved scripts.
+- Model gets better-written programs, fewer retries; no new runtime risk.
+
+### P1-3. Ledger → dollars dashboard (ongoing, mostly built)
+- The ledger + `openrouter-workspace-cost` already give real dollars per script. Add: weekly rollup in doctor output and a `savings.svg` refresh hook, so the landing page shows a live number, not a static claim.
+
+### P2-1. Cross-agent portability (~2–3 days)
+- Export the rubric + recipes as agent-agnostic assets: a `CLAUDE.md`/`AGENTS.md` drop-in, a Claude Code plugin manifest pointing at the same scripts, a Codex instructions snippet.
+- Message: "the measurement and the guardrails travel with the pattern" — the ledger format is agent-neutral JSON; make a tiny reader for it.
+
+### P2-2. Positioning vs provider-native PTC (~1 day, writing)
+- README section: "When your host has native PTC (Claude Code Code Mode, OpenAI PTC, Anthropic advanced tool use), the kit still adds: the ledger, secret-guard, saved scripts, recipes, and cost attribution. When it doesn't, the kit *is* your code mode." Compare honestly in a table (this research doc gives every row).
+- Mention Speakeasy dynamic toolsets and CLI-alternatives as complements/alternatives with their tradeoff (2–3× more calls).
+
+### P3 — Radar (no commitment)
+- sPTC-style speculative execution (2.4× on long chains; relevant when pi runs local models where decode is the bottleneck).
+- MCP 2026-07-28 conformance (tasks, elicitation) in scripts.
+- UTCP interop (call UTCP tools from the same scripts).
+
+### Sequencing
+1. **Week 1:** P0-3 bench (it's the story) + P0-2 hardening + SECURITY.md → release v1.1 "measured & guarded".
+2. **Week 2:** P0-1 permissions + P1-1 hints → release v1.2 "safe by default".
+3. **Week 3+:** P1-2 typed cheat sheets, P2-1 portability, P2-2 positioning → v1.3; P1-3 continuous.
+
+### Non-goals
+- Competing with provider-native PTC implementations head-on.
+- A full TypeScript compile pipeline (Cloudflare-scale).
+- Any feature that can't show a number in the ledger.
