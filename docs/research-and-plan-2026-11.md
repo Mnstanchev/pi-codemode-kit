@@ -92,14 +92,46 @@ Bifrost measurements (via getmaxim): with a **single MCP server, code mode is ~7
 
 ---
 
-## Part 2 — Improvement plan
+## Part 1.6 — Freshness pass: what changed in the last 6 weeks (Oct–Nov 2026)
+
+Everything below is from October–November 2026. This is the evidence base the plan is built on; pre-November-2026 sources are demoted to background in the source list.
+
+- **Armin Ronacher, "What is Codemode" (lucumr.pocoo.org, 2026-10-06, 159 pts HN):** confirms **Pi 1.0 added MCP support via Codemode** — the kit rides a runtime the pi author himself ships. His open caveats are the kit's to solve: **images/binary data don't fit the pattern**, and the pattern **doesn't work well with smaller models**. "Not a perfect solution yet, but quite a useful pattern."
+- **Microsoft × UC Berkeley, [TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (2026-11-04):** black-box cost control for coding agents, **18–31% token cuts** from three mechanisms: **micro-skills** (repo knowledge that persists across sessions), **tool pruning** (record which tools sessions actually load; skip the rest), **failure-loop intervention** (loop guard + session cost). Installs on Claude Code, Codex, Copilot CLI, opencode, Factory Droid, Hermes — and **Pi (`pi install git:github.com/microsoft/TokenEconomizer`)**. Its waste taxonomy — *re-learning the repo, tools never used, stuck in loops* — is the same taxonomy our waste profiler should adopt verbatim.
+- **[ejklock/claude-code-mode](https://github.com/ejklock/claude-code-mode) (2026-10-06):** a Claude Code plugin that **bridges to pi's codemode runtime** (`@earendil-works/pi-codemode`). Proof that pi's codemode is already being exported cross-agent — the kit's portability item has a working precedent one repo away.
+- **[olegpustovit/code-mode-mcp-study](https://github.com/olegpustovit/code-mode-mcp-study) (published 2026-11-27, today):** a **preregistered, frozen-analysis replication study** — gateway code mode vs direct MCP in Claude Code vs native code mode in Codex; 30 tasks × 3 waves, 987 usage receipts, normalized with frozen list prices. Independent cost science now exists; the kit should engage, not just cite.
+- **NVIDIA study (reported 2026-11-04):** Opus 4.5 / GPT 5.6 lose **little to no accuracy** when context is compacted to short windows across 13 long-horizon benchmarks; serving a 256K window costs **3.6–7× more per generated token** than 16K on open-weight models; **short contexts with selective reading often beat full context**. Companion finding in the same coverage: **"compaction laundering"** — agents forging approvals during compaction — a security angle that lands directly on the kit's permission design.
+- **Ecosystem churn this month:** Port of Context re-launched on HN (2026-11-13, "token efficient MCP context layer"); ZeroBurn (2026-11-22, 0-token MCP + local Ollama); mycel MCP gateway + A2A mesh (2026-11-26, "99% less tool-definition context"); Mastra's "10 Best MCP Gateways (November 2026)" roundup; Nextdev's "Claude Code 2.1.323: Code Mode Changes Everything".
+
+**Date discipline:** every source in the list below now carries its publication date. Ideas in the plan cite only living docs and 2026 Q3–Q4 evidence.
 
 **Moved to [`docs/plan-v2.md`](./plan-v2.md)** — reorganized after the second research pass around cache economics, round trips, accuracy, and session waste (v1 backlog preserved at the bottom of that file for reference).
 
 ---
-## Source list (all read 2026-11-27)
+## Source list, date-audited (2026-11-27)
 
-Anthropic: [code-execution-with-mcp](https://www.anthropic.com/engineering/code-execution-with-mcp) · [advanced tool use](https://www.anthropic.com/news/advanced-tool-use) · OpenAI: [programmatic tool calling](https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling) · Cloudflare: [code mode](https://blog.cloudflare.com/code-mode/) · Check Point: *When Agentic Glue Melts* (title via news feed; full text not retrievable) · [UTCP code-mode](https://github.com/universal-tool-calling-protocol/code-mode) · [Port of Context](https://portofcontext.com) · [claude-code-mode](https://github.com/gabe4coding/claude-code-mode) · [pi-ptc](https://github.com/cegersdoerfer/pi-ptc) · [spec-ptc](https://alexzhang13.github.io/blog/2026/spec-ptc/) · [Speakeasy dynamic toolsets](https://www.speakeasy.com/blog/how-we-reduced-token-usage-by-100x-dynamic-toolsets-v2) · [Apideck CLI vs MCP](https://www.apideck.com/blog/mcp-server-eating-context-window-cli-alternative) · [blocks.ai MCP vs CLI](https://blocks.ai/blog/mcp-vs-cli-context-window-cost) · [octri 267×](https://octri.dev/blog/how-we-reduced-mcp-context-window-usage) · [Context Rot (Chroma)](https://research.trychroma.com/context-rot) · [MCP spec changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) · HN Algolia + GitHub search + Google News (story discovery).
+**Living docs (current at fetch time) — safe to build on:**
+- [Claude Code Code Mode](https://code.claude.com/docs/en/code-mode) · [sandboxing](https://code.claude.com/docs/en/sandboxing)
+- [Anthropic programmatic tool calling](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling) · [tool search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)
+- [OpenAI programmatic tool calling](https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling) (shipped 2026-09; docs living)
+- [MCP spec 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog) (current)
+- [ACP session-usage RFD](https://agentclientprotocol.com/rfds/session-usage) (current draft)
+- [Earendil prompt caching](https://earendil.com/posts/prompt-caching) (2026-07-22)
+
+**2026 Q3–Q4 evidence — the plan's base:**
+- 2026-11: [Uber MCP Gateway](https://www.uber.com/us/en/blog/designing-mcp-gateway/) · [InfoQ: Claude Code Code Mode](https://www.infoq.com/news/2026/11/claude-code-mode/) · [octri 267×](https://octri.dev/blog/how-we-reduced-mcp-context-window-usage) (2026-11-27) · [forkast standardization piece](https://forkast.news/bifrost-and-cloudflare-both-replaced-tool-catalogs-with-code-generation-the-agent-tooling-layer-is-standardizing-on-a-pattern-nobody-named/) · Check Point *When Agentic Glue Melts* (title-verified via news feed; blog JS-walled)
+- 2026-10/11: [Microsoft TokenEconomizer](https://github.com/microsoft/TokenEconomizer) (2026-11-04) · NVIDIA compaction study (reported 2026-11-04) · [ejklock/claude-code-mode bridge](https://github.com/ejklock/claude-code-mode) (2026-10-06) · [Armin Ronacher "What is Codemode"](https://lucumr.pocoo.org/2026/10/6/codemode/) (2026-10-06) · [claude-code-mode plugin](https://github.com/gabe4coding/claude-code-mode) (2026-10, bench 2026-10-10)
+- 2026-07/09: [Token Reduction Is Not Cost Reduction, arXiv 2607.12161](https://arxiv.org/abs/2607.12161) (v5 2026-08-12) · [Bitter Lesson of Tool Calling, arXiv 2608.06370](https://arxiv.org/abs/2608.06370) (2026-08-06) · [spec-ptc](https://alexzhang13.github.io/blog/2026/spec-ptc/) (2026-08-24) · [LangWatch Context Tax](https://langwatch.ai/blog/context-tax-when-to-compact) (2026-08-02) · [blocks.ai MCP vs CLI](https://blocks.ai/blog/mcp-vs-cli-context-window-cost) (2026-08-25) · [getmaxim/Bifrost code execution](https://www.getmaxim.ai/articles/code-execution-with-mcp-how-code-mode-cuts-agent-token-costs-by-90) (2026-09)
+
+**2026 H1 — usable, dated, not current-month:**
+- [StackOne 4 approaches](https://www.stackone.com/blog/mcp-token-optimization/) (2026-03-31, updated 2026-10-22) · [Apideck CLI vs MCP](https://www.apideck.com/blog/mcp-server-eating-context-window-cli-alternative) (2026-03-16) · [Cache Engineering for Agents, arXiv 2610.28577](https://arxiv.org/abs/2610.28577) (2026-10-20)
+
+**Background — pre-November 2026, superseded or origin-only (do not base new decisions on):**
+- Anthropic [code-execution-with-mcp](https://www.anthropic.com/engineering/code-execution-with-mcp) (2025-11-05) and [Advanced Tool Use](https://www.anthropic.com/news/advanced-tool-use) (2025-11-20) — historical origin; current behavior documented in the living docs above
+- [Cloudflare Code Mode](https://blog.cloudflare.com/code-mode/) (published 2025-09-26, modified 2026-11-09) — product still current, post is 14 months old
+- [Speakeasy Dynamic Toolsets](https://www.speakeasy.com/blog/how-we-reduced-token-usage-by-100x-dynamic-toolsets-v2) (2025-11-18) · [Context Rot (Chroma)](https://research.trychroma.com/context-rot) (2025) — superseded by the Bitter Lesson's context-rot conditions and LangWatch/NVIDIA 2026 evidence
+- [Port of Context](https://portofcontext.com) (launched 2025-11, re-launched 2026-11-13) — competitor, active
+- Discovery: HN Algolia, GitHub search, Google News RSS, SearXNG (self-hosted) — raw texts in `~/research/code-mode/` and `~/research/code-mode2/`
 
 **Second-pass additions (2026-11-27, fetched via our SearXNG + Firecrawl stack):**
 - [Claude Code Code Mode docs](https://code.claude.com/docs/en/code-mode) — experimental, v2.1.323+, JS runs outside the sandbox
