@@ -13,7 +13,13 @@ Rules baked into every recipe:
 - `return` only counts/verdicts/lines the model needs to read. Intermediate data stays in variables or `store()`.
 - Scripts have **no network** — URL/research fan-outs go through `ctx_execute` (curl), not codemode.
 - Images reach the model only via `image()`; scripts get full untruncated tool results.
-- **`tools.bash` shape varies**: with context/tee extensions active it may resolve to a plain string (already head/tail-truncated) instead of the documented `{output, exit_code}` object — normalize: `const s = typeof r === "string" ? r : (r.output ?? "")`. Never count lines from intercepted output; aggregate IN the command (`| wc -l`) instead.
+- **`tools.bash` shape varies** (context/tee interception): use the canonical helper from the library, not inline workarounds:
+  ```js
+  const bashText = (r) => typeof r === "string" ? r : (r.output ?? JSON.stringify(r));
+  const s = bashText(await tools.bash({ command: "..." }));
+  ```
+  Never count lines from intercepted output (it is head/tail-truncated); aggregate IN the command (`| wc -l`) instead.
+- **Session-start scripts vs the discovery gate**: `bash`/`read` from inside codemode are gated until `ctx_resume`+`ctx_search` ran. The block is a catchable Error — wrap gated calls in `try/catch`, or run the ctx ritual before the script. The gate's error text says exactly this.
 - **Sandbox ≠ key safety**: scripts have no fs/network of their own, but they wield the session's tools — credential files were one `tools.read()` away until the `secret-guard` extension (blocks user-level credential stores, asks for repo .env/.pem/.key). Don't claim key invisibility in writing; the guard is the guarantee.
 - Edge-verified 2026-11-27: options line off the first line → rejected before run; `store()` >262,144 chars → RangeError; `exit()` skips trailing code; uncaught child failure → partial output kept + error text carried.
 

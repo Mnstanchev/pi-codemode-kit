@@ -1,0 +1,71 @@
+/**
+ * AGENTS.md hard gate — mechanical enforcement of the session discovery
+ * protocol. Blocks `bash` and `read` until this session has called
+ * `ctx_resume` and `ctx_search` at least once, so the reflex path
+ * (grep/read first) is impossible instead of merely forbidden.
+ *
+ * All context-mode tools (`ctx_*`) are always allowed: they are the
+ * mandated path and they index their output for later search.
+ *
+ * Escape hatch: `/gate` shows state, `/gate off` bypasses for this
+ * session only (visible notification, never silent).
+ */
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+const GATED = new Set(["bash", "read"]);
+const REQUIRED = ["ctx_resume", "ctx_search"] as const;
+
+/** sessionId -> gate tools already called this session */
+const satisfied = new Map<string, Set<string>>();
+const bypassed = new Set<string>();
+
+export default function (pi: ExtensionAPI) {
+  pi.on("tool_call", async (event, ctx) => {
+    const sid = ctx.sessionManager.getSessionId();
+
+    // Record gate progress (ctx tools pass through; the set tracks them).
+    let done = satisfied.get(sid);
+    if (!done) {
+      done = new Set();
+      satisfied.set(sid, done);
+    }
+    if ((REQUIRED as readonly string[]).includes(event.toolName)) done.add(event.toolName);
+
+    if (bypassed.has(sid) || !GATED.has(event.toolName)) return;
+    if (REQUIRED.every((t) => done!.has(t))) return;
+
+    const missing = REQUIRED.filter((t) => !done!.has(t));
+    const fromScript = !!(event as { parentToolCallId?: string }).parentToolCallId;
+            return {
+      block: true,
+      reason:
+        `AGENTS.md hard gate: call \`${missing.join("`, then `")}\` first. ` +
+        "Order: ctx_resume, then ctx_search with the user's task as queries, then retry this call. " +
+        "Grep/bash/read are a fallback only after ctx_search and the codebase-memory graph returned nothing useful." +
+        (fromScript ? " (from a codemode script: this block is a catchable Error; wrap gated calls in try/catch or run the ctx ritual first)" : ""),
+    
+    };
+  });
+
+  pi.registerCommand("gate", {
+    description: "Show or toggle the AGENTS.md discovery gate (/gate, /gate off, /gate on)",
+    handler: async (args, ctx) => {
+      const sid = ctx.sessionManager.getSessionId();
+      const arg = args.trim().toLowerCase();
+      if (arg === "off") {
+        bypassed.add(sid);
+        ctx.ui.notify("Discovery gate OFF for this session.", "warning");
+        return;
+      }
+      if (arg === "on") bypassed.delete(sid);
+      const done = satisfied.get(sid);
+      const missing = REQUIRED.filter((t) => !done?.has(t));
+      const state = bypassed.has(sid)
+        ? "BYPASSED for this session"
+        : missing.length === 0
+          ? "satisfied"
+          : `waiting on ${missing.join(", ")}`;
+      ctx.ui.notify(`Discovery gate: ${state}`, bypassed.has(sid) ? "warning" : "info");
+    },
+  });
+}
