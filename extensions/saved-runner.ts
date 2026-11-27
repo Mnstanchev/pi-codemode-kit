@@ -79,6 +79,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 
         let childCalls = 0, childChars = 0;
+        const countDiscovery = (v: unknown) => { childCalls += 1; childChars += JSON.stringify(v ?? "").length; return v; };
         const out: string[] = [];
         const logs: string[] = [];
         const toolsShim = new Proxy({}, {
@@ -126,7 +127,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
             const base = ns.replace(/-/g, "_").replace(/^mcp__/, "");
             const prefix = `mcp__${base}__`;
             const tools = allTools.filter((t) => String(t.name).startsWith(prefix)).map((t) => String(t.name).slice(prefix.length));
-            return tools.length ? { name: `mcp__${base}`, tools } : undefined;
+            return countDiscovery(tools.length ? { name: `mcp__${base}`, tools } : undefined);
           },
         };
         const sandbox = vm.createContext({

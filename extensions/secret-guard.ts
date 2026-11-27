@@ -36,6 +36,13 @@ export default function secretGuard(pi: ExtensionAPI): void {
       return { block: true, reason: "secret-guard: user-level credential store. Blocklist: extensions/secret-guard.ts" };
     }
     if (SECRETISH.test(targets.join(" "))) {
+      // scripts run without a human present: ctx.ui.confirm can auto-accept in
+      // non-interactive contexts (fail-open). From a script, deny outright;
+      // only interactive direct calls may prompt.
+      const fromScript = !!(event as { parentToolCallId?: string }).parentToolCallId;
+      if (fromScript) {
+        return { block: true, reason: "secret-guard: repo secret file (.env/.pem/.key) is not readable from scripts. Ask the user to run it as a direct, approved step." };
+      }
       const ok = await ctx.ui.confirm(
         "Secret file access",
         `${name} would touch a secret-ish file (.env/.pem/.key). Allow?`,
