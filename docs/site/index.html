@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pi-codemode-kit — Code Mode for MCP: fix the context window problem</title>
+<meta name="description" content="Code Mode / programmatic tool calling for the pi coding agent. Fix the MCP context-window problem: 427 tool schemas → 0 in prompt, 85–91% of tool payloads kept out of context, measured per script. Install in 2 minutes.">
+<meta name="keywords" content="code mode, codemode, programmatic tool calling, MCP context window, mcp too many tools, agent tool calling, context engineering, token optimization, coding agent, pi agent">
+<meta property="og:title" content="pi-codemode-kit — Code Mode for MCP">
+<meta property="og:description" content="Agents write ONE script instead of calling tools one by one. 427 tool schemas → 0 in prompt. 85–91% of tool payloads kept out of context. Measured per script.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mnstanchev.github.io/pi-codemode-kit/">
+<link rel="canonical" href="https://mnstanchev.github.io/pi-codemode-kit/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "pi-codemode-kit",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS, Linux",
+      "description": "Code Mode / programmatic tool calling for the pi coding agent: agents write one script instead of calling MCP tools one by one. Saves 85–91% of tool payloads from the context window, measured per script.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "license": "https://opensource.org/licenses/MIT",
+      "url": "https://mnstanchev.github.io/pi-codemode-kit/"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "pi-codemode-kit",
+      "codeRepository": "https://github.com/Mnstanchev/pi-codemode-kit",
+      "programmingLanguage": ["TypeScript", "JavaScript", "Shell"],
+      "license": "https://opensource.org/licenses/MIT"
+    }
+  ]
+}
+</script>
+<style>
+  body{margin:0;background:#0d1117;color:#e6edf3;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;line-height:1.6}
+  .wrap{max-width:860px;margin:0 auto;padding:48px 24px}
+  a{color:#58a6ff;text-decoration:none} a:hover{text-decoration:underline}
+  h1{font-size:2.2em;margin:.2em 0} h2{border-top:1px solid #21262d;padding-top:1.2em;margin-top:1.6em}
+  .stat{display:inline-block;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px 20px;margin:6px 8px 6px 0;text-align:center}
+  .stat b{display:block;font-size:1.5em;color:#3fb950} .stat span{color:#8b949e;font-size:.9em}
+  code,pre{background:#161b22;border-radius:6px;padding:2px 6px} pre{padding:14px;overflow-x:auto}
+  .cta{display:inline-block;background:#238636;color:#fff;font-weight:700;padding:12px 22px;border-radius:10px;margin:10px 10px 0 0}
+  .cta:hover{text-decoration:none;background:#2ea043}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚡ pi-codemode-kit</h1>
+  <p><strong>Your agent re-reads every tool result it has ever received. This stops that.</strong></p>
+  <p><a class="cta" href="https://github.com/Mnstanchev/pi-codemode-kit">★ Star on GitHub</a> <a class="cta" href="https://github.com/Mnstanchev/pi-codemode-kit#30-second-start">Install in 2 minutes</a></p>
+
+  <div>
+    <span class="stat"><b>427 → 0</b><span>tool schemas in prompt</span></span>
+    <span class="stat"><b>85–91%</b><span>tool payload kept out of context</span></span>
+    <span class="stat"><b>~50%</b><span>end-to-end cost reduction (measured)</span></span>
+    <span class="stat"><b>228</b><span>agent-written scripts in 3 days</span></span>
+  </div>
+
+  <h2>The MCP context window problem</h2>
+  <p>Every agent doing MCP tool calling hits the same wall: every tool schema sits in the prompt before work starts, every raw tool result lands in the context window, and that payload is <strong>re-read in full on every subsequent turn</strong>. A 263-tool server alone eats tens of thousands of tokens before the agent does anything.</p>
+  <p><strong>Code Mode</strong> (also called <em>programmatic tool calling</em>) replaces that with one script: the agent writes a small program that chains, loops, and filters tool calls in a sandbox, and only the answer enters the context. This kit is the surrounding system that makes the pattern pay off: rules for when to script, tested recipes, saved scripts as first-class tools, a per-script savings ledger, and a credential guard.</p>
+
+  <h2>What's in the kit</h2>
+  <ul>
+    <li><strong>codemode sandbox</strong> — QuickJS isolate: no network, no file system; tools as functions, in parallel</li>
+    <li><strong>run_saved_script</strong> — recurring bulk scripts as first-class tools: one call with params, zero authoring tokens</li>
+    <li><strong>codemode-savings</strong> — per-script ledger of what stayed out of context; auditable, append-only</li>
+    <li><strong>secret-guard</strong> — credential stores hard-blocked; repo secrets ask first</li>
+    <li><strong>10 recipes + saved-script library + doctor</strong> — rules, tested skeletons, and one-command verification</li>
+  </ul>
+
+  <h2>Install</h2>
+  <pre>git clone https://github.com/Mnstanchev/pi-codemode-kit.git
+cd pi-codemode-kit &amp;&amp; ./install.sh
+~/.pi/agent/bin/code-mode-doctor   # green = ready</pre>
+
+  <h2>The honest math</h2>
+  <p>The "99% cost reduction" posts you've seen are modeled <em>per-step</em> numbers — one team behind them publicly rewrote their post to say so. Per bulk step: 85–91% of tool payload never enters context. End-to-end: ~50% banked on agent-heavy sessions. Both are good. Measure both.</p>
+
+  <p><a href="https://github.com/Mnstanchev/pi-codemode-kit">Full documentation on GitHub →</a></p>
+</div>
+</body>
+</html>
