@@ -71,3 +71,15 @@ Headless single-script test (slow ~60-120s, spawns real session):
 - RESOLVED (2026-11-27 late): the "headless cold-gate wedge" was MISDIAGNOSED — the gate was never the problem. Root cause: settings.json defaulted to `ollama/inkling-2-mini`, whose generate requests hang (model loaded 100% GPU via mlx runner, zero bytes returned even on a direct local API generate; control test: `pi --no-extensions --print` also wedged, so extensions/gate/context-mode were exonerated). Every fresh headless session wedged on that model; the interactive session looked fine only because its model got switched to openrouter glm-5.3-flash. Fix: `defaultModel` → `z-ai/glm-5.3-flash` (openrouter), `defaultThinkingLevel: high` unchanged. Verified end-to-end headless: fresh `pi --print` on a cold gate → bash blocked → ctx_resume → ctx_search → bash retry → correct output, 8.5s, exit 0. Diagnostic shortcut: read the wedged session's JSONL (`~/.pi/agent/sessions/**`) — a lone `model_change` + `stop=aborted` with 0 output tokens names the hung model immediately.
 - secret-guard: repo secrets DENIED from scripts outright (fail-open fixed); interactive direct calls ask
 - runner ledger now counts discovery-shim payloads into childChars
+
+## Build-out (2026-11-27 late): shipped v1.1+v1.2 core
+
+- **Ledger v2** (`codemode-savings.ts`): rows now carry sessionId + toolCallId + scriptHash → doctor joins billed cost/cache traffic/model per script call
+- **Loop guard** (`saved-runner.ts`): 200-call budget per script (`// @maxcalls N` override)
+- **Secret scrubber** (`saved-runner.ts`): tool results redacted (provider keys/JWT/PEM/hex) before reaching script+context; `redactions` logged
+- **waste-audit** (`bin/waste-audit`, `doctor --waste-audit`): repeat reads, loops, gate retries, cache misses, aborted turns, system injections — TokenEconomizer taxonomy
+- **Doctor v2**: ledger cost/cache join, per-model script fitness, dedup promotion proposals → `~/.pi/codemode-savings/promote.md`
+- **Bench** (`bench/`): deterministic fake acme API (pagination/deep-nesting/30k-logs/absence/join/injection-canary traps), 6 tasks × direct vs codemode arms, grader + usage extraction from session JSONL, `analyze.py` summary
+- **scheduled-run.sh**: batch mode (N scripts, one session)
+- **SECURITY.md**: threat model vs Cloudflare Code Mode exploit research; honest unmitigated list
+- **README**: arXiv citations (2607.12161 token≠cost, 2608.06370 bitter lesson), when-NOT-to-use, sandbox comparison vs Claude Code docs

@@ -17,6 +17,44 @@ const SCRIPTS_DIR = join(homedir(), ".pi", "agent", "skills", "code-mode-saved",
 const STATE_DIR = join(homedir(), ".pi", "codemode-savings");
 const LEDGER = join(STATE_DIR, "savings.jsonl");
 
+// Loop guard: a runaway script that hammers tools is the DoS case of code mode.
+// Per-script override: `// @maxcalls N` header; otherwise this default.
+const DEFAULT_TOOL_BUDGET = 200;
+
+// Secret scrubber — defense in depth beyond secret-guard: tool RESULTS can carry
+// secrets even when no secret file was read (env-dump endpoints, verbose APIs).
+// Redact before the payload reaches the script (and thus the model's context).
+const SECRET_PATTERNS: [RegExp, string][] = [
+  [/sk-ant-[A-Za-z0-9_-]{16,}/g, "sk-ant-***"],
+  [/sk-[A-Za-z0-9_-]{16,}/g, "sk-***"],
+  [/gh[pouhr]_[A-Za-z0-9]{20,}/g, "gh***"],
+  [/github_pat_[A-Za-z0-9_]{20,}/g, "github_pat-***"],
+  [/AKIA[0-9A-Z]{16}/g, "AKIA***"],
+  [/xox[abprs]-[A-Za-z0-9-]{10,}/g, "xox-***"],
+  [/glpat-[A-Za-z0-9_-]{16,}/g, "glpat-***"],
+  [/npm_[A-Za-z0-9]{20,}/g, "npm_***"],
+  [/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "jwt-***"],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[private-key-redacted]"],
+];
+
+function scrubSecrets(v: unknown): unknown {
+  const walk = (x: unknown): unknown => {
+    if (typeof x === "string") {
+      let s = x;
+      for (const [re, rep] of SECRET_PATTERNS) s = s.replace(re, rep);
+      return s;
+    }
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === "object") {
+      const o: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(x as Record<string, unknown>)) o[k] = walk(val);
+      return o;
+    }
+    return x;
+  };
+  return walk(v);
+}
+
 function listScripts(): { name: string; description: string }[] {
   if (!existsSync(SCRIPTS_DIR)) return [];
   return readdirSync(SCRIPTS_DIR)
@@ -78,24 +116,31 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const stateFile = join(STATE_DIR, `state_${params.name}.json`);
         const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 
-        let childCalls = 0, childChars = 0;
+        let childCalls = 0, childChars = 0, redactions = 0;
+        const maxCalls = (() => { const m = src.match(/^\/\/\s*@maxcalls\s+(\d+)\s*$/m); return m ? Number(m[1]) : DEFAULT_TOOL_BUDGET; })();
         const countDiscovery = (v: unknown) => { childCalls += 1; childChars += JSON.stringify(v ?? "").length; return v; };
         const out: string[] = [];
         const logs: string[] = [];
         const toolsShim = new Proxy({}, {
           get: (_t, toolName: string) => async (args: unknown) => {
+            if (childCalls >= maxCalls) throw new Error(`tool-call budget exhausted (${maxCalls}) — loop guard`);
             childCalls += 1;
             const res = await ctx.executeTool(toolName, args, { signal });
             // executeTool wraps: {toolCall, result: {content, structuredContent, isError}, isError, durationMs}
             const inner = (res as { result?: { content?: unknown; structuredContent?: unknown; isError?: boolean } })?.result ?? res;
-            childChars += JSON.stringify(inner?.content ?? "").length;
+            const scrubbed = scrubSecrets(inner?.content ?? "");
+            const before = JSON.stringify(inner?.content ?? "").length;
+            const after = JSON.stringify(scrubbed).length;
+            if (after !== before) redactions += 1;
+            childChars += before;
             if (res?.isError || inner?.isError) {
               const msg = (Array.isArray(inner?.content) ? inner.content : [])
                 .map((c: { text?: string }) => c.text ?? "").join(" ");
               throw new Error(msg.slice(0, 200) || "tool call failed");
             }
-            if (inner?.structuredContent !== undefined && inner?.structuredContent !== null) return inner.structuredContent;
-            const c = inner?.content;
+            const safeInner = after === before ? inner : { ...inner, content: scrubbed };
+            if (safeInner?.structuredContent !== undefined && safeInner?.structuredContent !== null) return scrubSecrets(safeInner.structuredContent);
+            const c = safeInner?.content;
             if (Array.isArray(c)) return c.map((x: { text?: string }) => x?.text ?? "").join("\n"); // flatten text blocks like codemode
             return c;
           },
@@ -150,6 +195,8 @@ export default function savedRunner(pi: ExtensionAPI): void {
             ts: new Date().toISOString(), runner: params.name,
             scriptChars: src.length, childCalls, childChars, outputChars,
             keptOutChars: Math.max(childChars - outputChars, 0), isError: false,
+            redactions,
+            toolCallId: String(toolCallId ?? ""),
           })}\n`, { encoding: "utf8", mode: 0o600 });
         } catch { /* attribution never breaks the run */ }
         const body = [out.length ? out.join("\n") : null, JSON.stringify(result ?? null), logs.length ? `<console_output>${logs.join("\n")}</console_output>` : null]

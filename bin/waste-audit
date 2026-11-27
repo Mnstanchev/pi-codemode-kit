@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""waste-audit — where did this session burn tokens for nothing?
+
+Parses a pi session JSONL and reports waste using the taxonomy published by
+Microsoft TokenEconomizer (2026-11-04) plus cache/abuse findings of our own:
+  re-learning the repo   — the same file read more than once
+  stuck in loops         — identical tool calls repeated, gate-block loops
+  cache misses           — full-price turns with no cacheRead
+  aborted work           — turns aborted after tokens were spent
+  system injections      — mid-session system messages (compaction/context events)
+
+Usage: waste-audit [session.jsonl]      (default: newest session)
+       code-mode-doctor --waste-audit [file]
+"""
+import json, glob, os, sys, collections, hashlib
+
+def newest_session():
+    files = glob.glob(os.path.expanduser("~/.pi/agent/sessions/*/*.jsonl"))
+    return max(files, key=os.path.getmtime) if files else None
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else newest_session()
+    if not path or not os.path.exists(path):
+        print("no session file found"); return 1
+    calls = []           # (toolCallId, name, args)
+    results = {}         # toolCallId -> (name, isError, textlen, text)
+    usage = []           # (ts, model, input, cacheRead, cacheWrite, output, cost, stopReason)
+    system_injections = 0
+    first_system_seen = False
+    for line in open(path, encoding="utf8", errors="ignore"):
+        try: e = json.loads(line)
+        except Exception: continue
+        if e.get("type") != "message": continue
+        m = e.get("message") or {}
+        role = m.get("role")
+        if role == "assistant":
+            for c in (m.get("content") or []):
+                if isinstance(c, dict) and c.get("type") == "toolCall":
+                    calls.append((c.get("id"), c.get("name"), c.get("arguments") or c.get("input") or {}))
+            u = m.get("usage") or {}
+            cost = (u.get("cost") or {}).get("total")
+            usage.append((e.get("timestamp"), m.get("model"), u.get("input", 0), u.get("cacheRead", 0),
+                          u.get("cacheWrite", 0), u.get("output", 0), cost, m.get("stopReason")))
+        elif role == "toolResult":
+            text = "".join(c.get("text", "") for c in (m.get("content") or []) if isinstance(c, dict))
+            results[m.get("toolCallId")] = (m.get("toolName"), bool(m.get("isError")), len(text), text)
+        elif role == "system":
+            if first_system_seen: system_injections += 1
+            first_system_seen = True
+
+    total_in = sum(u[2] + u[3] for u in usage)
+    total_cache = sum(u[3] for u in usage)
+    total_cost = sum(u[6] or 0 for u in usage)
+    turns = len(usage)
+    print(f"session: {os.path.basename(path)}")
+    print(f"turns: {turns} | input tokens (incl cached): {total_in:,} | cache-hit: "
+          f"{(total_cache/total_in*100 if total_in else 0):.0f}% | billed: ${total_cost:.4f}")
+
+    # re-learning the repo: same read target more than once
+    read_targets = collections.Counter()
+    read_payload = {}
+    for cid, name, args in calls:
+        if name in ("read", "Read"):
+            p = (args or {}).get("path") or (args or {}).get("file_path") or "?"
+            read_targets[p] += 1
+            r = results.get(cid)
+            if r: read_payload[cid] = r[2]
+    dup = {p: n for p, n in read_targets.items() if n > 1}
+    dup_waste = 0
+    seen = {}
+    for cid, name, args in calls:
+        if name in ("read", "Read"):
+            p = (args or {}).get("path") or (args or {}).get("file_path") or "?"
+            if p in seen:
+                r = results.get(cid)
+                dup_waste += (r[2] if r else 0)
+            else:
+                seen[p] = cid
+    if dup:
+        top = sorted(dup.items(), key=lambda x: -x[1])[:5]
+        print(f"re-learning (repeat reads): {sum(dup.values())} extra reads of {len(dup)} files — "
+              f"top: {', '.join(f'{os.path.basename(p)}×{n}' for p, n in top)}")
+        print(f"  ≈{dup_waste:,} chars re-fed to the model (~{dup_waste//4:,} tokens)")
+    else:
+        print("re-learning (repeat reads): none")
+
+    # stuck in loops: identical (name, args) calls repeated
+    sig = collections.Counter()
+    for cid, name, args in calls:
+        sig[(name, hashlib.md5(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()[:8])] += 1
+    loops = {k: v for k, v in sig.items() if v > 2}
+    if loops:
+        print(f"loops (identical calls >2×): {len(loops)} patterns, {sum(loops.values())} calls total")
+    else:
+        print("loops (identical calls >2×): none")
+
+    # gate blocks
+    gate = sum(1 for r in results.values() if "AGENTS.md hard gate" in (r[3] or "")[:200])
+    print(f"gate-block retries: {gate}")
+
+    # errors
+    errs = [r for r in results.values() if r[1]]
+    print(f"tool errors: {len(errs)}")
+
+    # cache misses: full-price turns
+    misses = [u for u in usage if (u[3] or 0) == 0 and (u[2] or 0) > 10_000]
+    if misses:
+        w = sum(u[2] for u in misses)
+        print(f"cache misses: {len(misses)} turns at full price ({w:,} input tokens ≈ re-billed after breaks)")
+    else:
+        print("cache misses: none")
+
+    # aborted work
+    aborted = [u for u in usage if u[7] == "aborted"]
+    if aborted:
+        w = sum((u[2] or 0) + (u[3] or 0) for u in aborted)
+        print(f"aborted turns: {len(aborted)} ({w:,} input tokens spent then discarded)")
+    else:
+        print("aborted turns: none")
+
+    print(f"system injections (compaction/context events): {system_injections}")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())
