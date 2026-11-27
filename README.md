@@ -1,55 +1,69 @@
 # pi-codemode-kit
 
-**Code Mode for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent** — the pattern where your agent stops calling tools one at a time and instead writes one script that chains, loops, and filters, returning only the summary.
+**Code Mode for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent** — your agent stops calling tools one at a time and instead writes one script that chains, loops, and filters, returning only the summary.
 
-## Lineage: who did what, 2025 → 2026
+## Architecture
 
-**2025 — the idea:**
-- **Cloudflare, Sept 2025**: ["Code Mode: the better way to use MCP"](https://blog.cloudflare.com/code-mode/) — the founding post. "LLMs have seen a lot of code; they have not seen a lot of tool calls."
-- **Anthropic, Nov 2025**: ["Code execution with MCP"](https://www.anthropic.com/engineering/code-execution-with-mcp) — the same idea, independently. Then (Nov 24, 2025) ["advanced tool use"](https://www.anthropic.com/research/advanced-tool-use) on the platform: **Programmatic Tool Calling**, **Tool Search**, and an MCP connector.
+```
+model → writes ONE script (JavaScript) → sandbox
+  ├─ sandbox: QuickJS isolate — no network, no file system, no timers
+  ├─ tools: ALL MCP servers callable as functions, in parallel (Promise.allSettled)
+  ├─ discovery: searchTools() / describeTool() / describeNamespace() — schemas on demand
+  ├─ state: store() / load() across script calls; temp files for big payloads
+  └─ return value only → model context
+```
 
-**2026 — the industry caught up:**
-- **Cloudflare, Feb 2026**: put the pattern server-side — their entire 2,500-endpoint API exposed as two tools (`search()` + `execute()`) at ~1,000 tokens ([post](https://blog.cloudflare.com/code-mode-mcp/)), and open-sourced the **Code Mode SDK** in the Agents SDK, with official docs ([build a Code Mode MCP server](https://developers.cloudflare.com/agents/model-context-protocol/guides/build-codemode-mcp-server/), pattern guides, API reference).
-- **Anthropic, Nov 2026**: shipped **Code Mode as an experimental opt-in in Claude Code** (v2.1.323, Nov 12, 2026 — JavaScript scripts calling tools in-session), with cloud-provider support (Bedrock, Google Agent Platform, Microsoft Foundry) in v2.1.331 and docs at [code.claude.com/docs/en/code-mode](https://code.claude.com/docs/en/code-mode).
-- **The security milestone, Aug 2026**: Check Point Research [broke the runtime underneath Cloudflare Code Mode](https://research.checkpoint.com/2026/when-agentic-glue-melts/) — five memory-corruption bugs in `workerd`, two critical, sandbox escape + cross-tenant exposure. Fixed in production (workerd v1.20260619.1). This is why the kit ships a guard and an honest security section.
+Four pieces:
 
-This kit is a production-hardened, self-measuring version of the pattern for the **pi** coding agent — pi had it built in before most harnesses; this packages the surrounding system (rules, recipes, saved-script runner, measurement, guards) that makes it pay off.
+1. **`codemode` sandbox** (pi built-in) — scripts wield the session's tools; every nested call still passes the permission gates. Nothing else reaches the world.
+2. **Saved-script runner** (`run_saved_script` tool) — recurring bulk scripts become first-class tool calls with params. Zero script-authoring tokens on repeat work; nested calls stay out of the transcript.
+3. **Measurement** (`codemode-savings` extension) — logs exactly what each script kept *out* of the model's context: child tool payloads vs the script's own output. Per-script, auditable, appended to a local ledger.
+4. **Guard** (`secret-guard` extension) — hard-blocks tool access to user-level credential stores (`auth.json`, `.ssh`, publisher keys); asks before repo `.env`/`.pem`/`.key` access. The sandbox has no fs, but scripts *wield the session's tools* — this puts the boundary back.
 
-## What's in it
+Plus: **10 tested recipes** (evidence chains, SQL query→filter→counts, GitHub triage fan-out, SSH probes, fleet sweeps, classifier triage), a **saved-script library convention** (working instances, fix-in-place rule), and a **doctor** — one command that prints config sanity, cost trajectory, daily trend, and per-script savings.
 
-| File | What it does |
+## What you gain
+
+| Without | With |
 |---|---|
-| `extensions/saved-runner.ts` | Registers a `run_saved_script` tool: recurring bulk scripts become first-class tool calls with params — zero script-authoring tokens on repeat work |
-| `extensions/codemode-savings.ts` | Logs exactly what every codemode script kept **out** of the model's context (child payloads vs output) to `~/.pi/codemode-savings/savings.jsonl` |
-| `extensions/secret-guard.ts` | Blocks tool access to user-level credential stores (`auth.json`, `.ssh`, publisher keys); asks before repo `.env`/`.pem`/`.key` access |
-| `bin/code-mode-doctor` | One command: config sanity + cost trajectory + daily series + script usage + per-script savings |
-| `skills/code-mode-recipes/` | 10 tested script skeletons (evidence chains, SQL filter→counts, fan-outs, SSH probes, fleet sweeps) with every production quirk documented |
-| `skills/code-mode-saved/` | The saved-script library convention: working instances, fix-in-place rule, runner-executable |
-| `templates/` | Generic `mcp.json` (all servers on `codemode` exposure) and the AGENTS.md rubric |
+| Every MCP tool schema in the prompt | **0 schemas in prompt** — discovered on demand (a 263-tool server costs nothing until a script searches it) |
+| Every raw tool result in context, re-read every turn | **85–91% of tool payload kept out of context** per bulk script, measured per run |
+| Re-authoring the same script every session | **One tool call with params** for recurring work |
+| Small context bloat + broken prompt cache | Stable, small context → high cache hit rates |
+| Credential files one read away | Hard-blocked by the guard |
+| "Is it actually saving money?" | **Per-script savings ledger + cost trajectory** — you see the number, not a claim |
 
-## Numbers from a real workspace (11 repos, production servers)
+Real-workspace reference point: an agent workspace with 11 repos, production servers, and 18 MCP servers measured 228 agent-written scripts in 3 days (median output 323 chars), ~50% end-to-end cost reduction on agent-heavy sessions, and per-step savings of 85–91% on bulk chains. Your numbers will differ — the point is the kit measures yours.
 
-- **427 MCP tools → 0** in the prompt (schemas discovered on demand via `searchTools()`/`describeTool()`)
-- **85–91% of tool payloads kept out of context** per bulk script (logged per run)
-- **228 agent-written scripts in 3 days** after adding the rubric; median output **323 chars**
-- One evidence chain: 1,924 chars of tool data in → 178 out
-- End-to-end: **~50% cost reduction banked** on agent-heavy sessions — not the 99% you've seen; those are modeled per-step numbers (agent-swarm [rewrote their own post](https://www.agent-swarm.dev/blog/code-mode-token-savings) to say so)
-- Saved scripts run as one tool call: **zero authoring tokens** on recurring tasks
+## How to use
 
-## Install
+### 1. Install
 
 Requirements: [pi](https://github.com/earendil-works/pi-coding-agent) ≥ 1.6, Node ≥ 22.
 
 ```bash
-git clone https://github.com/YOUR_USER/pi-codemode-kit.git
+git clone https://github.com/Mnstanchev/pi-codemode-kit.git
 cd pi-codemode-kit && ./install.sh
 ```
 
-`install.sh` copies the extensions into `~/.pi/agent/extensions/`, the skills into `~/.pi/agent/skills/`, the doctor into `~/.pi/agent/bin/`, and prints the two config snippets to add (it never edits your config files itself).
+The installer copies the extensions, skills, and doctor into `~/.pi/agent/` and prints the two config snippets to add. It never edits your config itself.
 
-Then start a new pi session and add the rubric from `templates/AGENTS-rubric.md` to your `AGENTS.md`. That's the highest-leverage part: the model only writes scripts when the rules tell it when to.
+### 2. Enable codemode
 
-## The rules that make it work
+In `~/.pi/agent/settings.json`:
+
+```json
+{
+  "defaultTools": ["+codemode"],
+  "codemode": { "inlineBudget": 1500 }
+}
+```
+
+And put your MCP servers on `codemode` exposure — see `templates/mcp.example.json`. Every server gets a one-line `description` (that's what scripts see as intent and what search ranks by).
+
+### 3. Add the rubric (highest leverage)
+
+Paste `templates/AGENTS-rubric.md` into your `AGENTS.md`. The model only writes scripts when the rules tell it when to:
 
 ```
 Direct call:  1 call, or the result needs judgment/approval/irreversible write before the next step.
@@ -58,17 +72,21 @@ Keep direct:  destructive ops, per-call approvals, single judgment calls.
 Save it:      when a script works and the task recurs, save the working instance.
 ```
 
-## Security model (read this)
+### 4. Work normally
 
-The sandbox (QuickJS) has **no network, no file system, no timers** — but scripts *wield the session's tools*, which means credential files are one `tools.read()` away. `secret-guard.ts` puts that boundary back: user-level credential stores are hard-blocked, repo secrets ask first. `node:vm` in saved-runner is a first-party convenience boundary, not a hard security boundary — only run scripts you wrote or reviewed. And know your runtime's CVE history: Check Point [escaped Cloudflare's V8 runtime](https://research.checkpoint.com/2026/when-agentic-glue-melts/) with memory-corruption bugs.
+Ask for anything with bulk work — *"trace the callers of this handler"*, *"which products have zero price"*, *"check all three servers"* — and the agent writes one script instead of twenty calls. For recurring tasks it calls `run_saved_script` by name.
 
-## Verify it works
+### 5. Measure
 
 ```bash
-~/.pi/agent/bin/code-mode-doctor   # config sanity + trajectory + savings
+~/.pi/agent/bin/code-mode-doctor
 ```
 
-In a session: *"Use codemode to list every connected MCP server and ping the safe ones in parallel"* — one script, all servers, one summary.
+Config sanity, cost trajectory with daily trend, script usage, per-script savings. A `FAIL` line means config regressed — re-check before blaming the pattern.
+
+## Security model (read this)
+
+The sandbox (QuickJS) has **no network, no file system, no timers** — but scripts *wield the session's tools*, so credential files are one `tools.read()` away. `secret-guard.ts` puts that boundary back: user-level credential stores hard-blocked, repo secrets ask first. `node:vm` in saved-runner is a first-party convenience boundary, not a hard security boundary — only run scripts you wrote or reviewed. Know your runtime's CVE history before trusting it with tenant data.
 
 ## License
 
