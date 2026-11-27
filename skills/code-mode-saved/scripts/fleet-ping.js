@@ -1,4 +1,6 @@
 // @description One-call sweep across ALL MCP servers: parallel discovery + safe read-only pings. Returns a summary table. ARGS: {servers?: string[], ping?: {server: {tool, args}}} — customize pings per server. Disconnected servers are reported, never fatal.
+// @param servers (optional): array of MCP server keys to discover (default: the full list)
+// @param ping (optional): object of {server: {tool, args}} — the safe read-only pings to run
 const t0 = Date.now();
 // List YOUR servers here (or pass ARGS.servers). Names are the MCP server keys from mcp.json.
 const servers = ARGS.servers || ["github", "chrome-devtools", "postgres", "git", "codebase-memory-mcp", "inspo", "awwwards"];

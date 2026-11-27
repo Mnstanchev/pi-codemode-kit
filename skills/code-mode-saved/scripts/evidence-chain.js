@@ -1,4 +1,8 @@
 // @description Codebase-memory evidence chain: search_graph -> trace_path -> get_code_snippet -> check_index_coverage in one pass. ARGS: {project, pattern?, fn?}. fn overrides the auto-picked symbol; auto-picker prefers nodes with real call edges (in/out > 0). Quirks: results are JSON-escaped text; check_index_coverage needs paths.
+// @param project (required): codebase-memory project name, e.g. Users-<you>-<repo>
+// @param pattern (optional): search_graph name_pattern regex (default: get|list|fetch|create|sync)
+// @param fn (optional): function name to trace; auto-picked from the graph when omitted
+// @param filePattern (optional): search_graph file_pattern, e.g. route or Handler
 const proj = ARGS.project || "<your-project>";
 const pattern = ARGS.pattern || "get|list|fetch|create|sync";
 const t0 = Date.now();

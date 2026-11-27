@@ -124,4 +124,24 @@ else:
                 by_script[r["runner"]] = by_script.get(r["runner"], 0) + r["keptOutChars"]
             top = sorted(by_script.items(), key=lambda x: -x[1])[:3]
             print("runner savings by script:", ", ".join(f"{k}: {v:,}" for k, v in top))
+        # dollar attribution: trailing blended $/input-token from the user's own ledger
+        try:
+            ul = os.path.expanduser("~/.pi/openrouter-workspace-cost/usage.jsonl")
+            tin, tout_cost = 0, 0.0
+            for line in open(ul):
+                try: r = json.loads(line)
+                except Exception: continue
+                try: ts = datetime.datetime.fromisoformat(str(r.get("timestamp")).replace("Z", "+00:00")).timestamp()
+                except Exception: continue
+                if ts >= now - 30 * 86400:
+                    tk = r.get("tokens") or {}
+                    tin += tk.get("input", 0) or 0; tout_cost += (r.get("costUsd") or 0)
+            rate = tout_cost / tin if tin else None  # $ per input token, blended
+            kept_tokens = sum(r.get("tokensEst", r.get("keptOutChars", 0) / 4) for r in rows)
+            if rate:
+                print(f"kept-out tokens: {kept_tokens:,.0f} · trailing rate ${rate*1e6:.2f}/Mtok → ≈${kept_tokens*rate:.4f} input cost avoided in 7d")
+            else:
+                print(f"kept-out tokens: {kept_tokens:,.0f} (no ledger rate yet)")
+        except Exception:
+            pass
 PYEOF

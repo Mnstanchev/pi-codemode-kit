@@ -60,6 +60,19 @@ export default function savedRunner(pi: ExtensionAPI): void {
         }
         // strip the codemode @options line — the runner manages its own budget
         let src = readFileSync(file, "utf8").replace(/^\/\/\s*@options:.*\n/m, "");
+        // typed params: "// @param name (required|optional): description"
+        const paramRe = /^\/\/\s*@param\s+([\w]+)\s+\((required|optional)\)\s*:\s*(.+)$/gm;
+        const declParams: { name: string; req: boolean; desc: string }[] = [];
+        let pm: RegExpExecArray | null;
+        while ((pm = paramRe.exec(src)) !== null) declParams.push({ name: pm[1], req: pm[2] === "required", desc: pm[3] });
+        if (declParams.length) {
+          const args = (params.args ?? {}) as Record<string, unknown>;
+          const missing = declParams.filter(p => p.req && (args[p.name] === undefined || args[p.name] === "")).map(p => p.name);
+          if (missing.length) {
+            const help = declParams.map(p => `${p.name} (${p.req ? "required" : "optional"}): ${p.desc}`).join("; ");
+            return { content: [{ type: "text", text: `Missing required param(s): ${missing.join(", ")}. Params for ${params.name}: ${help}` }], details: {}, isError: true };
+          }
+        }
         // inline ARGS reference: scripts may use ${ARGS.x} via a prelude constant
         mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
         const stateFile = join(STATE_DIR, `state_${params.name}.json`);
