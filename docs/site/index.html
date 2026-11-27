@@ -15,7 +15,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230a0c10'/><path d='M3 12.5V9h2.2v3.5H3zm3.9 0V6.5h2.2v6H6.9zm3.9 0V4h2.2v8.5h-2.2z' fill='%233fb950'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
  {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. 85–91% of tool payloads kept out of the context window, measured per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
@@ -26,7 +26,7 @@
     --bg:#0a0c10; --panel:#0e1116; --rule:#1e232c; --rule2:#2a3039;
     --fg:#e9edf3; --mut:#a9b1bc; --dim:#7b8494;
     --ink:#3fb950; --ink2:#7ee2b8; --amber:#e3b341; --blu:#58a6ff;
-    --serif:"Instrument Serif",Georgia,serif; --sans:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+    --disp:"Syne",sans-serif; --sans:"Instrument Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -46,8 +46,8 @@
   nav a:hover{color:var(--fg);text-decoration:underline;text-decoration-color:var(--rule2)}
 
   .hero{padding:88px 0 64px;max-width:840px}
-  h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.6rem,6.2vw,4.4rem);line-height:1.04;letter-spacing:-0.032em;margin:0 0 24px;text-wrap:balance}
-  h1 em{font-style:italic;color:var(--ink2)}
+  h1{font-family:var(--disp);font-weight:800;font-size:clamp(2.3rem,5.6vw,4rem);line-height:1.05;letter-spacing:-0.02em;margin:0 0 24px;text-wrap:balance}
+  h1 em{font-style:normal;color:var(--ink)}
   .hero p.lead{font-size:1.14em;color:var(--mut);max-width:34em;margin:0 0 34px}
   .hero p.lead strong{color:var(--fg);font-weight:600}
 
@@ -62,8 +62,8 @@
   .hero img{width:100%;height:auto;border:1px solid var(--rule);border-radius:10px;margin-top:44px;display:block}
 
   section{padding:84px 0;border-top:1px solid var(--rule)}
-  h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
-  h2 em{font-style:italic;color:var(--ink2)}
+  h2{font-family:var(--disp);font-weight:700;font-size:clamp(1.7rem,3.4vw,2.4rem);letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+  h2 em{font-style:normal;color:var(--ink)}
   .lead{color:var(--mut);max-width:38em;margin:0 0 40px}
 
   .rows{border-top:1px solid var(--rule)}
