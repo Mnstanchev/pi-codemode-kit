@@ -2,7 +2,18 @@
 
 **Code Mode for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent** — the pattern where your agent stops calling tools one at a time and instead writes one script that chains, loops, and filters, returning only the summary.
 
-Origin: Cloudflare's ["Code Mode: the better way to use MCP"](https://blog.cloudflare.com/code-mode/) (Sept 2025) and Anthropic's ["Code execution with MCP"](https://www.anthropic.com/engineering/code-execution-with-mcp) (Nov 2025). This kit is a production-hardened, self-measuring version for pi.
+## Lineage: who did what, 2025 → 2026
+
+**2025 — the idea:**
+- **Cloudflare, Sept 2025**: ["Code Mode: the better way to use MCP"](https://blog.cloudflare.com/code-mode/) — the founding post. "LLMs have seen a lot of code; they have not seen a lot of tool calls."
+- **Anthropic, Nov 2025**: ["Code execution with MCP"](https://www.anthropic.com/engineering/code-execution-with-mcp) — the same idea, independently. Then (Nov 24, 2025) ["advanced tool use"](https://www.anthropic.com/research/advanced-tool-use) on the platform: **Programmatic Tool Calling**, **Tool Search**, and an MCP connector.
+
+**2026 — the industry caught up:**
+- **Cloudflare, Feb 2026**: put the pattern server-side — their entire 2,500-endpoint API exposed as two tools (`search()` + `execute()`) at ~1,000 tokens ([post](https://blog.cloudflare.com/code-mode-mcp/)), and open-sourced the **Code Mode SDK** in the Agents SDK, with official docs ([build a Code Mode MCP server](https://developers.cloudflare.com/agents/model-context-protocol/guides/build-codemode-mcp-server/), pattern guides, API reference).
+- **Anthropic, Nov 2026**: shipped **Code Mode as an experimental opt-in in Claude Code** (v2.1.323, Nov 12, 2026 — JavaScript scripts calling tools in-session), with cloud-provider support (Bedrock, Google Agent Platform, Microsoft Foundry) in v2.1.331 and docs at [code.claude.com/docs/en/code-mode](https://code.claude.com/docs/en/code-mode).
+- **The security milestone, Aug 2026**: Check Point Research [broke the runtime underneath Cloudflare Code Mode](https://research.checkpoint.com/2026/when-agentic-glue-melts/) — five memory-corruption bugs in `workerd`, two critical, sandbox escape + cross-tenant exposure. Fixed in production (workerd v1.20260619.1). This is why the kit ships a guard and an honest security section.
+
+This kit is a production-hardened, self-measuring version of the pattern for the **pi** coding agent — pi had it built in before most harnesses; this packages the surrounding system (rules, recipes, saved-script runner, measurement, guards) that makes it pay off.
 
 ## What's in it
 
