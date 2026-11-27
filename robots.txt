@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mnstanchev.github.io/pi-codemode-kit/sitemap.xml

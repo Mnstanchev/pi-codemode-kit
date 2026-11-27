@@ -1,0 +1,1915 @@
+{
+ "start": "2026-11-27T17:19:47.851Z",
+ "round": 3,
+ "idle": 0,
+ "errors": 0,
+ "status": "open",
+ "history": [
+  {
+   "at": "2026-11-27T17:29:51.367Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 43,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-27T17:34:33.262Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 45,
+   "round": 2,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-27T17:34:40.026Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 45,
+   "round": 2,
+   "reused": true,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-27T17:40:12.232Z",
+   "mode": "manual",
+   "status": "open",
+   "fails": 45,
+   "round": 3,
+   "reused": false,
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": "index.html",
+  "dir": "/Users/stanchito/pi-codemode-kit/docs/site",
+  "kind": "software",
+  "start": "2026-11-27T17:19:47.851Z",
+  "by": "start.mjs",
+  "url": null,
+  "category": "Code Mode tooling for coding agents",
+  "primary": "Star on GitHub"
+ },
+ "manual": true,
+ "roundKey": "afc26a046501cea0:afd322f3",
+ "roundFree": false,
+ "idleFree": false,
+ "blockKey": null,
+ "fp": "afc26a046501cea0",
+ "page": "index.html",
+ "found": {
+  "fails": [
+   {
+    "check": "cut-text",
+    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\"",
+    "msg": "cut 140px at the right by the overflow of div.ui.ui-panel > div.ui-win__body > div.ui-win__main > div.ui-term__screen",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "cut-text"
+    ],
+    "wheres": [
+     "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\""
+    ]
+   },
+   {
+    "check": "cut-text",
+    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed \"git clone github.com/Mnstanchev/pi-codem\"",
+    "msg": "cut 257px at the right by the overflow of div.grid > div.span-8 > div.ui.ui-panel > div.ui-term__screen",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "cut-text"
+    ],
+    "wheres": [
+     "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed \"git clone github.com/Mnstanchev/pi-codem\""
+    ]
+   },
+   {
+    "check": "cut-text",
+    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path \"OK mcp.json valid · OK 18/18 servers · O\"",
+    "msg": "cut 30px at the right by the overflow of div.wrap > div.grid > div.span-8 > div.ui.ui-panel",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "cut-text"
+    ],
+    "wheres": [
+     "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path \"OK mcp.json valid · OK 18/18 servers · O\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#diagram \"One script, every server\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#diagram \"One script, every server\""
+    ]
+   },
+   {
+    "check": "no-visual",
+    "where": "section#compare \"Three ways to connect agents and tools\"",
+    "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+    "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "no-visual"
+    ],
+    "wheres": [
+     "section#compare \"Three ways to connect agents and tools\""
+    ]
+   },
+   {
+    "check": "copy-headings",
+    "where": "h2#run-h \"The ledger beside the run\"",
+    "msg": "\"The ledger beside the run\" names no product, part, place or section (5 headings like it; at most one brand line per page) (and 4 more like it: \"Four changes that land o\", \"One script, every server\", \"The honest math\", \"Install in two minutes\")",
+    "fix": "name the thing in every heading: the product, a part, the place or a section noun",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "copy-headings"
+    ],
+    "wheres": [
+     "h2#run-h \"The ledger beside the run\""
+    ]
+   },
+   {
+    "check": "contrast",
+    "where": "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\"",
+    "msg": "body text over a effect reads at 4.4:1 at its worst tenth (needs 4.5:1) (and 1 more like it: \"median script output 323\")",
+    "fix": "put the text on a calm part of the picture, or on a solid panel",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "contrast"
+    ],
+    "wheres": [
+     "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\""
+    ]
+   },
+   {
+    "check": "text-contrast",
+    "where": "section#compare > div.wrap > p.t-small.muted \"Gateways solve this for hosted agents at\"",
+    "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1)",
+    "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-contrast"
+    ],
+    "wheres": [
+     "section#compare > div.wrap > p.t-small.muted \"Gateways solve this for hosted agents at\""
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#run / section#benefits",
+    "msg": "1361px between these sections (never on one screen), +153% against the median 537px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "section#run / section#benefits"
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#benefits / section#diagram",
+    "msg": "146px between these sections, -73% against the median 537px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "section#benefits / section#diagram"
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#numbers / section#compare",
+    "msg": "1356px between these sections (never on one screen), +153% against the median 537px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "section#numbers / section#compare"
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#run \"The ledger beside the run\"",
+    "msg": "71% of the section is empty: 1152px under its last (div.ui.ui-panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#run \"The ledger beside the run\""
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#diagram \"One script, every server\"",
+    "msg": "84% of the section is empty: 608px under its last (p.lead), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#diagram \"One script, every server\""
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#numbers \"The honest math\"",
+    "msg": "71% of the section is empty: 1152px under its last (div.panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#numbers \"The honest math\""
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#compare \"Three ways to connect agents and tools\"",
+    "msg": "51% of the section is empty: 368px under its last (p.t-small.muted), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#compare \"Three ways to connect agents and tools\""
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#install \"Install in two minutes\"",
+    "msg": "51% of the section is empty: 272px under its last (div.panel), 13% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#install \"Install in two minutes\""
+    ]
+   },
+   {
+    "check": "empty-area",
+    "where": "section#get \"Stop paying for results your agent never\"",
+    "msg": "64% of the section is empty: 448px under its last (p.t-small), 1% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "empty-area"
+    ],
+    "wheres": [
+     "section#get \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "moment-none",
+    "where": "(the page)",
+    "msg": "a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)",
+    "fix": "deal one (moments.mjs pick --page software) and mount it in its own section",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "moment-none"
+    ],
+    "wheres": [
+     "(the page)"
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+    "msg": "the section is 68px tall (0.1 screens), 832px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+    "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height"
+    ],
+    "wheres": [
+     "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#run / section#benefits",
+    "msg": "1485px of air between the content of these two sections: 128-480px (64-600px WARN) (every gap out of the band at 1440px, top to bottom: 1485px after \"The ledger beside th\", 823px after \"One script, every se\", 1382px after \"The honest math The \", 583px after \"Three ways to connec\", 633px after \"Install in two minut\") (SR-3)",
+    "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#run / section#benefits"
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#numbers / section#compare",
+    "msg": "1382px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+    "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#numbers / section#compare"
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#diagram / section#numbers",
+    "msg": "823px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+    "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#diagram / section#numbers"
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#diagram \"One script, every server The sandbox rea\"",
+    "msg": "the content fills 8.5% of the section's height (77 of 900px): 55% or more (40% WARN) (SR-3)",
+    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#diagram \"One script, every server The sandbox rea\""
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#run \"The ledger beside the run Saved scripts \"",
+    "msg": "the content fills 24.3% of the section's height (439 of 1800px): 55% or more (40% WARN) (SR-3)",
+    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#run \"The ledger beside the run Saved scripts \""
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "section#numbers \"The honest math The 99% savings posts ar\"",
+    "msg": "the content fills 24.6% of the section's height (444 of 1800px): 55% or more (40% WARN) (and 3 more like it: \"Stop paying for results \", \"Three ways to connect ag\", \"Install in two minutes F\") (SR-3)",
+    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "section#numbers \"The honest math The 99% savings posts ar\""
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(1)",
+    "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (SR-3)",
+    "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(1)"
+    ]
+   },
+   {
+    "check": "section-air",
+    "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(2)",
+    "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (and 1 more like it: div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(3)) (SR-3)",
+    "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-air"
+    ],
+    "wheres": [
+     "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(2)"
+    ]
+   },
+   {
+    "check": "one-section",
+    "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+    "msg": "the screen at scroll 9068px (the top of section 10) shows 71px of section 10 and the content of 2 sections, over 24px each beside section 9: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+    "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-section"
+    ],
+    "wheres": [
+     "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+    "msg": "a <footer> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+    "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+    ]
+   },
+   {
+    "check": "split-pair",
+    "where": "section#run > div.wrap > div.grid \"pi · saved scripts / evidence-chain run_\"",
+    "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
+    "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "split-pair"
+    ],
+    "wheres": [
+     "section#run > div.wrap > div.grid \"pi · saved scripts / evidence-chain run_\""
+    ]
+   },
+   {
+    "check": "split-pair",
+    "where": "section#install > div.wrap > div.grid \"installzsh $git clone github.com/Mnstanc\"",
+    "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
+    "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "split-pair"
+    ],
+    "wheres": [
+     "section#install > div.wrap > div.grid \"installzsh $git clone github.com/Mnstanc\""
+    ]
+   },
+   {
+    "check": "text-only",
+    "where": "section#faq \"Questions people actually ask\"",
+    "msg": "the section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+    "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-only"
+    ],
+    "wheres": [
+     "section#faq \"Questions people actually ask\""
+    ]
+   },
+   {
+    "check": "text-only",
+    "where": "section#get \"Stop paying for results your agent never\"",
+    "msg": "the closing section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+    "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "text-only"
+    ],
+    "wheres": [
+     "section#get \"Stop paying for results your agent never\""
+    ]
+   },
+   {
+    "check": "heading-scale",
+    "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > p:nth-of-type(2) \"85–91%\"",
+    "msg": "the figure \"85–91%\" is set at 35.2px, larger than the section headings (h2 30px); 1 more like it",
+    "fix": "set figures at the h2 size or under: a stat reads as data, not as the heading",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "heading-scale"
+    ],
+    "wheres": [
+     "div.grid > div.span-6:nth-of-type(2) > div.panel > p:nth-of-type(2) \"85–91%\""
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "main#top > section.hero.hero--triptych / section#run",
+    "msg": "118px between these sections, -60% against the median 297px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "main#top > section.hero.hero--triptych / section#run"
+    ]
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#diagram / section#numbers",
+    "msg": "738px between these sections, +148% against the median 297px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "section#diagram / section#numbers"
+    ]
+   },
+   {
+    "check": "menu-toggle",
+    "where": "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\"",
+    "msg": "the menu button keeps aria-expanded=\"false\" after a click: its state never changes (system.js flips it on .nav__toggle)",
+    "fix": "use the starter's button: <button class=\"nav__toggle\" type=\"button\" aria-expanded=\"false\" aria-label=\"Menu\">; system.js flips it",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "menu-toggle"
+    ],
+    "wheres": [
+     "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\""
+    ]
+   },
+   {
+    "check": "off-viewport",
+    "where": "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\"",
+    "msg": "at 320px wide it runs 18px past the screen's right edge (cut there: the page clips what runs past it)",
+    "fix": "keep it inside the screen at this width: let it shrink, wrap or stack",
+    "widths": [
+     320
+    ],
+    "from": "consistency",
+    "ids": [
+     "off-viewport"
+    ],
+    "wheres": [
+     "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#run section.section \"The ledger beside the run Saved \"",
+    "msg": "its content fills 23% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#run section.section \"The ledger beside the run Saved \""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#diagram section.section \"One script, every server The san\"",
+    "msg": "its content fills 9% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#diagram section.section \"One script, every server The san\""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#numbers section.section \"The honest math The 99% savings \"",
+    "msg": "its content fills 25% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#numbers section.section \"The honest math The 99% savings \""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#compare section.section \"Three ways to connect agents and\"",
+    "msg": "its content fills 35% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#compare section.section \"Three ways to connect agents and\""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#install section.section \"Install in two minutes Four file\"",
+    "msg": "its content fills 45% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#install section.section \"Install in two minutes Four file\""
+    ]
+   },
+   {
+    "check": "sparse",
+    "where": "#get section.close.close--type \"Stop paying for results your age\"",
+    "msg": "its content fills 27% of its screen; merge it or give it its visual (0.55 is the aim)",
+    "fix": "fill the section or make it a screen shorter",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "sparse"
+    ],
+    "wheres": [
+     "#get section.close.close--type \"Stop paying for results your age\""
+    ]
+   },
+   {
+    "check": "neighbour",
+    "where": "#benefits section.section \"Four changes that land on day on\"",
+    "msg": "framed, 74px of #diagram section.section \"One script, every server The san\" shows",
+    "fix": "keep the next section's heading and picture out of this screen",
+    "widths": [
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "neighbour"
+    ],
+    "wheres": [
+     "#benefits section.section \"Four changes that land on day on\""
+    ]
+   },
+   {
+    "check": "hero-lines",
+    "where": "section.hero h1",
+    "msg": "the check fills the h1 to 34 characters (this hero's maxChars in heroes.json), not the page's own: it takes 3 lines at 390, 2 at most",
+    "fix": "the check fills the h1 to this hero's maxChars, not your own: take the next type pairing the deal printed (start.mjs); when the h1 is final and fits, waive it (target: section.hero h1)",
+    "widths": [
+     390
+    ],
+    "from": "layout",
+    "ids": [
+     "hero-lines"
+    ],
+    "wheres": [
+     "section.hero h1"
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "placeholder",
+    "where": "div.span-4 > div.panel > p.t-small:nth-of-type(2) > a \"template\"",
+    "msg": "1 link goes to a stand-in address (https://github.com/Mnstanchev/pi-codemode-kit/blob/master/te)",
+    "fix": "put in the real address, domain and number before the page ships",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__sum:nth-of-type(7) > span.ui-term__key \"Tool payload consumed\"",
+    "msg": "shortened with an ellipsis (and 2 more like it: \"Returned to model\", \"Copied: 3 extensions, 2 \")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "text-only",
+    "where": "section#faq \"Questions people actually ask\"",
+    "msg": "the section is only text: no picture, icon, mock or effect in it",
+    "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#run \"The ledger beside the run\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#numbers \"The honest math\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-headings",
+    "where": "div.wrap > div.grid > div.panel.card:nth-of-type(1) > h3 \"Schemas drop to zero\"",
+    "msg": "the card title \"Schemas drop to zero\" names no product, part, place or section (4 card titles like it) (and 3 more like it: \"Payload stops piling up\", \"One call, params in\", \"Keys stay locked, runs s\")",
+    "fix": "name the thing in every heading: the product, a part, the place or a section noun",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-buttons",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Star on GitHub\"",
+    "msg": "\"Star on GitHub\" does not start with a verb (book, buy, try, start, get, see...)",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "text-contrast",
+    "where": "div.ly-collage__set:nth-of-type(1) > div.ly-piece.pc-ledger > div.ln:nth-of-type(2) > b \"kept out 1,925\"",
+    "msg": "4 lines of text in drawn mocks read under 4.5:1 (1 colour pair), the worst \"kept out 1,925\" in #2456d6 on #d3d2ce at 4.11:1",
+    "fix": "lift the mocks' muted text (labels, meta, initials) to 4.5:1 on their own panel, or set it larger",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#diagram / section#numbers",
+    "msg": "823px between these sections, +53% against the median 537px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#faq / section#get",
+    "msg": "361px between these sections, -33% against the median 537px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "header.nav > div.wrap.nav__bar > a.nav__logo \"pi-codemode-kit\"",
+    "msg": "\"pi-codemode-kit\" opens a section headed \"Code Mode for coding agents\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(1) > a.nav__link \"Product\"",
+    "msg": "\"Product\" opens a section headed \"The ledger beside the run\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.nav__menu > div.wrap.grid > div.menu-col.span-3:nth-of-type(1) > a:nth-of-type(1) \"Saved scriptsOne call, summary out\"",
+    "msg": "\"Saved scriptsOne call, summary out\" opens a section headed \"The ledger beside the run\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-3 \"OK mcp.json valid OK 18/18 servers OK co\"",
+    "msg": "\"OK mcp.json valid OK 18/18 servers OK co\" opens a section headed \"Install in two minutes\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(2) > a.nav__link \"Benefits\"",
+    "msg": "\"Benefits\" opens a section headed \"Four changes that land on day one\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(4) > a.nav__link \"FAQ\"",
+    "msg": "\"FAQ\" opens a section headed \"Questions people actually ask\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "label-centre",
+    "where": "div.wrap > div.hero-text.grid > div.span-3.start-10 > a.btn.btn--primary \"Star on GitHub\"",
+    "msg": "its label sits 140px off-centre (165px of room at the left, 25px at the right)",
+    "fix": "centre the label in its button, or fill the empty side with an icon",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "stranded-action",
+    "where": "div.wrap > div.hero-text.grid > div.span-3.start-10 > a.btn.btn--primary \"Star on GitHub\"",
+    "msg": "stands 676px across from the nearest text of its block (\"Code Mode for coding agents\")",
+    "fix": "put the button under or beside the text it belongs to",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "section#faq \"Questions people actually ask\"",
+    "msg": "3 sections over 90 words a screen outside the UI mocks (\"Questions people actuall\" 179, \"Four changes that land o\" 131, \"Three ways to connect ag\" 124); 71 words a screen across the page (784 words in 11 screens): a tech page says it in about 80 or fewer",
+    "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-current",
+    "where": "header.nav",
+    "msg": "the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+    "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "share-meta",
+    "where": "head",
+    "msg": "the head lacks og:image: a shared link shows no picture or title of its own",
+    "fix": "copy the head block of starter.html: og tags, twitter:card, the icon and theme-color (references/system.md, Head)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "action-repeat",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"star on github\"",
+    "msg": "\"star on github\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+    "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav",
+    "where": "header.nav > div.wrap.nav__bar > button.nav__toggle",
+    "msg": "the nav is lopsided: its last item ends 13px inside the content's edge (366px), while its first starts on the other edge",
+    "fix": "start the nav's first item and end its last on the content's two edges",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.ui.ui-panel > div.ui-win__bar > span.ui-win__crumb > b \"pi · saved scripts\"",
+    "msg": "shortened with an ellipsis (and 4 more like it: \"Tool payload consumed\", \"Returned to model\", \"Copied: 3 extensions, 2 \", \"paste the rubric into AG\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#benefits \"Four changes that land on day one\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#benefits / section#diagram",
+    "msg": "142px between these sections, -52% against the median 297px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#compare / section#install",
+    "msg": "144px between these sections, -52% against the median 297px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#get / footer.footer-dark",
+    "msg": "399px between these sections, +34% against the median 297px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "empty-area",
+    "where": "section#numbers \"The honest math\"",
+    "msg": "43% of the section is empty: 672px under its last (div.panel), in its 1544px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "empty-area",
+    "where": "section#get \"Stop paying for results your agent never\"",
+    "msg": "46% of the section is empty: 320px under its last (a), in its 700px of rows (WARN over 35%, FAIL over 50%)",
+    "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "footer.footer-dark > div.wrap > p.t-small.muted:nth-of-type(3) > a \"github.com/Mnstanchev/pi-codemode-kit\"",
+    "msg": "a 265x40px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-virtue",
+    "msg": "virtue words about the business (honest, calm, quiet, actually, simply...; a quiet room or calm water is literal and not counted): 3, budget 2",
+    "fix": "show it with a fact or a limit from the brief instead of saying it (references/copy-tells.md)",
+    "widths": [],
+    "from": "copy",
+    "where": "copy x3: \"honest\", \"actually\"",
+    "exact": false
+   },
+   {
+    "check": "copy-em-dash",
+    "msg": "5 em dashes in the body (budget 2)",
+    "fix": "use a comma, a colon, parentheses or a full stop where each is natural (references/copy-tells.md)",
+    "widths": [],
+    "from": "copy",
+    "where": "(the copy)",
+    "exact": false
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 243,
+   "layout": 14
+  }
+ },
+ "open": [
+  {
+   "check": "cut-text",
+   "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\"",
+   "msg": "cut 140px at the right by the overflow of div.ui.ui-panel > div.ui-win__body > div.ui-win__main > div.ui-term__screen",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd > span.ui-term__typed \"{ \"name\": \"evidence-chain\", \"args\": { \"p\""
+   ]
+  },
+  {
+   "check": "cut-text",
+   "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed \"git clone github.com/Mnstanchev/pi-codem\"",
+   "msg": "cut 257px at the right by the overflow of div.grid > div.span-8 > div.ui.ui-panel > div.ui-term__screen",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__cmd:nth-of-type(1) > span.ui-term__typed \"git clone github.com/Mnstanchev/pi-codem\""
+   ]
+  },
+  {
+   "check": "cut-text",
+   "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path \"OK mcp.json valid · OK 18/18 servers · O\"",
+   "msg": "cut 30px at the right by the overflow of div.wrap > div.grid > div.span-8 > div.ui.ui-panel",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__log:nth-of-type(4) > span.ui-term__path \"OK mcp.json valid · OK 18/18 servers · O\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#diagram \"One script, every server\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#diagram \"One script, every server\""
+   ]
+  },
+  {
+   "check": "no-visual",
+   "where": "section#compare \"Three ways to connect agents and tools\"",
+   "msg": "no picture, effect or mock in this section; a feature section needs a visual",
+   "fix": "give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "no-visual"
+   ],
+   "wheres": [
+    "section#compare \"Three ways to connect agents and tools\""
+   ]
+  },
+  {
+   "check": "copy-headings",
+   "where": "h2#run-h \"The ledger beside the run\"",
+   "msg": "\"The ledger beside the run\" names no product, part, place or section (5 headings like it; at most one brand line per page) (and 4 more like it: \"Four changes that land o\", \"One script, every server\", \"The honest math\", \"Install in two minutes\")",
+   "fix": "name the thing in every heading: the product, a part, the place or a section noun",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "copy-headings"
+   ],
+   "wheres": [
+    "h2#run-h \"The ledger beside the run\""
+   ]
+  },
+  {
+   "check": "contrast",
+   "where": "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\"",
+   "msg": "body text over a effect reads at 4.4:1 at its worst tenth (needs 4.5:1) (and 1 more like it: \"median script output 323\")",
+   "fix": "put the text on a calm part of the picture, or on a solid panel",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "contrast"
+   ],
+   "wheres": [
+    "div.grid > div.span-4 > div.panel > p.t-small.muted \"Every run writes this row. The doctor re\""
+   ]
+  },
+  {
+   "check": "text-contrast",
+   "where": "section#compare > div.wrap > p.t-small.muted \"Gateways solve this for hosted agents at\"",
+   "msg": "body text in #5a5850 on #dfdedb reads 5.3:1 (needs 7:1)",
+   "fix": "body text in the ink at 7:1 or more; grey (4.5:1 or more) only for captions and labels",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-contrast"
+   ],
+   "wheres": [
+    "section#compare > div.wrap > p.t-small.muted \"Gateways solve this for hosted agents at\""
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "section#run / section#benefits",
+   "msg": "1361px between these sections (never on one screen), +153% against the median 537px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "section#run / section#benefits"
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "section#benefits / section#diagram",
+   "msg": "146px between these sections, -73% against the median 537px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "section#benefits / section#diagram"
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "section#numbers / section#compare",
+   "msg": "1356px between these sections (never on one screen), +153% against the median 537px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "section#numbers / section#compare"
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#run \"The ledger beside the run\"",
+   "msg": "71% of the section is empty: 1152px under its last (div.ui.ui-panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#run \"The ledger beside the run\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#diagram \"One script, every server\"",
+   "msg": "84% of the section is empty: 608px under its last (p.lead), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#diagram \"One script, every server\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#numbers \"The honest math\"",
+   "msg": "71% of the section is empty: 1152px under its last (div.panel), in its 1620px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#numbers \"The honest math\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#compare \"Three ways to connect agents and tools\"",
+   "msg": "51% of the section is empty: 368px under its last (p.t-small.muted), in its 720px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#compare \"Three ways to connect agents and tools\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#install \"Install in two minutes\"",
+   "msg": "51% of the section is empty: 272px under its last (div.panel), 13% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#install \"Install in two minutes\""
+   ]
+  },
+  {
+   "check": "empty-area",
+   "where": "section#get \"Stop paying for results your agent never\"",
+   "msg": "64% of the section is empty: 448px under its last (p.t-small), 1% beside content that covers under half the container, in its 720px of rows (WARN over 35%, FAIL over 50%)",
+   "fix": "fill the section: a picture or a second column beside the words, or more of its own content; the section stays one or two screens tall (T-height)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "empty-area"
+   ],
+   "wheres": [
+    "section#get \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "moment-none",
+   "where": "(the page)",
+   "msg": "a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)",
+   "fix": "deal one (moments.mjs pick --page software) and mount it in its own section",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "moment-none"
+   ],
+   "wheres": [
+    "(the page)"
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+   "msg": "the section is 68px tall (0.1 screens), 832px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+   "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height"
+   ],
+   "wheres": [
+    "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#run / section#benefits",
+   "msg": "1485px of air between the content of these two sections: 128-480px (64-600px WARN) (every gap out of the band at 1440px, top to bottom: 1485px after \"The ledger beside th\", 823px after \"One script, every se\", 1382px after \"The honest math The \", 583px after \"Three ways to connec\", 633px after \"Install in two minut\") (SR-3)",
+   "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#run / section#benefits"
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#numbers / section#compare",
+   "msg": "1382px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+   "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#numbers / section#compare"
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#diagram / section#numbers",
+   "msg": "823px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)",
+   "fix": "keep 128-480px of air between the content of neighbouring sections (112-420px on a phone): the sections' padding (--padt, --padb)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#diagram / section#numbers"
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#diagram \"One script, every server The sandbox rea\"",
+   "msg": "the content fills 8.5% of the section's height (77 of 900px): 55% or more (40% WARN) (SR-3)",
+   "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#diagram \"One script, every server The sandbox rea\""
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#run \"The ledger beside the run Saved scripts \"",
+   "msg": "the content fills 24.3% of the section's height (439 of 1800px): 55% or more (40% WARN) (SR-3)",
+   "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#run \"The ledger beside the run Saved scripts \""
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "section#numbers \"The honest math The 99% savings posts ar\"",
+   "msg": "the content fills 24.6% of the section's height (444 of 1800px): 55% or more (40% WARN) (and 3 more like it: \"Stop paying for results \", \"Three ways to connect ag\", \"Install in two minutes F\") (SR-3)",
+   "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "section#numbers \"The honest math The 99% savings posts ar\""
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(1)",
+   "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (SR-3)",
+   "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(1)"
+   ]
+  },
+  {
+   "check": "section-air",
+   "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(2)",
+   "msg": "a rule (<hr>) between the section's content: sections and their parts are told apart by air and ground, not lines (and 1 more like it: div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(3)) (SR-3)",
+   "fix": "take the rule out: sections and their parts are parted by their ground and the air between them",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-air"
+   ],
+   "wheres": [
+    "div.grid > div.span-6:nth-of-type(2) > div.panel > hr:nth-of-type(2)"
+   ]
+  },
+  {
+   "check": "one-section",
+   "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+   "msg": "the screen at scroll 9068px (the top of section 10) shows 71px of section 10 and the content of 2 sections, over 24px each beside section 9: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+   "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section"
+   ],
+   "wheres": [
+    "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\"",
+   "msg": "a <footer> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+   "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "footer.footer-dark \"pi-codemode-kit Code Mode for coding age\""
+   ]
+  },
+  {
+   "check": "split-pair",
+   "where": "section#run > div.wrap > div.grid \"pi · saved scripts / evidence-chain run_\"",
+   "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
+   "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "split-pair"
+   ],
+   "wheres": [
+    "section#run > div.wrap > div.grid \"pi · saved scripts / evidence-chain run_\""
+   ]
+  },
+  {
+   "check": "split-pair",
+   "where": "section#install > div.wrap > div.grid \"installzsh $git clone github.com/Mnstanc\"",
+   "msg": "the split's columns are off the page's one pair of lines: its right column starts at x 949, on none of the split lines 623 (k=5), 732 (k=6), 841 (k=7) (SR-8)",
+   "fix": "start every split's right column on one shared line (wrap.left + k x (width + 24) / 12, k 5, 6 or 7; 6 on a place page) and end the left one 24px before it",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "split-pair"
+   ],
+   "wheres": [
+    "section#install > div.wrap > div.grid \"installzsh $git clone github.com/Mnstanc\""
+   ]
+  },
+  {
+   "check": "text-only",
+   "where": "section#faq \"Questions people actually ask\"",
+   "msg": "the section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+   "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-only"
+   ],
+   "wheres": [
+    "section#faq \"Questions people actually ask\""
+   ]
+  },
+  {
+   "check": "text-only",
+   "where": "section#get \"Stop paying for results your agent never\"",
+   "msg": "the closing section is only text: no picture, icon, mock or effect in it (2 sections like it at this width)",
+   "fix": "give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "text-only"
+   ],
+   "wheres": [
+    "section#get \"Stop paying for results your agent never\""
+   ]
+  },
+  {
+   "check": "heading-scale",
+   "where": "div.grid > div.span-6:nth-of-type(2) > div.panel > p:nth-of-type(2) \"85–91%\"",
+   "msg": "the figure \"85–91%\" is set at 35.2px, larger than the section headings (h2 30px); 1 more like it",
+   "fix": "set figures at the h2 size or under: a stat reads as data, not as the heading",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "heading-scale"
+   ],
+   "wheres": [
+    "div.grid > div.span-6:nth-of-type(2) > div.panel > p:nth-of-type(2) \"85–91%\""
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "main#top > section.hero.hero--triptych / section#run",
+   "msg": "118px between these sections, -60% against the median 297px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "main#top > section.hero.hero--triptych / section#run"
+   ]
+  },
+  {
+   "check": "section-gaps",
+   "where": "section#diagram / section#numbers",
+   "msg": "738px between these sections, +148% against the median 297px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "section#diagram / section#numbers"
+   ]
+  },
+  {
+   "check": "menu-toggle",
+   "where": "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\"",
+   "msg": "the menu button keeps aria-expanded=\"false\" after a click: its state never changes (system.js flips it on .nav__toggle)",
+   "fix": "use the starter's button: <button class=\"nav__toggle\" type=\"button\" aria-expanded=\"false\" aria-label=\"Menu\">; system.js flips it",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "menu-toggle"
+   ],
+   "wheres": [
+    "header.nav > div.wrap.nav__bar > button.nav__toggle \"Menu\""
+   ]
+  },
+  {
+   "check": "off-viewport",
+   "where": "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\"",
+   "msg": "at 320px wide it runs 18px past the screen's right edge (cut there: the page clips what runs past it)",
+   "fix": "keep it inside the screen at this width: let it shrink, wrap or stack",
+   "widths": [
+    320
+   ],
+   "from": "consistency",
+   "ids": [
+    "off-viewport"
+   ],
+   "wheres": [
+    "div.wrap > div.tbl > table \"Raw MCP tool calls Hosted gateway pi-cod\""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#run section.section \"The ledger beside the run Saved \"",
+   "msg": "its content fills 23% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#run section.section \"The ledger beside the run Saved \""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#diagram section.section \"One script, every server The san\"",
+   "msg": "its content fills 9% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#diagram section.section \"One script, every server The san\""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#numbers section.section \"The honest math The 99% savings \"",
+   "msg": "its content fills 25% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#numbers section.section \"The honest math The 99% savings \""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#compare section.section \"Three ways to connect agents and\"",
+   "msg": "its content fills 35% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#compare section.section \"Three ways to connect agents and\""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#install section.section \"Install in two minutes Four file\"",
+   "msg": "its content fills 45% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#install section.section \"Install in two minutes Four file\""
+   ]
+  },
+  {
+   "check": "sparse",
+   "where": "#get section.close.close--type \"Stop paying for results your age\"",
+   "msg": "its content fills 27% of its screen; merge it or give it its visual (0.55 is the aim)",
+   "fix": "fill the section or make it a screen shorter",
+   "widths": [
+    1440,
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "sparse"
+   ],
+   "wheres": [
+    "#get section.close.close--type \"Stop paying for results your age\""
+   ]
+  },
+  {
+   "check": "neighbour",
+   "where": "#benefits section.section \"Four changes that land on day on\"",
+   "msg": "framed, 74px of #diagram section.section \"One script, every server The san\" shows",
+   "fix": "keep the next section's heading and picture out of this screen",
+   "widths": [
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "neighbour"
+   ],
+   "wheres": [
+    "#benefits section.section \"Four changes that land on day on\""
+   ]
+  }
+ ],
+ "waived": [
+  {
+   "check": "hero-lines",
+   "where": "section.hero h1",
+   "msg": "the check fills the h1 to 34 characters (this hero's maxChars in heroes.json), not the page's own: it takes 3 lines at 390, 2 at most",
+   "fix": "the check fills the h1 to this hero's maxChars, not your own: take the next type pairing the deal printed (start.mjs); when the h1 is final and fits, waive it (target: section.hero h1)",
+   "widths": [
+    390
+   ],
+   "from": "layout",
+   "ids": [
+    "hero-lines"
+   ],
+   "wheres": [
+    "section.hero h1"
+   ],
+   "reason": "h1 final: 'Code Mode for coding agents' reads on two lines at 390 in the triptych side column; shortening it would drop the category and buyer naming the copy rules require"
+  }
+ ],
+ "warnCount": 33,
+ "at": "2026-11-27T17:40:12.233Z",
+ "openTold": true
+}
