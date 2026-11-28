@@ -104,3 +104,11 @@ Headless single-script test (slow ~60-120s, spawns real session):
 - F1 export: templates/claude-AGENTS-snippet.md, templates/claude-plugin-manifest.json (starting point — verify plugin fields against current Claude Code docs), templates/codex-instructions.md, bin/read-ledger.js (verified vs live ledger: 365 runs, 94.2% kept out; "(codemode)" bucket = ad-hoc scripts, by design).
 - SECURITY.md: compaction-laundering now marked mitigated (decision store); stale "canaries not yet shipped" line fixed.
 - Still open: E1 hints, E2 typed cheat sheets, B2 session batching, A6, F2 table refresh, fresh bench rerun, GitHub billing lock, landing-page gate FAILs.
+
+## Update pass 2 (2026-11-29): E1 + E2 + B2 + F2 done, live verified
+- E1 hints: saved-runner describeNamespace now returns `hint` from skills/code-mode-saved/hints/<ns>.md (first-party, ≤800 chars); tool errors point at the hint file ("propose the edit; user approves as a direct edit"). First hint shipped: codebase_memory_mcp.md. Verified headless: _hint-test returned hintSeen:true for codebase_memory_mcp.
+- E2 cheat sheets: saved script gen-cheatsheet.js ({server}) emits a .d.ts-style names+descriptions sheet; save its output to hints/<ns>.md via a direct user-approved write. Verified: postgres sheet (13 tools).
+- BUG FIX (found live): run_saved_script rejected args passed as a JSON string (every required @param looked missing). Runner now parses string args once and uses the object for validation AND ARGS. Verified: gen-cheatsheet with string args.
+- B2 batching: scheduled-run.sh now takes N script/args pairs and runs them in ONE headless session. Verified: ns-brief-prefetch + gen-cheatsheet in one run, one summary line each.
+- F2: README "Use in other agents" got the honest comparison table (Claude Code Code Mode outside-sandbox quote, OpenAI PTC, Anthropic ATU, Cloudflare, kit row = the only per-script dollar+cache ledger).
+- Still open: A6 (ACP usage_update shape), fresh 4-tier bench rerun, repo-health/browser-fan-out recipes, GitHub billing lock, landing-page gate FAILs.

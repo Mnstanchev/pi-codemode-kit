@@ -16,6 +16,10 @@ import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SCRIPTS_DIR = join(homedir(), ".pi", "agent", "skills", "code-mode-saved", "scripts");
+// E1 hints: per-server gotchas the model should see when it first describes a namespace.
+// First-party files like the scripts themselves (agent proposes edits via the normal,
+// permission-gated edit path — never from inside a script).
+const HINTS_DIR = join(homedir(), ".pi", "agent", "skills", "code-mode-saved", "hints");
 const STATE_DIR = join(homedir(), ".pi", "codemode-savings");
 const LEDGER = join(STATE_DIR, "savings.jsonl");
 
@@ -167,8 +171,13 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const declParams: { name: string; req: boolean; desc: string }[] = [];
         let pm: RegExpExecArray | null;
         while ((pm = paramRe.exec(src)) !== null) declParams.push({ name: pm[1], req: pm[2] === "required", desc: pm[3] });
+        // args may arrive as a JSON string (model quirk seen live: string args made every
+        // required @param look missing) — parse once, use for validation AND ARGS
+        const rawArgs = params.args ?? {};
+        const args = (typeof rawArgs === "string"
+          ? (() => { try { return JSON.parse(rawArgs as string); } catch { return {}; } })()
+          : rawArgs) as Record<string, unknown>;
         if (declParams.length) {
-          const args = (params.args ?? {}) as Record<string, unknown>;
           const missing = declParams.filter(p => p.req && (args[p.name] === undefined || args[p.name] === "")).map(p => p.name);
           if (missing.length) {
             const help = declParams.map(p => `${p.name} (${p.req ? "required" : "optional"}): ${p.desc}`).join("; ");
@@ -290,7 +299,9 @@ export default function savedRunner(pi: ExtensionAPI): void {
             if (res?.isError || inner?.isError) {
               const msg = (Array.isArray(inner?.content) ? inner.content : [])
                 .map((c: { text?: string }) => c.text ?? "").join(" ");
-              throw new Error(msg.slice(0, 200) || "tool call failed");
+              // E1: turn retry loops into accumulated knowledge — point at the hint file
+              const nsHint = toolName.match(/^mcp__(.+)__/)?.[1] ?? "general";
+              throw new Error(`${msg.slice(0, 200) || "tool call failed"} — if you find the working form, record it in skills/code-mode-saved/hints/${nsHint}.md (propose the edit; the user approves it as a normal direct edit)`);
             }
             const safeInner = after === before ? inner : { ...inner, content: scrubbed };
             const asText = (v: unknown): string => {
@@ -335,13 +346,17 @@ export default function savedRunner(pi: ExtensionAPI): void {
             const base = ns.replace(/-/g, "_").replace(/^mcp__/, "");
             const prefix = `mcp__${base}__`;
             const tools = allTools.filter((t) => String(t.name).startsWith(prefix)).map((t) => String(t.name).slice(prefix.length));
-            return countDiscovery(tools.length ? { name: `mcp__${base}`, tools } : undefined);
+            if (!tools.length) return countDiscovery(undefined);
+            // E1: surface the server's hint file (formats, required args, gotchas) on first describe
+            let hint = "";
+            try { hint = readFileSync(join(HINTS_DIR, `${base}.md`), "utf8").trim().slice(0, 800); } catch { /* no hint for this server */ }
+            return countDiscovery(hint ? { name: `mcp__${base}`, tools, hint } : { name: `mcp__${base}`, tools });
           },
         };
         const sandbox = vm.createContext({
           tools: toolsShim,
           ...discoveryShims,
-          ARGS: params.args ?? {},
+          ARGS: args,
           store: (k: string, v: unknown) => { if (v === undefined) delete state[k]; else state[k] = v; writeFileSync(stateFile, JSON.stringify(state)); },
           load: (k: string) => state[k],
           text: (v: unknown) => out.push(typeof v === "string" ? v : JSON.stringify(v)),
