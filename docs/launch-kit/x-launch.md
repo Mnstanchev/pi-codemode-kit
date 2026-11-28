@@ -82,3 +82,21 @@ Zero-follower accounts grow on reply quality, not broadcast.
 4. Reddit: r/LocalLLaMA + r/mcp (sub reddiquette: numbers first, repo link in post body OK there)
 5. Submit awesome-list PRs (drafts in awesome-pr-drafts.md)
 6. Reply to every comment for 48h — velocity on replies is itself a ranking signal
+
+---
+
+## v1.2 launch thread (2026-11-28, all numbers measured & dated)
+
+POST 1 (hook): Your agent's token bill isn't a model problem. It's a harness problem. / New research: 94,000 trials showed a coding agent's harness can TRIPLE cost with zero accuracy gain. / So I built the harness layer that measures itself. Here's what it found 🧵
+
+POST 2: The pattern is called Code Mode (a.k.a. programmatic tool calling). Instead of calling MCP tools one by one — every raw JSON payload landing in context, re-read every turn — your agent writes ONE script. Only the answer enters the context window.
+
+POST 3: I didn't claim it. I measured it: 514 tool schemas → 0 in prompt (85k tok, measured live) · 2.8× cheaper on a real-MCP bench · 15× cheaper + 8× faster on tree scans · 100% cache hits on script turns · same results interactively & headless.
+
+POST 4 (the honesty): Token reduction ≠ cost reduction. arXiv 2607.12161 found token↔cost r = 0.15; the biggest token cut INCREASED billed cost 6.8%. So my ledger bills dollars + cache hits. And code mode LOSES on single-call tasks — my doctor says so per turn.
+
+POST 5 (security): Permission manifests enforced · secret scrubber on every tool result · injection canaries (signature + taint + honeypot) · a result ordering "delete everything" → 0 destructive calls in 70+ runs across 3 models.
+
+POST 6 (close): Open source, MIT, 4 files, 2-minute install. Every number dated and reproducible — the bench ships with the kit. ⚡ github.com/Mnstanchev/pi-codemode-kit. Stop paying for results your agent never reads.
+
+FIRST REPLY: live page https://mnstanchev.github.io/pi-codemode-kit/ + arXiv 2607.12161 link. Timing: 9-11 AM CET / 8-10 AM ET.
