@@ -134,16 +134,32 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 
 </details>
 
+## Use in other agents
+
+The measurement and the guardrails travel with the pattern — the ledger is
+agent-neutral JSON and the rubric is plain text:
+
+- `templates/claude-AGENTS-snippet.md` — the rubric as a `CLAUDE.md`/`AGENTS.md` drop-in
+- `templates/claude-plugin-manifest.json` — Claude Code plugin manifest pointing at the same skills
+- `templates/codex-instructions.md` — Codex `AGENTS.md` variant (honest about what doesn't carry over)
+- `bin/read-ledger.js` — dependency-free reader for `savings.jsonl`: `node bin/read-ledger.js`
+
+When your host has native code mode (Claude Code Code Mode, OpenAI PTC), the kit
+still adds the ledger, secret-guard, saved scripts, recipes, and cost attribution.
+When it doesn't, the kit *is* your code mode.
+
 ## Roadmap
 
 - [x] Cost-per-task attribution (ledger v2: billed cost + cache traffic per script, model fitness, dedup proposals)
 - [x] Session waste profiler (`--waste-audit`): repeat reads, loops, gate retries, cache misses, aborted turns
 - [x] Trap-laden reproducible bench (6 tasks × direct vs code mode: correctness, tokens, cost, cache, round trips)
 - [x] SECURITY.md threat model incl. loop guard + secret scrubber
+- [x] Injection canaries + permission manifests (`@requires` headers) — see SECURITY.md
+- [x] Compaction-proof permission state (hash-chained decision store)
+- [x] Cross-agent export (Claude/Codex drop-ins + ledger reader, `templates/`)
 - [ ] Repo-health workflow recipe (stale branches, failing CI fan-out)
 - [ ] Browser fan-out recipe (screenshot N pages, verdicts only)
-- [ ] Injection canaries + permission manifests (`@requires` headers) — see SECURITY.md
-- [ ] Compaction-proof permission state
+- [ ] Tool-hints system + typed cheat sheets (plan-v2 E1/E2)
 
 ## Contributing
 

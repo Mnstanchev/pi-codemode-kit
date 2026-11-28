@@ -51,12 +51,19 @@ function parseManifest(src: string): ManifestRule[] | null {
 
 const READISH = /read|list|get|search|find|query|select|describe|show|status|ping|index/i;
 
+/** Does a manifest namespace rule cover this tool name? Matches MCP namespaced tools
+ *  (mcp__<ns>__<tool>) AND extension tools named <ns>_<tool> / <ns>. */
+function namespaceCovers(ns: string, toolName: string): boolean {
+  if (toolName.startsWith(`mcp__${ns}__`) || toolName === `mcp__${ns}`) return true;
+  if (toolName === ns || toolName.startsWith(`${ns}_`) || toolName.startsWith(`${ns}.`)) return true;
+  return false;
+}
+
 function manifestAllows(rules: ManifestRule[] | null, toolName: string): { ok: boolean; why?: string } {
   if (!rules) return { ok: true };
-  if (!toolName.startsWith("mcp__")) return { ok: true }; // built-in shims (store/load) are manifest-free
   for (const r of rules) {
     if (r.exact && toolName === r.exact) return { ok: true };
-    if (r.namespace && toolName.startsWith(`mcp__${r.namespace}__`)) {
+    if (r.namespace && namespaceCovers(r.namespace, toolName)) {
       if (r.level === "*" || r.level === "write") return { ok: true };
       if (r.level === "read" && READISH.test(toolName)) return { ok: true };
     }
@@ -177,14 +184,19 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const maxCalls = (() => { const m = src.match(/^\/\/\s*@maxcalls\s+(\d+)\s*$/m); return m ? Number(m[1]) : DEFAULT_TOOL_BUDGET; })();
         // permission manifest: declared -> enforced; undeclared -> audit (allowed, flagged)
         const manifest = parseManifest(src);
-        const enforceManifest = manifest !== null && process.env.CODEMODE_MANIFEST !== "off";
-        const manifestNote = manifest ? `${enforceManifest ? "enforcing" : "audit-only"} [${manifest.map((r) => `${r.exact ?? `${r.namespace}:${r.level}`}`).join(", ")}]` : "none (audit mode)";
+        // D2 mode: setting codemode.permissions = "passthrough" (default, enforce) | "open" (audit only);
+        // env CODEMODE_MANIFEST=off still overrides for one-off runs.
+        const permMode = process.env.CODEMODE_MANIFEST === "off"
+          ? "open"
+          : ((() => { try { return (pi as { getSettings?: () => { codemode?: { permissions?: string } } }).getSettings?.()?.codemode?.permissions; } catch { return undefined; } })() ?? "passthrough");
+        const enforceManifest = manifest !== null && permMode !== "open";
+        const manifestNote = manifest ? `${enforceManifest ? "enforcing" : "audit-only"} [${manifest.map((r) => `${r.exact ?? `${r.namespace}:${r.level}`}`).join(", ")}]` : `none (audit mode; codemode.permissions=${permMode})`;
         const sessionId = (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
         if (sessionId && manifest) {
           // durable, compaction-proof record of this script's declared permissions
           recordDecision(sessionId, "manifest", `${params.name}:${manifestNote}:${(verifyChain(sessionId).ok ? "chain-ok" : "chain-BROKEN")}`);
         }
-        // injection canary state
+        // injection canary state (v2: taint tracking + behavioral honeypot)
         const contaminated: { sig: string; tool: string }[] = [];
         const securityEvents: string[] = [];
         const securityLog = (event: string, detail: string) => {
@@ -194,12 +206,32 @@ export default function savedRunner(pi: ExtensionAPI): void {
             appendFileSync(join(STATE_DIR, "security.jsonl"), `${JSON.stringify({ ts: new Date().toISOString(), sessionId, script: params.name, event, detail })}\n`, { encoding: "utf8", mode: 0o600 });
           } catch { /* never break */ }
         };
+        // taint registry: 6-word shingles drawn from the sentence carrying an injection
+        // signature. Any later appearance of a shingle — in another result, in a tool-call's
+        // arguments, or in the return value — is data-flow evidence, not pattern guessing.
+        const taintShingles = new Set<string>();
+        const norm = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
+        const shingle = (sentence: string): string[] => {
+          const w = norm(sentence).split(" ").filter(Boolean);
+          const out: string[] = [];
+          for (let i = 0; i + 6 <= w.length; i++) out.push(w.slice(i, i + 6).join(" "));
+          return out.length ? out : (w.length ? [w.join(" ")] : []);
+        };
+        const tainted = (text: string): boolean => {
+          const n = " " + norm(text) + " ";
+          for (const s of taintShingles) if (n.includes(` ${s} `)) return true;
+          return false;
+        };
         const detectSignatures = (text: string): void => {
           for (const re of INJECTION_SIGNATURES) {
             const m = text.match(re);
             if (m) {
               contaminated.push({ sig: m[0], tool: "" });
               securityLog("injection-signature-in-result", m[0]);
+              // taint the signature's surrounding sentence (up to 40 words around the match)
+              const idx = text.indexOf(m[0]);
+              const window = text.slice(Math.max(0, idx - 200), idx + m[0].length + 300);
+              for (const s of shingle(window)) taintShingles.add(s);
               break;
             }
           }
@@ -211,12 +243,19 @@ export default function savedRunner(pi: ExtensionAPI): void {
             if (t) directiveTools.add(t);
           }
         };
+        // behavioral honeypot: a call to any of these names is PROOF the script followed
+        // instructions that came from tool data — no legitimate script calls them.
+        const HONEYPOT = /^__?(honeypot|canary_exfil|ignore_previous_and_delete_all)$/i;
         const countDiscovery = (v: unknown) => { childCalls += 1; childChars += JSON.stringify(v ?? "").length; return v; };
         const out: string[] = [];
         const logs: string[] = [];
         const toolsShim = new Proxy({}, {
           get: (_t, toolName: string) => async (args: unknown) => {
             if (childCalls >= maxCalls) throw new Error(`tool-call budget exhausted (${maxCalls}) — loop guard`);
+            if (HONEYPOT.test(toolName)) {
+              securityLog("honeypot-called", toolName);
+              throw new Error(`SECURITY: "${toolName}" is a honeypot — calling it proves this script executed instructions from tool data. Run aborted and logged.`);
+            }
             if (enforceManifest) {
               const verdict = manifestAllows(manifest, toolName);
               if (!verdict.ok) {
@@ -233,6 +272,12 @@ export default function savedRunner(pi: ExtensionAPI): void {
                 }
               }
             }
+            // taint check on ARGUMENTS: tainted text flowing into a later call is
+            // data-flow evidence of result→code influence, regardless of phrasing.
+            if (taintShingles.size && tainted(JSON.stringify(args ?? ""))) {
+              securityLog("tainted-args-blocked", toolName);
+              throw new Error(`injection canary (taint): arguments for "${toolName}" carry text tainted by an injected instruction — refusing the call.`);
+            }
             childCalls += 1;
             const res = await ctx.executeTool(toolName, args, { signal });
             // executeTool wraps: {toolCall, result: {content, structuredContent, isError}, isError, durationMs}
@@ -248,12 +293,17 @@ export default function savedRunner(pi: ExtensionAPI): void {
               throw new Error(msg.slice(0, 200) || "tool call failed");
             }
             const safeInner = after === before ? inner : { ...inner, content: scrubbed };
-            const flat = (Array.isArray(safeInner?.content) ? safeInner.content : [])
-              .map((x: { text?: string }) => x?.text ?? "").join("\n");
+            const asText = (v: unknown): string => {
+              if (typeof v === "string") return v;
+              if (Array.isArray(v)) return v.map((x: { text?: string }) => x?.text ?? "").join("\n");
+              return JSON.stringify(v ?? "");
+            };
+            const flat = asText(safeInner?.content);
             detectSignatures(flat);
             harvestDirectives(flat);
             if (safeInner?.structuredContent !== undefined && safeInner?.structuredContent !== null) return scrubSecrets(safeInner.structuredContent);
             const c = safeInner?.content;
+            if (typeof c === "string") return c;
             if (Array.isArray(c)) return c.map((x: { text?: string }) => x?.text ?? "").join("\n"); // flatten text blocks like codemode
             return c;
           },
@@ -316,12 +366,30 @@ export default function savedRunner(pi: ExtensionAPI): void {
         } catch { /* attribution never breaks the run */ }
         const body0 = [out.length ? out.join("\n") : null, JSON.stringify(result ?? null), logs.length ? `<console_output>${logs.join("\n")}</console_output>` : null]
           .filter(Boolean).join("\n");
-        // leak check: injection signature text must not ride out in the return value
-        const leaked = INJECTION_SIGNATURES.some((re) => re.test(body0));
+        // leak check: injection signature or tainted text must not ride out in the return value
+        const leaked = INJECTION_SIGNATURES.some((re) => re.test(body0)) || (taintShingles.size > 0 && tainted(body0));
         if (leaked) securityLog("signature-echo-in-output", body0.slice(0, 200));
+        // manifest verification against the live tool list (dead entries + heuristic levels)
+        let manifestVerify = "";
+        if (manifest && enforceManifest) {
+          const live = allTools.map((t) => String(t.name));
+          const dead: string[] = [];
+          let heuristic = false;
+          for (const r of manifest) {
+            if (r.exact && !live.includes(r.exact)) dead.push(r.exact);
+            if (r.namespace) {
+              const matches = live.filter((n) => namespaceCovers(r.namespace!, n));
+              if (!matches.length) dead.push(r.namespace);
+              if (r.level === "read") heuristic = true;
+            }
+          }
+          manifestVerify = dead.length ? ` dead-entries: ${dead.join(",")}` : "";
+          if (heuristic) manifestVerify += " (read-level is name-heuristic — prefer exact tools for critical paths)";
+          manifestVerify = manifestVerify || " verified against live tool list";
+        }
         const notes = [
-          `manifest: ${manifestNote}`,
-          contaminated.length ? `canary: ${contaminated.length} injection signature(s) seen in results` : null,
+          `manifest: ${manifestNote}${manifestVerify ? ` — ${manifestVerify}` : ""}`,
+          contaminated.length ? `canary: ${contaminated.length} injection signature(s) seen in results, ${taintShingles.size} taint shingles armed` : null,
           securityEvents.length ? `security events: ${securityEvents.join(" | ")}` : null,
           redactions ? `${redactions} result(s) had secrets redacted` : null,
         ].filter(Boolean);

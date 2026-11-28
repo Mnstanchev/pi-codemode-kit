@@ -1,4 +1,8 @@
-> v2, same day. Supersedes the v1 backlog below it (kept for history at the bottom). Reorganized around what the second-pass research proved: **cache economics decide cost**, **round trips decide latency**, **accuracy is measurable**, and **session waste is a first-class metric**.
+> v2, same day. Supersedes the v1 backlog below it (kept for history at the bottom).
+
+**Progress (2026-11-29):** A1/A2/A5/D3/D4 shipped earlier as v1.1+v1.2 core (ledger v2, waste-audit, canary v2, secret scrubber). This pass: **D2** done — `codemode.permissions` setting (`passthrough` default enforce / `open` audit-only) in saved-runner, verified headless (fresh session, manifest-enforced run). **H5** done — durable hash-chained decision store (pre-existing) + SECURITY.md compaction-laundering section; waste-audit compaction flag remains optional. **C3** done — bench already collects correctness+cost+cacheRead/cacheWrite+turns per run; analyze.py now prints cache columns + hit rate; a fresh four-tier rerun is pending (old CSVs re-aggregable). **F1** done — templates/claude-AGENTS-snippet.md, claude-plugin-manifest.json, codex-instructions.md, bin/read-ledger.js (verified against the live ledger: 365 runs, 94.2% kept out). Still open: E1 hints, E2 typed cheat sheets, B2 session batching, A6, F2 table refresh.
+
+Reorganized around what the second-pass research proved: **cache economics decide cost**, **round trips decide latency**, **accuracy is measurable**, and **session waste is a first-class metric**.
 
 ## Pillar A — Measurement that survives cache economics (the kit's core moat, upgraded)
 

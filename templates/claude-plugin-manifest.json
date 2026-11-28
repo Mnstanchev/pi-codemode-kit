@@ -1,0 +1,11 @@
+{
+  "name": "pi-codemode-kit",
+  "description": "Code Mode for MCP: the rubric, recipes, saved-script library, secret-guard policy, and the savings ledger, packaged as a Claude Code plugin. Starting point — verify field placement against the Claude Code plugin docs for your version before publishing.",
+  "version": "1.2.0",
+  "author": {
+    "name": "Mnstanchev"
+  },
+  "homepage": "https://github.com/Mnstanchev/pi-codemode-kit",
+  "skills": "./skills",
+  "commands": "./commands"
+}

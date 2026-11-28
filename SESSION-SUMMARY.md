@@ -96,3 +96,11 @@ Headless single-script test (slow ~60-120s, spawns real session):
 - Multi-model bench: glm-5.3-flash / deepseek-v4.1-flash / sonnet-5.5 matrix — docs/bench-results-2026-11-28.md. Token win stable 4-5x on scans; $ win scales with model price; glm dropped 2/18 codemode accuracy (model-fitness routing motivated).
 - Unsteered free arm: model chose code mode itself 18/18.
 - mcp.json now has settings.projectServers: "allow" (for benchfs user-level server; documented trade-off).
+
+## Update pass (2026-11-29): D2 + H5 + C3 + F1 done, live synced
+- saved-runner.ts: `codemode.permissions` setting (passthrough default enforce / open audit-only), env CODEMODE_MANIFEST=off still overrides. LIVE (~/.pi/agent) is now the source of truth and was synced INTO the kit (kit copy had lagged behind live's canary v2: taint shingles + honeypot + namespaceCovers).
+- Verified headless: fresh `pi --print` loaded the edited extension and ran ns-brief-prefetch with manifest `enforcing [*:read]` + dead-entry note. Exit clean.
+- bench/analyze.py: cache columns + hit% added; verified against results-deepseek.csv. Fresh 4-tier rerun pending (no new spend this pass).
+- F1 export: templates/claude-AGENTS-snippet.md, templates/claude-plugin-manifest.json (starting point — verify plugin fields against current Claude Code docs), templates/codex-instructions.md, bin/read-ledger.js (verified vs live ledger: 365 runs, 94.2% kept out; "(codemode)" bucket = ad-hoc scripts, by design).
+- SECURITY.md: compaction-laundering now marked mitigated (decision store); stale "canaries not yet shipped" line fixed.
+- Still open: E1 hints, E2 typed cheat sheets, B2 session batching, A6, F2 table refresh, fresh bench rerun, GitHub billing lock, landing-page gate FAILs.
