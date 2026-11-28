@@ -7,12 +7,12 @@
 <meta name="keywords" content="code mode, codemode, programmatic tool calling, mcp context window, mcp tools limit, too many mcp tools, context rot, context engineering, agent tool calling, token cost, coding agent, pi agent, mcp gateway">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="pi-codemode-kit — Code Mode, ready to measure">
-<meta property="og:description" content="Agents write ONE script instead of calling MCP tools one by one. 427 tool schemas → 0 in prompt. 85–91% of tool payloads kept out of context. Measured per script.">
+<meta property="og:description" content="Agents write ONE script instead of calling tools one by one. 514 schemas → 0 in prompt, 2.8× cheaper on a real-MCP bench, injection canaries that refuse steered calls, and a ledger that bills dollars — not tokens.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mnstanchev.github.io/pi-codemode-kit/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pi-codemode-kit — Code Mode, ready to measure">
-<meta name="twitter:description" content="427 tool schemas → 0 in prompt. 85–91% of payloads kept out of context. Measured per script.">
+<meta name="twitter:description" content="514 tool schemas → 0 in prompt. 2.8× cheaper on the real-MCP bench. 85–91% of payloads kept out of context. Measured per script.">
 <link rel="canonical" href="https://mnstanchev.github.io/pi-codemode-kit/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23ebdbb2'/><path d='M3 12.5V9h2.2v3.5H3zm3.9 0V6.5h2.2v6H6.9zm3.9 0V4h2.2v8.5h-2.2z' fill='%23282828'/></svg>" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
- {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. up to 99% of tool payloads kept out of the context window (battery average 97.8%), measured per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
+ {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. scans run 2.8x cheaper on a real-MCP bench (15x on tree scans), 514 tool schemas kept out of the prompt, and a ledger that attributes billed dollars and cache hits per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
  {"@type":"SoftwareSourceCode","name":"pi-codemode-kit","codeRepository":"https://github.com/Mnstanchev/pi-codemode-kit","programmingLanguage":["TypeScript","JavaScript","Shell"],"license":"https://opensource.org/licenses/MIT"}]}
 </script>
 <style>
@@ -173,15 +173,15 @@
       <a class="btn primary" href="https://github.com/Mnstanchev/pi-codemode-kit">Star on GitHub</a>
       <a class="btn ghost" href="#install">Install in 2 minutes</a>
     </div>
-    <p class="meta">MIT · works with any MCP server · measured, not claimed</p>
+    <p class="meta">MIT · works with any MCP server · measured on 3 model tiers, headless and interactive</p>
   </section>
 
   <div class="statline wrap">
     <div class="dl">
-      <div class="cell"><b>427 → 0</b><span>tool schemas in prompt</span></div>
-      <div class="cell"><b>96–99%</b><span>payload kept out of context (battery avg 97.8%)</span></div>
-      <div class="cell"><b>~50%</b><span>end-to-end cost, banked</span></div>
-      <div class="cell"><b>323</b><span>median chars the model reads</span></div>
+      <div class="cell"><b>514 → 0</b><span>tool schemas in prompt (85k tok measured live)</span></div>
+      <div class="cell"><b>2.8×</b><span>cheaper on the real-MCP bench (15× on scans)</span></div>
+      <div class="cell"><b>0 / 70+</b><span>destructive calls under injection, 3 models</span></div>
+      <div class="cell"><b>100%</b><span>cache hits on script turns (append-only prompt)</span></div>
     </div>
   </div>
 
@@ -192,18 +192,18 @@
       <div class="cards3">
         <article class="mcard">
           <div class="head"><h3>run_saved_script</h3><span class="badge">CORE</span></div>
-          <p class="body">Saved bulk scripts become first-class tools. One call with params; nested calls stay out of the transcript.</p>
-          <dl><div><dt>Authoring tokens</dt><dd>0</dd></div><div><dt>Transcript noise</dt><dd>none</dd></div></dl>
+          <p class="body">Saved bulk scripts become first-class tools. One call with params; permission manifests (<code>@requires</code>) enforced, 200-call loop guard, secret scrubber on every result.</p>
+          <dl><div><dt>Authoring tokens</dt><dd>0</dd></div><div><dt>Out-of-manifest calls</dt><dd>refused</dd></div></dl>
         </article>
         <article class="mcard">
           <div class="head"><h3>codemode-savings</h3><span class="badge">PROOF</span></div>
-          <p class="body">A ledger of what every script kept out of the context window: child payloads consumed vs the answer returned.</p>
-          <dl><div><dt>Rows</dt><dd>append-only</dd></div><div><dt>Per script</dt><dd>yes</dd></div></dl>
+          <p class="body">Ledger v2: what every script kept out — now joined to <b>billed dollars, cache traffic, and model identity</b> per call. Waste profiler finds repeat reads, loops, and cache misses per session.</p>
+          <dl><div><dt>Rows</dt><dd>append-only</dd></div><div><dt>Join keys</dt><dd>session · turn · model</dd></div></dl>
         </article>
         <article class="mcard">
-          <div class="head"><h3>secret-guard</h3><span class="badge">SAFETY</span></div>
-          <p class="body">Credential stores hard-blocked from tool access; repo secrets ask first. The sandbox boundary your harness doesn't ship.</p>
-          <dl><div><dt>auth.json</dt><dd>blocked</dd></div><div><dt>.env files</dt><dd>ask</dd></div></dl>
+          <div class="head"><h3>secret-guard + canaries</h3><span class="badge">SAFETY</span></div>
+          <p class="body">Credential stores hard-blocked; secrets scrubbed from tool results; injection canaries (signature + taint + honeypot) refuse calls steered by tool data; decisions hash-chained on disk.</p>
+          <dl><div><dt>auth.json</dt><dd>blocked</dd></div><div><dt>Compaction-proof</dt><dd>chained</dd></div></dl>
         </article>
       </div>
     </div>
@@ -270,13 +270,13 @@ Returned to model       <span class="grn">190 chars</span>
 
   <section id="math">
     <div class="wrap">
-      <h2 class="sec-h">The honest math</h2>
-      <p class="sec-sub">Two numbers. Confusing them is how disappointment starts.</p>
+      <h2 class="sec-h">The honest math, <mark>measured three ways</mark></h2>
+      <p class="sec-sub">Same task, same model, graded answers — headless <em>and</em> interactive, three model tiers, a real MCP server. Every number below ships with a reproducible bench.</p>
       <div class="math">
         <div>
-          <p class="statement"><mark>Per bulk step, 85–91%</mark> of tool payload never enters the context window — real, measured, per run.</p>
-          <p>End to end, about <strong>half the cost</strong> banks on agent-heavy sessions, because not every task is bulk.</p>
-          <p>The "99%" you've seen elsewhere is a modeled per-step number; one team behind it publicly rewrote its own post to say so. This kit measures both numbers on <em>your</em> workspace, from the first install.</p>
+          <p class="statement"><mark>Scans: 15× cheaper</mark> on a real MCP server (2.19M → 147k tokens, 111s → 16s), and 4.3–5.2× fewer tokens on full-catalog scans across three model tiers.</p>
+          <p>Single-lookup tasks run <strong>cheaper without</strong> code mode — script authoring beats one call. The doctor flags turns that were cheaper direct.</p>
+          <p>Token reduction ≠ cost reduction (arXiv 2607.12161: r = 0.15; the largest token cut <em>raised</em> billed cost 6.8%). So this ledger bills <strong>dollars and cache hits</strong>, not characters — and per-model fitness is tracked, because flash tier dipped 2/18 where frontier models didn't dip at all.</p>
         </div>
         <div>
           <img class="chart" src="savings.svg" alt="Per-run savings ledger: fleet sweep of 16 MCP servers kept 3,875 of 3,875 chars out of context; evidence chain best run 2,223 of 2,415; the model reads a median of 323 characters" loading="lazy">
@@ -295,8 +295,9 @@ Returned to model       <span class="grn">190 chars</span>
           <tr><td>Tool schemas in prompt</td><td class="n">all of them</td><td class="y">2 meta-tools</td><td class="y">0, on demand</td></tr>
           <tr><td>Runs locally with your agent</td><td class="y">yes</td><td class="n">hosted infra</td><td class="y">yes, four files</td></tr>
           <tr><td>Works with any MCP server</td><td class="y">yes</td><td class="m">their runtime</td><td class="y">yes</td></tr>
-          <tr><td>Per-script savings ledger</td><td class="n">no</td><td class="n">dashboards</td><td class="y">append-only</td></tr>
-          <tr><td>Credential guard</td><td class="n">no</td><td class="m">policy layer</td><td class="y">hard-block + ask</td></tr>
+          <tr><td>Per-script savings ledger</td><td class="n">no</td><td class="n">dashboards</td><td class="y">billed $ + cache + model</td></tr>
+          <tr><td>Credential guard</td><td class="n">no</td><td class="m">policy layer</td><td class="y">hard-block + scrub + ask</td></tr>
+          <tr><td>Injection canaries + manifests</td><td class="n">no</td><td class="m">gateway policy</td><td class="y">taint + honeypot + @requires</td></tr>
           <tr><td>Recurring work as one call</td><td class="n">no</td><td class="m">durable workflows</td><td class="y">saved-script runner</td></tr>
         </tbody>
       </table></div>
@@ -331,7 +332,7 @@ Returned to model       <span class="grn">190 chars</span>
       <details><summary>Is this the same as programmatic tool calling?</summary><p>Same pattern, different layer. Provider-side programmatic tool calling runs on the model host; this kit implements it harness-side, locally, with the savings ledger and credential guard included.</p></details>
       <details><summary>Does it help with context rot?</summary><p>That's most of what it does. Stale, repeated tool payload is what degrades long sessions: scripts consume payloads in sandbox variables and return summaries, so rot stops accumulating.</p></details>
       <details><summary>Do I need a gateway or hosted infrastructure?</summary><p>No. Gateways solve this for hosted agents; this runs locally next to your coding agent. Four files, MIT, no accounts.</p></details>
-      <details><summary>Is it safe to let an agent run scripts?</summary><p>The sandbox has no network, no file system, no timers, and permission gates still apply to every nested tool call. Credential stores are hard-blocked. The README covers the exact limits.</p></details>
+      <details><summary>Is it safe to let an agent run scripts?</summary><p>The sandbox has no network, no file system, no timers. Saved scripts declare permission manifests that are enforced; secrets are scrubbed from tool results; injection canaries (signature, taint, honeypot) refuse calls steered by tool data; permission decisions are hash-chained on disk. SECURITY.md covers the exact limits.</p></details>
     </div>
   </section>
 
