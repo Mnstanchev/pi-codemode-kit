@@ -13,6 +13,17 @@ OUT="$(pwd)/results-mcp.csv"
 rm -rf "$ROOT"
 python3 fs-mcp-server.py < /dev/null > /dev/null 2>&1 || true  # build fixture once (server exits on EOF)
 
+# benchfs is registered user-level but DISABLED by default (it must not ship its
+# tool descriptions into every real session). Flip it on for the bench run, off after.
+MCP_JSON=~/.pi/agent/mcp.json
+benchenable() { python3 -c "
+import json,sys
+p='$MCP_JSON'; d=json.load(open(p));
+(d.get('mcpServers') or d.get('servers'))['benchfs']['enabled']= (sys.argv[1]=='on')
+json.dump(d,open(p,'w'),indent=2)" "$1"; }
+trap 'benchenable off' EXIT
+benchenable on
+
 answer() { python3 -c "import json;print(json.load(open('/tmp/bench-fs-answer.json'))['$1'])"; }
 
 # warm run to generate the answer file through a real session
