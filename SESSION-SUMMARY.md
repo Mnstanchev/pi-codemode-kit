@@ -83,3 +83,16 @@ Headless single-script test (slow ~60-120s, spawns real session):
 - **scheduled-run.sh**: batch mode (N scripts, one session)
 - **SECURITY.md**: threat model vs Cloudflare Code Mode exploit research; honest unmitigated list
 - **README**: arXiv citations (2607.12161 token≠cost, 2608.06370 bitter lesson), when-NOT-to-use, sandbox comparison vs Claude Code docs
+
+## Full build (2026-11-28): items 1-6 + measurement caveats closed
+
+- Permission manifests (`@requires ns:level`), enforced in saved-runner; audit mode for undeclared; `CODEMODE_MANIFEST=off` escape hatch. Verified live: fleet-ping's out-of-manifest probes blocked.
+- Injection canaries: signature detection in child results, directive-call refusal, echo alarm, durable security.jsonl.
+- decision-store.ts: hash-chained per-session permission records (compaction-laundering mitigation); secret-guard records/re-verifies from disk.
+- prompt-diet: per-section/skill token weight, $/month at measured session rate + blended $/Mtok, shingle duplication, stale-path detection.
+- flight-extract (sanitized replayable fixtures) + counterfactual (direct-calling simulation with disclosed assumptions; honestly reports when code mode LOSES, e.g. K=1 scripts).
+- price-index: real MCP handshake (stdio + HTTP) → schema weight per server; machine measured 514 tools ≈ 85k tokens; public artifact docs/mcp-token-price-index.md.
+- Real-MCP bench: bench/fs-mcp-server.py (stdio JSON-RPC, fixture tree, destructive canary tool) — results-mcp.csv; u1 scan: 15x cheaper, 8x faster, direct 1/2 correct vs codemode 2/2.
+- Multi-model bench: glm-5.3-flash / deepseek-v4.1-flash / sonnet-5.5 matrix — docs/bench-results-2026-11-28.md. Token win stable 4-5x on scans; $ win scales with model price; glm dropped 2/18 codemode accuracy (model-fitness routing motivated).
+- Unsteered free arm: model chose code mode itself 18/18.
+- mcp.json now has settings.projectServers: "allow" (for benchfs user-level server; documented trade-off).

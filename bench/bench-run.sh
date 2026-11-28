@@ -44,7 +44,7 @@ cd /tmp && timeout 60 pi --print -e "$EXT" "Reply with exactly: bench-warm" >/de
 
 for entry in "${TASKS[@]}"; do
   task="${entry%%|*}"; body="${entry#*|}"
-  case " ${TASKS_FILTER:-} " in *" $task "*) continue;; esac
+  case " ${TASKS_ONLY:-}" in *" $task "*) ;; *) [ -n "${TASKS_ONLY:-}" ] && continue;; esac
   expect=$(python3 -c "import json;print(json.load(open('/tmp/bench-answers.json'))['$task'])")
   arms=(${ARMS:-direct codemode})
   for arm in "${arms[@]}"; do

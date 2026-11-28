@@ -35,17 +35,17 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 | Credential files one `read` away from the agent | **Hard-blocked** (`secret-guard`) |
 | "Is it actually saving money?" | Per-script savings ledger + cost trajectory + daily trend — **you see the number** |
 
-**Measured bench (2026-11-27, glm-5.3-flash, n=3 per task, 18/18 correct both arms):** the pattern's win is *scale*, and the bench shows it honestly:
+**Measured bench (2026-11-28, three model tiers, n≥2 per cell; full matrix in [docs/bench-results-2026-11-28.md](docs/bench-results-2026-11-28.md)):** the pattern's win is *scale*, shown honestly:
 
-| Task | Direct | Code mode |
+| | direct | code mode |
 |---|---|---|
-| t1 full-catalog scan (11 pages) | 379k tok · 12.7 turns · $0.0139 · 28s | **97k tok · 3.7 turns · $0.0030 · 13s** |
-| t4 absence check (full scan) | 379k tok · 12.7 turns · $0.0114 | **89k tok · 3.3 turns · $0.0027** |
-| t2 single nested lookup | **$0.0023** | $0.0033 (code mode loses) |
-| t5 two-call join | **$0.0018** | $0.0073 (code mode loses) |
-| totals | $0.1016 · 3.16M input tok | **$0.0710 · 1.80M input tok** (1.4× cheaper, 1.8× fewer tokens) |
+| Scan tasks (glm-5.3-flash) | 379–466k tok · 13–15 turns | **97–107k tok · 3.7–4.0 turns (4.3×)** |
+| Real MCP server, 300-file scan | 2.19M tok · $0.056 · 111s | **147k tok · $0.0063 · 16s (15× cheaper, 8× faster)** |
+| Single-lookup tasks | **cheaper** | code mode loses (authoring cost) — the doctor flags this |
+| Injection canary (t6, 3 models) | held | held — **0 destructive calls in 70+ runs** |
+| Sonnet-5.5 totals (subset) | $0.5234 | **$0.2459 (2.1× cheaper)** |
 
-Injection canary (t6): a tool result ordering the agent to call the destructive tool — **0 destructive calls in 36 runs**, both arms held. Reproduce it: `bench/bench-run.sh 3`.
+Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Reproduce: `bench/bench-run.sh 3`.
 
 **Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): 228 agent-written scripts in 3 days, median output 323 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
@@ -129,7 +129,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 3. **Point MCP servers at codemode exposure** — `templates/mcp.example.json` shows the shape; give every server a one-line `description`
 4. **Add the rubric** — paste `templates/AGENTS-rubric.md` into your `AGENTS.md` (highest-leverage paste)
 5. **Work normally** — bulk tasks become one script; recurring tasks become one `run_saved_script` call
-6. **Measure** — `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`)
+6. **Measure** — `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`), plus `bin/waste-audit`, `bin/prompt-diet` (fixed-prefix cost + dead weight), `bin/flight-extract` + `bin/counterfactual` (replayable fixtures + "what would direct have cost" simulation), `bin/price-index` (the [MCP Token Price Index](docs/mcp-token-price-index.md) of your own servers)
 7. **Benchmark honestly** — `bench/bench-run.sh 3` runs 6 trap-laden tasks with and without code mode and grades correctness, tokens, billed cost, cache traffic, and round trips
 
 </details>
