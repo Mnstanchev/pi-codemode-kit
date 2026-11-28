@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""counterfactual — what would this session's script turns have cost WITHOUT code mode?
+
+Reads a pi session JSONL (the flight record) plus the savings ledger, and simulates the
+direct-calling alternative for every codemode script turn:
+  each scripted turn becomes K direct turns (K = the script's measured childCalls),
+  each carrying the full context prefix + that call's payload.
+
+All assumptions are printed. All inputs are measured (prefix = median turn input from the
+session itself; payloads = the real child-result bytes recorded by the ledger).
+
+Pricing model (provider-standard, override with --rate):
+  cache_read = 0.1x base, cache_write = 1.25x base, base rate $/Mtok input.
+
+Usage: counterfactual <session.jsonl> [--rate USD_PER_MTOK]
+"""
+import json, os, statistics, sys
+
+CACHE_READ_MULT, CACHE_WRITE_MULT = 0.1, 1.25
+DEFAULT_RATE = 1.5  # $/Mtok input — documented default, override with --rate
+
+def main():
+    src = sys.argv[1]
+    rate = DEFAULT_RATE
+    if "--rate" in sys.argv:
+        rate = float(sys.argv[sys.argv.index("--rate") + 1])
+
+    turns = []            # ordered assistant turns: {usage, cost, toolCallIds, hasCodemode}
+    results = {}          # toolCallId -> (name, text chars)
+    for line in open(src, encoding="utf8", errors="ignore"):
+        try: e = json.loads(line)
+        except Exception: continue
+        if e.get("type") != "message": continue
+        m = e.get("message") or {}
+        if m.get("role") == "assistant":
+            calls = [c for c in (m.get("content") or []) if isinstance(c, dict) and c.get("type") == "toolCall"]
+            u = m.get("usage") or {}
+            turns.append({
+                "ids": [str(c.get("id")) for c in calls],
+                "hasCodemode": any(c.get("name") == "codemode" for c in calls),
+                "input": (u.get("input", 0) or 0) + (u.get("cacheRead", 0) or 0) + (u.get("cacheWrite", 0) or 0),
+                "cacheRead": u.get("cacheRead", 0) or 0,
+                "cost": (u.get("cost") or {}).get("total") or 0,
+            })
+        elif m.get("role") == "toolResult":
+            t = sum(len(c.get("text", "")) for c in (m.get("content") or []) if isinstance(c, dict) and c.get("type") == "text")
+            results[str(m.get("toolCallId"))] = (m.get("toolName"), t)
+
+    if not turns:
+        print("no assistant turns found"); return 1
+
+    sid = os.path.basename(src).split("_")[-1].replace(".jsonl", "")
+    rows = []
+    led = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+    if os.path.exists(led):
+        for line in open(led):
+            try: r = json.loads(line)
+            except Exception: continue
+            if r.get("sessionId") == sid and not r.get("isError"):
+                rows.append(r)
+    if not rows:
+        print("no savings-ledger rows for this session — run the ledger-v2 extension first")
+        return 1
+
+    # measured session stats
+    inputs = [t["input"] for t in turns]
+    prefix = statistics.median(inputs)  # context-size proxy per turn
+    total_read = sum(t["cacheRead"] for t in turns)
+    hit = total_read / sum(inputs) if sum(inputs) else 0
+    print(f"session: {os.path.basename(src)}")
+    print(f"turns: {len(turns)} | median turn input (context proxy): {prefix:,.0f} tok | "
+          f"measured cache-hit: {hit*100:.0f}%")
+    print(f"pricing: cache_read={CACHE_READ_MULT}x, cache_write={CACHE_WRITE_MULT}x, base=${rate}/Mtok")
+    print(f"simulation: a script with K child calls becomes K direct turns; each turn carries the\n"
+          f"  prefix ({prefix:,.0f} tok, cache-adjusted) + its payload; each payload is written to\n"
+          f"  cache once and read on every later turn it rides in. Script result stays in context once.")
+
+    # identify authoring + result turns per ledger row
+    by_id = {}
+    for i, t in enumerate(turns):
+        for tid in t["ids"]: by_id[tid] = i
+
+    print(f"\n{'script':<26}{'K':>4}{'payload tok':>13}{'actual tok':>12}{'cf direct tok':>15}{'cf $':>9}")
+    cf_total = 0.0
+    actual_total = 0.0
+    for r in rows:
+        k = r.get("childCalls", 0)
+        tid = str(r.get("toolCallId") or "")
+        author_idx = by_id.get(tid)
+        if author_idx is None: continue
+        # actual: authoring turn + the next turn (which processes the script result)
+        actual = turns[author_idx]["input"]
+        if author_idx + 1 < len(turns): actual += turns[author_idx + 1]["input"]
+        payload_tok = r.get("childChars", 0) / 4.0
+        script_out_tok = r.get("outputChars", 0) / 4.0
+        # direct calling: payload j enters at turn j and rides the prefix for the remaining
+        # k-j turns (cache-written once, read after). Prefix is read k times (cache-hit).
+        prefix_tok = k * prefix * (hit * CACHE_READ_MULT + (1 - hit))
+        payload_tok_cf = payload_tok * (CACHE_WRITE_MULT + max(k - 1, 0) * CACHE_READ_MULT)
+        # the script's small final output replaces k full payloads in context (already counted)
+        result_tok = script_out_tok * (CACHE_WRITE_MULT + CACHE_READ_MULT)
+        cf = prefix_tok + payload_tok_cf + result_tok
+        cf_total += cf
+        actual_total += actual
+        name = (results.get(tid, ("codemode", 0))[0] or "codemode")[:26]
+        print(f"{name:<26}{k:>4}{payload_tok:>13,.0f}{actual:>12,.0f}{cf:>15,.0f}{cf/1e6*rate:>9.4f}")
+
+    print(f"\nscript turns only — actual: {actual_total:,.0f} input tokens | counterfactual: {cf_total:,.0f}")
+    if cf_total > actual_total:
+        print(f"code mode saved {(cf_total/actual_total - 1)*100:.0f}% of input tokens on these turns "
+              f"(≈${(cf_total - actual_total)/1e6*rate:.4f} at ${rate}/Mtok)")
+    else:
+        print(f"code mode cost MORE on these turns — direct calling would have been cheaper here")
+
+if __name__ == "__main__":
+    main()

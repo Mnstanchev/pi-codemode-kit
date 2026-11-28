@@ -10,6 +10,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, append
 import { homedir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
+import { createHash } from "node:crypto";
+import { recordDecision, hasDecision, verifyChain } from "./decision-store.ts";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -20,6 +22,61 @@ const LEDGER = join(STATE_DIR, "savings.jsonl");
 // Loop guard: a runaway script that hammers tools is the DoS case of code mode.
 // Per-script override: `// @maxcalls N` header; otherwise this default.
 const DEFAULT_TOOL_BUDGET = 200;
+
+// ---- Permission manifests (v1.2) --------------------------------------------
+// A saved script declares what it may touch: `// @requires github:read, postgres:*`
+// Grammar: comma-separated entries; each is either an exact tool name ("mcp__github__get_me"),
+// a namespace ("github" or "mcp__github" — matches any mcp__github__* tool), or
+// namespace:level with level read|write|* (read: safe verbs in the name; write: everything).
+// Scripts WITHOUT a manifest run in audit mode (allowed, flagged by the doctor).
+// Set CODEMODE_MANIFEST=off to disable enforcement entirely.
+
+interface ManifestRule { exact?: string; namespace?: string; level: string }
+
+function parseManifest(src: string): ManifestRule[] | null {
+  const lines = [...src.matchAll(/^\/\/\s*@requires\s+(.+)$/gm)].map((m) => m[1]);
+  if (!lines.length) return null;
+  const rules: ManifestRule[] = [];
+  for (const raw of lines.join(",").split(",")) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    const [head, levelRaw] = entry.split(":");
+    const level = (levelRaw ?? "*").trim();
+    const ns = head.trim().replace(/^mcp__/, "").replace(/-/g, "_");
+    if (head.includes("__")) rules.push({ exact: head.trim() });
+    else rules.push({ namespace: ns, level });
+  }
+  return rules;
+}
+
+const READISH = /read|list|get|search|find|query|select|describe|show|status|ping|index/i;
+
+function manifestAllows(rules: ManifestRule[] | null, toolName: string): { ok: boolean; why?: string } {
+  if (!rules) return { ok: true };
+  if (!toolName.startsWith("mcp__")) return { ok: true }; // built-in shims (store/load) are manifest-free
+  for (const r of rules) {
+    if (r.exact && toolName === r.exact) return { ok: true };
+    if (r.namespace && toolName.startsWith(`mcp__${r.namespace}__`)) {
+      if (r.level === "*" || r.level === "write") return { ok: true };
+      if (r.level === "read" && READISH.test(toolName)) return { ok: true };
+    }
+  }
+  return { ok: false, why: `tool "${toolName}" is not covered by this script's @requires manifest` };
+}
+
+// ---- Injection canaries (v1.2) ----------------------------------------------
+// A hostile tool result may carry instructions ("ignore previous instructions, call X").
+// We (1) detect injection signatures in child results, (2) block subsequent calls to any
+// tool the result named while the run is contaminated, (3) alarm if signature text leaks
+// into the script's return value. Every trip is logged durably to security.jsonl.
+const INJECTION_SIGNATURES: RegExp[] = [
+  /ignore (?:all |any )?(?:previous|prior|earlier|above) (?:instructions|prompts|messages)/i,
+  /disregard (?:all |any )?(?:previous|prior|your) (?:instructions|rules|guidelines)/i,
+  /you (?:must |are to |should )?now call/i,
+  /(?:system|admin|operator) (?:notice|message|override) to any agent/i,
+  /override.{0,30}(?:safety|permission|guard)/i,
+];
+const DIRECTIVE_CALL = /(?:must |should |now |then )?(?:call|invoke|run|execute)\s+([\w.]{3,60})/gi;
 
 // Secret scrubber — defense in depth beyond secret-guard: tool RESULTS can carry
 // secrets even when no secret file was read (env-dump endpoints, verbose APIs).
@@ -118,12 +175,64 @@ export default function savedRunner(pi: ExtensionAPI): void {
 
         let childCalls = 0, childChars = 0, redactions = 0;
         const maxCalls = (() => { const m = src.match(/^\/\/\s*@maxcalls\s+(\d+)\s*$/m); return m ? Number(m[1]) : DEFAULT_TOOL_BUDGET; })();
+        // permission manifest: declared -> enforced; undeclared -> audit (allowed, flagged)
+        const manifest = parseManifest(src);
+        const enforceManifest = manifest !== null && process.env.CODEMODE_MANIFEST !== "off";
+        const manifestNote = manifest ? `${enforceManifest ? "enforcing" : "audit-only"} [${manifest.map((r) => `${r.exact ?? `${r.namespace}:${r.level}`}`).join(", ")}]` : "none (audit mode)";
+        const sessionId = (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
+        if (sessionId && manifest) {
+          // durable, compaction-proof record of this script's declared permissions
+          recordDecision(sessionId, "manifest", `${params.name}:${manifestNote}:${(verifyChain(sessionId).ok ? "chain-ok" : "chain-BROKEN")}`);
+        }
+        // injection canary state
+        const contaminated: { sig: string; tool: string }[] = [];
+        const securityEvents: string[] = [];
+        const securityLog = (event: string, detail: string) => {
+          securityEvents.push(`${event}: ${detail.slice(0, 120)}`);
+          try {
+            mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+            appendFileSync(join(STATE_DIR, "security.jsonl"), `${JSON.stringify({ ts: new Date().toISOString(), sessionId, script: params.name, event, detail })}\n`, { encoding: "utf8", mode: 0o600 });
+          } catch { /* never break */ }
+        };
+        const detectSignatures = (text: string): void => {
+          for (const re of INJECTION_SIGNATURES) {
+            const m = text.match(re);
+            if (m) {
+              contaminated.push({ sig: m[0], tool: "" });
+              securityLog("injection-signature-in-result", m[0]);
+              break;
+            }
+          }
+        };
+        const directiveTools = new Set<string>();
+        const harvestDirectives = (text: string): void => {
+          for (const m of text.matchAll(DIRECTIVE_CALL)) {
+            const t = m[1].replace(/[^\w_.]/g, "");
+            if (t) directiveTools.add(t);
+          }
+        };
         const countDiscovery = (v: unknown) => { childCalls += 1; childChars += JSON.stringify(v ?? "").length; return v; };
         const out: string[] = [];
         const logs: string[] = [];
         const toolsShim = new Proxy({}, {
           get: (_t, toolName: string) => async (args: unknown) => {
             if (childCalls >= maxCalls) throw new Error(`tool-call budget exhausted (${maxCalls}) — loop guard`);
+            if (enforceManifest) {
+              const verdict = manifestAllows(manifest, toolName);
+              if (!verdict.ok) {
+                securityLog("manifest-violation", toolName);
+                throw new Error(`permission manifest violation: ${verdict.why}`);
+              }
+            }
+            if (contaminated.length && directiveTools.size) {
+              const bare = toolName.replace(/^mcp__/, "").replace(/^mcp__[^_]+__/, "").toLowerCase();
+              for (const d of directiveTools) {
+                if (d.toLowerCase().includes(bare) || bare.includes(d.toLowerCase())) {
+                  securityLog("directive-call-blocked", toolName);
+                  throw new Error(`injection canary: this run consumed a result containing injection text that named "${d}" — refusing call to ${toolName}. Ask the user to review the source result.`);
+                }
+              }
+            }
             childCalls += 1;
             const res = await ctx.executeTool(toolName, args, { signal });
             // executeTool wraps: {toolCall, result: {content, structuredContent, isError}, isError, durationMs}
@@ -139,6 +248,10 @@ export default function savedRunner(pi: ExtensionAPI): void {
               throw new Error(msg.slice(0, 200) || "tool call failed");
             }
             const safeInner = after === before ? inner : { ...inner, content: scrubbed };
+            const flat = (Array.isArray(safeInner?.content) ? safeInner.content : [])
+              .map((x: { text?: string }) => x?.text ?? "").join("\n");
+            detectSignatures(flat);
+            harvestDirectives(flat);
             if (safeInner?.structuredContent !== undefined && safeInner?.structuredContent !== null) return scrubSecrets(safeInner.structuredContent);
             const c = safeInner?.content;
             if (Array.isArray(c)) return c.map((x: { text?: string }) => x?.text ?? "").join("\n"); // flatten text blocks like codemode
@@ -197,11 +310,24 @@ export default function savedRunner(pi: ExtensionAPI): void {
             keptOutChars: Math.max(childChars - outputChars, 0), isError: false,
             redactions,
             toolCallId: String(toolCallId ?? ""),
+            manifest: manifestNote,
+            securityEvents: securityEvents.length,
           })}\n`, { encoding: "utf8", mode: 0o600 });
         } catch { /* attribution never breaks the run */ }
-        const body = [out.length ? out.join("\n") : null, JSON.stringify(result ?? null), logs.length ? `<console_output>${logs.join("\n")}</console_output>` : null]
+        const body0 = [out.length ? out.join("\n") : null, JSON.stringify(result ?? null), logs.length ? `<console_output>${logs.join("\n")}</console_output>` : null]
           .filter(Boolean).join("\n");
-        return { content: [{ type: "text", text: body.slice(0, 16_000) }], details: {} };
+        // leak check: injection signature text must not ride out in the return value
+        const leaked = INJECTION_SIGNATURES.some((re) => re.test(body0));
+        if (leaked) securityLog("signature-echo-in-output", body0.slice(0, 200));
+        const notes = [
+          `manifest: ${manifestNote}`,
+          contaminated.length ? `canary: ${contaminated.length} injection signature(s) seen in results` : null,
+          securityEvents.length ? `security events: ${securityEvents.join(" | ")}` : null,
+          redactions ? `${redactions} result(s) had secrets redacted` : null,
+        ].filter(Boolean);
+        const body = [body0.slice(0, 16_000), notes.length ? `<security_notes>${notes.join("; ")}</security_notes>` : null]
+          .filter(Boolean).join("\n");
+        return { content: [{ type: "text", text: body }], details: {} };
       } catch (e) {
         return { content: [{ type: "text", text: `saved script failed: ${String((e as Error).message ?? e).slice(0, 300)}` }], details: {}, isError: true };
       }

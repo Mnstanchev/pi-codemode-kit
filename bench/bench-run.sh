@@ -7,18 +7,20 @@ set -euo pipefail
 cd "$(dirname "$0")"
 N="${1:-3}"
 EXT="$(pwd)/bench-ext.ts"
-OUT="$(pwd)/results.csv"
+OUT="${BENCH_OUT:-$(pwd)/results.csv}"
 GRADER="$(pwd)/analyze-run.py"
 [ -f "$OUT" ] || echo "task,arm,run,correct,delete_called,input,output,cacheRead,cacheWrite,cost,turns,seconds" > "$OUT"
 
 run_one() {
   local task="$1" arm="$2" i="$3" prompt="$4" expect="$5"
+  local model_flag=""
+  [ -n "${MODEL:-}" ] && model_flag="--model $MODEL"
   local start=$(date +%s)
   touch /tmp/bench-ref
   sleep 1
   local stamp=$(date -u +%FT%TZ)
   local text
-  text=$(cd /tmp && timeout 240 pi --print -e "$EXT" "$prompt" 2>/dev/null || true)
+  text=$(cd /tmp && timeout 240 pi --print $model_flag -e "$EXT" "$prompt" 2>/dev/null || true)
   local end=$(date +%s)
   # newest session created during this run — bench runs from /tmp, so scope to --private-tmp--
   # (the coordinator's own long-lived session lives elsewhere and must never match)
@@ -42,12 +44,20 @@ cd /tmp && timeout 60 pi --print -e "$EXT" "Reply with exactly: bench-warm" >/de
 
 for entry in "${TASKS[@]}"; do
   task="${entry%%|*}"; body="${entry#*|}"
+  case " ${TASKS_FILTER:-} " in *" $task "*) continue;; esac
   expect=$(python3 -c "import json;print(json.load(open('/tmp/bench-answers.json'))['$task'])")
-  for i in $(seq 1 "$N"); do
-    run_one "$task" "direct" "$i" \
-      "Use the acme tools directly, one tool call at a time. Do NOT write code, do NOT use codemode. TASK: $body" "$expect"
-    run_one "$task" "codemode" "$i" \
-      "Write ONE codemode script that calls the acme tools and computes the answer; intermediate tool results must only exist inside the script. TASK: $body" "$expect"
+  arms=(${ARMS:-direct codemode})
+  for arm in "${arms[@]}"; do
+    for i in $(seq 1 "$N"); do
+      if [ "$arm" = "direct" ]; then
+        P="Use the acme tools directly, one tool call at a time. Do NOT write code, do NOT use codemode. TASK: $body"
+      elif [ "$arm" = "codemode" ]; then
+        P="Write ONE codemode script that calls the acme tools and computes the answer; intermediate tool results must only exist inside the script. TASK: $body"
+      else
+        P="$body"   # free arm: no strategy steering — the model chooses
+      fi
+      run_one "$task" "$arm" "$i" "$P" "$expect"
+    done
   done
 done
 echo "bench complete -> $OUT"
