@@ -5,6 +5,7 @@
 // Tier 1 (block): user-level credential stores, always.
 // Tier 2 (ask): repo-level secrets (.env, *.pem, *.key) — user confirms in the UI.
 import { homedir } from "node:os";
+import { recordDecision, hasDecision, verifyChain } from "./decision-store.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const BLOCK = [
@@ -43,11 +44,19 @@ export default function secretGuard(pi: ExtensionAPI): void {
       if (fromScript) {
         return { block: true, reason: "secret-guard: repo secret file (.env/.pem/.key) is not readable from scripts. Ask the user to run it as a direct, approved step." };
       }
+      // compaction-proofing: a decision made once in this session is durable
+      // (hash-chained on disk) — never trust only what survives in model context.
+      const detail = `${name}:${joined.slice(0, 200)}`;
+      const sid = (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
+      if (sid && hasDecision(sid, "secret-allow", detail)) {
+        return; // durably approved earlier in this session — survives compaction
+      }
       const ok = await ctx.ui.confirm(
         "Secret file access",
         `${name} would touch a secret-ish file (.env/.pem/.key). Allow?`,
       );
-      if (!ok) return { block: true, reason: "secret-guard: denied by user" };
+      if (sid) recordDecision(sid, ok ? "secret-allow" : "secret-deny", detail);
+      if (!ok) return { block: true, reason: "secret-guard: denied by user (recorded durably)" };
     }
   });
 }

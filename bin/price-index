@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""price-index — the MCP Token Price Index: what does each configured server cost at init?
+
+Connects to every configured MCP server (stdio via subprocess, streamable-HTTP via POST),
+calls tools/list, and measures the schema weight each server would add to a prompt if its
+tools were loaded the naive way. Methodology follows blocks.ai's count_tokens approach:
+schema JSON size, chars/4 token estimate, deterministic and re-derivable.
+
+Usage: price-index [--out docs/mcp-token-price-index.md] [--timeout 20]
+Skips: servers that fail to start or answer in time (reported, not fatal).
+"""
+import json, os, subprocess, sys, glob
+
+def mcp_stdio_call(proc, msg):
+    proc.stdin.write((json.dumps(msg) + "\n").encode())
+    proc.stdin.flush()
+    while True:
+        line = proc.stdout.readline()
+        if not line: return None
+        try: resp = json.loads(line)
+        except Exception: continue
+        if resp.get("id") == msg.get("id"): return resp
+
+def measure_stdio(name, cfg, timeout):
+    cmd = cfg.get("command"); args = cfg.get("args") or []
+    if not cmd: return None
+    try:
+        proc = subprocess.Popen([cmd] + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, env={**os.environ})
+    except Exception as e:
+        return {"name": name, "error": f"spawn failed: {e}"}
+    try:
+        init = mcp_stdio_call(proc, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                       "clientInfo": {"name": "pi-codemode-kit-price-index", "version": "1.0"}}})
+        if not init: return {"name": name, "error": "no initialize response"}
+        proc.stdin.write((json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n").encode())
+        proc.stdin.flush()
+        resp = mcp_stdio_call(proc, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        if not resp: return {"name": name, "error": "no tools/list response"}
+        tools = resp.get("result", {}).get("tools", [])
+        schemas = [json.dumps(t.get("inputSchema") or {}) for t in tools]
+        chars = sum(len(s) for s in schemas)
+        return {"name": name, "tools": len(tools), "schema_chars": chars,
+                "tokens_est": chars // 4, "tokens_per_tool": chars // 4 // max(len(tools), 1)}
+    except Exception as e:
+        return {"name": name, "error": str(e)}
+    finally:
+        try: proc.kill()
+        except Exception: pass
+
+def measure_url(name, cfg, timeout):
+    url = cfg.get("url")
+    if not url: return None
+    import urllib.request
+    def post(msg):
+        req = urllib.request.Request(url, data=json.dumps(msg).encode(),
+                                     headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
+        body = urllib.request.urlopen(req, timeout=timeout).read().decode()
+        for line in body.splitlines():           # SSE or plain JSON
+            if line.startswith("data:"): return json.loads(line[5:].strip())
+        return json.loads(body)
+    try:
+        post({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+              "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                         "clientInfo": {"name": "price-index", "version": "1.0"}}})
+        resp = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        tools = resp.get("result", {}).get("tools", [])
+        chars = sum(len(json.dumps(t.get("inputSchema") or {})) for t in tools)
+        return {"name": name, "tools": len(tools), "schema_chars": chars,
+                "tokens_est": chars // 4, "tokens_per_tool": chars // 4 // max(len(tools), 1)}
+    except Exception as e:
+        return {"name": name, "error": f"http: {str(e)[:80]}"}
+
+def main():
+    out = None
+    if "--out" in sys.argv: out = sys.argv[sys.argv.index("--out") + 1]
+    timeout = int(sys.argv[sys.argv.index("--timeout") + 1]) if "--timeout" in sys.argv else 25
+    results = []
+    for path in [os.path.expanduser("~/.pi/agent/mcp.json")] + \
+                glob.glob(os.path.join(os.getcwd(), ".pi", "mcp.json")):
+        if not os.path.exists(path): continue
+        cfg = json.load(open(path))
+        servers = cfg.get("mcpServers") or cfg.get("servers") or cfg
+        for name, c in servers.items():
+            if c.get("enabled") is False: continue
+            r = measure_stdio(name, c, timeout) if c.get("command") else measure_url(name, c, timeout)
+            if r: results.append(r)
+
+    ok = sorted([r for r in results if "error" not in r], key=lambda r: -r["tokens_est"])
+    bad = [r for r in results if "error" in r]
+    print(f"{'server':<28}{'tools':>7}{'schema tok est':>15}{'tok/tool':>10}")
+    for r in ok:
+        print(f"{r['name']:<28}{r['tools']:>7}{r['tokens_est']:>15,}{r['tokens_per_tool']:>10}")
+    for r in bad:
+        print(f"{r['name']:<28}  error: {r['error']}")
+    total = sum(r["tokens_est"] for r in ok)
+    print(f"{'TOTAL (naive load-all)':<28}{sum(r['tools'] for r in ok):>7}{total:>15,}")
+
+    if out and ok:
+        date = __import__("datetime").date.today().isoformat()
+        lines = [f"# MCP Token Price Index ({date})", "",
+                 "Schema cost each server would add to a prompt if all tools were loaded the",
+                 "naive way (tools/list → chars/4 token estimate; deterministic, re-derivable", 
+                 "with `bin/price-index`). Code mode makes this cost zero — schemas are read on demand.",
+                 "", "| server | tools | schema tokens (est) | tokens/tool |", "|---|---|---|---|"]
+        for r in ok:
+            lines.append(f"| {r['name']} | {r['tools']} | {r['tokens_est']:,} | {r['tokens_per_tool']:,} |")
+        lines += ["", f"**Total: {total:,} tokens ≈ the entire tool catalog of this machine, paid every turn, by every session, in the naive setup.**"]
+        open(out, "w").write("\n".join(lines) + "\n")
+        print(f"\nwrote {out}")
+
+if __name__ == "__main__":
+    main()

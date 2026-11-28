@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""prompt-diet — how much is your fixed prompt prefix costing you, and what's dead weight?
+
+Every session re-pays: system prompt + AGENTS.md + skills + extension descriptions.
+This tool reports, per AGENTS.md section and per skill:
+  - token weight (chars/4 estimate)
+  - estimated monthly cost (sessions/day × 30 × tokens × your trailing blended $/Mtok)
+  - duplication (5-gram shingle overlap between sections/skills — content that's paid twice)
+  - stale references (file paths / commands in the section that no longer exist on disk)
+Usage: prompt-diet [--sessions N]  (default 30 days of history for session frequency)
+"""
+import json, glob, os, re, sys, collections, datetime
+
+HOME = os.path.expanduser("~")
+AGENTS = os.path.join(HOME, ".pi/agent/AGENTS.md")
+SKILLS_DIR = os.path.join(HOME, ".pi/agent/skills")
+
+def parse_sections(text):
+    """Split markdown into (title, body) sections on ## headers."""
+    parts = re.split(r"^(#{2,3}) (.+)$", text, flags=re.M)
+    out = []
+    if parts[0].strip(): out.append(("(preamble)", parts[0]))
+    for i in range(1, len(parts), 3):
+        out.append((parts[i + 1].strip(), parts[i + 2] if i + 2 < len(parts) else ""))
+    return out
+
+def shingles(text, k=5):
+    words = re.sub(r"\W+", " ", text.lower()).split()
+    return {" ".join(words[i:i + k]) for i in range(len(words) - k + 1)}
+
+def main():
+    days = int(sys.argv[sys.argv.index("--sessions") + 1]) if "--sessions" in sys.argv else 30
+    try:
+        text = open(AGENTS).read()
+    except Exception:
+        print("no AGENTS.md found"); return 1
+    # session frequency: distinct session files in the window
+    now = time.time() if (time := __import__("time")) else None
+    files = [f for f in glob.glob(os.path.join(HOME, ".pi/agent/sessions/*/*.jsonl"))
+             if os.path.getmtime(f) > now - days * 86400]
+    sessions_per_day = max(1, len(files)) / days
+
+    # trailing blended input $/Mtok from the usage ledger (cache-aware)
+    rate = 1.5  # fallback $/Mtok
+    ledger = os.path.join(HOME, ".pi/openrouter-workspace-cost/usage.jsonl")
+    try:
+        tin, cost = 0, 0.0
+        for line in open(ledger):
+            try: r = json.loads(line)
+            except Exception: continue
+            try:
+                ts = datetime.datetime.fromisoformat(str(r.get("timestamp")).replace("Z", "+00:00")).timestamp()
+            except Exception: continue
+            if ts >= now - 30 * 86400:
+                tk = r.get("tokens") or {}
+                tin += (tk.get("input", 0) or 0) + (tk.get("cacheRead", 0) or 0)
+                cost += r.get("costUsd") or 0
+        if tin: rate = cost / (tin / 1e6)
+    except Exception: pass
+
+    units = []  # (kind, name, text)
+    for title, body in parse_sections(text):
+        units.append(("AGENTS.md", title, title + "\n" + body))
+    for skill_md in glob.glob(os.path.join(SKILLS_DIR, "*", "SKILL.md")):
+        name = os.path.basename(os.path.dirname(skill_md))
+        body = open(skill_md).read()
+        units.append(("skill", name, body))
+
+    print(f"fixed-prefix report — {sessions_per_day:.1f} sessions/day · blended ${rate:.2f}/Mtok input")
+    print(f"{'unit':<48}{'tokens':>9}{'$/month':>10}")
+    total = 0
+    parsed = []
+    for kind, name, body in units:
+        toks = len(body) // 4
+        per_month = toks * sessions_per_day * 30 / 1e6 * rate
+        total += toks
+        parsed.append((kind, name, body, toks, per_month))
+        print(f"{(kind + ' · ' + name)[:47]:<48}{toks:>9,}{per_month:>10.2f}")
+    print(f"{'TOTAL AGENTS+skills (system prompt/mcp.json extra)':<48}{total:>9,}{total * sessions_per_day * 30 / 1e6 * rate:>10.2f}")
+
+    # duplication: shingle overlap between every pair
+    sh = [(kind, name, shingles(body)) for kind, name, body, _, _ in parsed]
+    dups = []
+    for i in range(len(sh)):
+        for j in range(i + 1, len(sh)):
+            a, b = sh[i][2], sh[j][2]
+            if not a or not b: continue
+            ov = len(a & b) / min(len(a), len(b))
+            if ov > 0.3:
+                dups.append((sh[i][1], sh[j][1], ov))
+    if dups:
+        print("\npossible duplicated content (one copy is free to delete):")
+        for a, b, ov in sorted(dups, key=lambda x: -x[2])[:8]:
+            print(f"  {a[:38]} ↔ {b[:38]}: {ov*100:.0f}% overlap")
+    else:
+        print("\nduplication: none over 30%")
+
+    # stale references: absolute/home paths mentioned that don't exist
+    stale = []
+    for kind, name, body, _, _ in parsed:
+        for p in re.findall(r"([~/][\w./-]{6,120})", body):
+            path = os.path.expanduser(p.split()[0].rstrip(",.;:)"))
+            if os.path.sep in path and not os.path.exists(path):
+                stale.append((name, path))
+    if stale:
+        print("\nstale references (paths named in the prompt that don't exist):")
+        for n, p in stale[:8]: print(f"  {n[:40]}: {p}")
+    else:
+        print("\nstale references: none")
+
+if __name__ == "__main__":
+    main()
