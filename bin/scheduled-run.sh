@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
-# scheduled-run.sh <script-name> [args-json] — run a saved script headlessly, log the result.
-# Usage: scheduled-run.sh fleet-ping '{}' ; results append to ~/.pi/codemode-savings/scheduled.log
+# scheduled-run.sh <script> [args-json] [<script> [args-json] ...] — batch saved scripts
+# in ONE headless session (B2: the system-prompt/AGENTS/skills fixed cost is paid once,
+# not once per script — the old one-session-per-script form wasted that on every run).
+# Usage: scheduled-run.sh fleet-ping '{}' ns-brief-prefetch ; args default to {}.
+# Results append to ~/.pi/codemode-savings/scheduled.log
 set -euo pipefail
-NAME="${1:?script name required}"; ARGS="${2:-{}}"
 LOG="$HOME/.pi/codemode-savings/scheduled.log"
-OUT=$(cd /tmp && timeout 240 pi --print -e "$HOME/.pi/agent/extensions/saved-runner.ts" "Use run_saved_script: name=\"$NAME\", args=$ARGS. Print only the return value." 2>/dev/null | tail -5)
-echo "[$(date -u +%FT%TZ)] $NAME $ARGS" >> "$LOG"
+[ $# -gt 0 ] || { echo "usage: scheduled-run.sh <script> [args-json] [<script> [args-json] ...]" >&2; exit 1; }
+
+PAIRS=()
+while [ $# -gt 0 ]; do
+  PAIRS+=("$1"); shift
+  if [ $# -gt 0 ] && [[ "${1:-}" == \{* ]]; then PAIRS+=("$1"); shift; else PAIRS+=('{}'); fi
+done
+
+PROMPT="Run the saved scripts below IN ONE turn, in order, using the run_saved_script tool. After each run print exactly one line: '<name>: <one-line summary of its return value>'. Do not paste full payloads.
+$(for ((i=0; i<${#PAIRS[@]}; i+=2)); do printf '%d) name="%s", args=%s\n' "$(( i / 2 + 1 ))" "${PAIRS[$i]}" "${PAIRS[$((i+1))]}"; done)"
+
+OUT=$(cd /tmp && timeout 600 pi --print -e "$HOME/.pi/agent/extensions/saved-runner.ts" "$PROMPT" 2>/dev/null | tail -20)
+echo "[$(date -u +%FT%TZ)] batch: ${PAIRS[*]}" >> "$LOG"
 echo "$OUT" >> "$LOG"
 echo "$OUT"

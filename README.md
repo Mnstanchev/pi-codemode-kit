@@ -144,9 +144,19 @@ agent-neutral JSON and the rubric is plain text:
 - `templates/codex-instructions.md` — Codex `AGENTS.md` variant (honest about what doesn't carry over)
 - `bin/read-ledger.js` — dependency-free reader for `savings.jsonl`: `node bin/read-ledger.js`
 
-When your host has native code mode (Claude Code Code Mode, OpenAI PTC), the kit
-still adds the ledger, secret-guard, saved scripts, recipes, and cost attribution.
-When it doesn't, the kit *is* your code mode.
+When your host has native code mode, the kit still adds measurement and guardrails; when it doesn't, the kit *is* your code mode. Compared honestly (status as of 2026-11):
+
+| | Runtime | Isolation | Measurement | Guardrails |
+|---|---|---|---|---|
+| **pi-codemode-kit** | pi codemode + `run_saved_script` | QuickJS/node:vm, no fs/network of its own | **per-script dollar + cache ledger, waste profiler, doctor** | secret-guard, manifests, canaries, loop guard, durable decisions |
+| Claude Code Code Mode | experimental, v2.1.323+ | JS and its tool calls run **outside the sandbox** (their docs) | none published | host permission prompts |
+| OpenAI PTC | Agents API, default-on | host-side | none published | host permission model |
+| Anthropic advanced tool use | `defer_loading` + PTC + tool-use examples | host-side | none published | host permission model |
+| Cloudflare Code Mode | TS generation in Workers | V8 isolates | none published | worker bindings |
+
+The differentiator is not the pattern — everyone has the pattern now. It is that
+this kit can tell you, per script, what it saved in dollars and cache traffic —
+and refuses to claim savings it did not measure.
 
 ## Roadmap
 
