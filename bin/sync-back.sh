@@ -35,16 +35,27 @@ done
 for d in "${KIT_OWNED_DIRS[@]}"; do
   if diff -rq "$PI_DIR/$d" "$KIT_DIR/$d" >/dev/null 2>&1; then continue; fi
   mkdir -p "$KIT_DIR/$d"
-  (cd "$PI_DIR/$d" && find . -type f | while read -r f; do
-     dest="$KIT_DIR/$d/${f#./}"
-     mkdir -p "$(dirname "$dest")"; cmp -s "$PI_DIR/$d/$f" "$dest" || { cp "$PI_DIR/$d/$f" "$dest"; echo "updated: $d/${f#./}"; changed=1; }
-   done)
+  while IFS= read -r f; do
+     rel="${f#./}"
+     dest="$KIT_DIR/$d/$rel"
+     mkdir -p "$(dirname "$dest")"
+     cmp -s "$PI_DIR/$d/$f" "$dest" || { cp "$PI_DIR/$d/$f" "$dest"; echo "updated: $d/$rel"; changed=1; }
+   done < <(cd "$PI_DIR/$d" && find . -type f)
 done
 
-if [ "$changed" = 0 ]; then echo "sync-back: kit already matches the working library."; exit 0; fi
+if [ "$changed" = 0 ]; then
+  if [ -z "$(git -C "$KIT_DIR" status --porcelain)" ]; then
+    echo "sync-back: kit matches the working library, nothing to commit."; exit 0
+  fi
+  echo "sync-back: working tree has uncommitted kit changes — verifying and pushing."
+fi
 # Local verification (replaces the GitHub Actions runner we don't have):
 # same checks ci.yml used to run, executed here before anything is pushed.
-for f in skills/code-mode-saved/scripts/*.js; do node --check "$f" || exit 1; done
+for f in skills/code-mode-saved/scripts/*.js; do
+  t=$(mktemp /tmp/sbcheck-XXXXXX.js); { printf '(async()=>{\n'; cat "$f"; printf '\n})()'; } > "$t"
+  node --check "$t" || { echo "SYNTAX FAIL: $f"; rm -f "$t"; exit 1; }
+  rm -f "$t"
+done
 bash -n bin/code-mode-doctor && bash -n bin/sync-back.sh && bash -n install.sh || exit 1
 export TESTDIR=$(mktemp -d); mkdir -p "$TESTDIR/.pi/agent"
 PI_DIR="$TESTDIR/.pi/agent" ./install.sh > /dev/null

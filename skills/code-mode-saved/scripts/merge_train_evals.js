@@ -21,7 +21,7 @@ async function run() {
   let repo = (ARGS.repo || "").trim();
   if (!repo) {
     const pwd = await shell(`pwd`);
-    repo = String(pwd).trim() || "/Users/stanchito/orca/projects/stankov.bg";
+    repo = String(pwd).trim(); // no default: other machines have no stankov.bg
   }
   // handle auto-resolution (2026-11-29 fix): a pi-identity terminal is ours
   // only when it is the ONLY one; never grab shells or guess among many.
@@ -82,8 +82,8 @@ async function run() {
 
   // E6 — guard compliance, last 24h
   const py = [
-    "import json, datetime",
-    "rows=[json.loads(l) for l in open('/Users/stanchito/.pi/openrouter-workspace-cost/usage.jsonl') if l.strip()]",
+    "import os, json, datetime",
+    "rows=[json.loads(l) for l in open(os.path.expanduser('~/.pi/openrouter-workspace-cost/usage.jsonl')) if l.strip()]",
     "cut=datetime.datetime.utcnow()-datetime.timedelta(hours=24)",
     "win=[r for r in rows if datetime.datetime.fromisoformat(r['timestamp'].replace('Z','+00:00')).replace(tzinfo=None)>=cut]",
     "g=sum(1 for r in win if r.get('guardFired')); lf=sum(1 for r in win if r.get('ladderFired'))",

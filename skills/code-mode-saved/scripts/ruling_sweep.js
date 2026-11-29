@@ -40,7 +40,7 @@ async function run() {
 
   // persistent queue: append unique lines (the close ritual consumes this)
   const uniq = [...new Set(cands)];
-  const queue = "/Users/stanchito/.pi/agent/ruling-queue.md";
+  const queue = `${(await shell(`echo $HOME`)).trim()}/.pi/agent/ruling-queue.md`;
   const existing = String(await shell(`cat ${q(queue)} 2>/dev/null || true`)).split("\n");
   const fresh = uniq.filter((c) => !existing.some((e) => e.includes(c.slice(0, 60))));
   if (fresh.length) {
