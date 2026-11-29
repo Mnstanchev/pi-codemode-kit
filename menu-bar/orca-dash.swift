@@ -262,8 +262,13 @@ func sym(_ name: String) -> NSImage {
 
 func money(_ v: Double) -> NSAttributedString {
     NSAttributedString(string: "$" + String(format: "%.2f", v),
-                       attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 28, weight: .bold),
+                       attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .bold),
                                     .foregroundColor: NSColor.labelColor])
+}
+
+func tokF(_ n: Int) -> String {
+    if n >= 100_000_000 { return "\(n / 1_000_000)M" }  // no decimals over 100M so hero columns never truncate
+    return n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : n > 1_000 ? "\(n / 1000)k" : "\(n)"
 }
 
 func secHead(_ text: String) -> NSTextField {
@@ -274,8 +279,7 @@ func secHead(_ text: String) -> NSTextField {
 }
 
 func tokLine(_ u: Use) -> String {
-    func f(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : n > 1_000 ? "\(n / 1000)k" : "\(n)" }
-    return "↑\(f(u.inFresh)) in · ⚡\(f(u.cached)) cached · ↓\(f(u.out)) out"
+    return "↑\(tokF(u.inFresh)) in · ⚡\(tokF(u.cached)) cached · ↓\(tokF(u.out)) out"
 }
 
 func workerTag(_ state: String) -> String {
@@ -451,9 +455,6 @@ final class PopoverVC: NSViewController {
     private let deltaLine = NSTextField(labelWithString: "")
     private let bars = BarsView()
     private let footModels = NSTextField(labelWithString: "")
-    private let cardSpend = NSTextField(labelWithString: "$0.00")
-    private let cardSaved = NSTextField(labelWithString: "$0.00")
-    private let cardCaption = NSTextField(labelWithString: "")
     private var openTotal = -1.0
     // drill-down
     private enum Mode { case main; case detail }
@@ -485,21 +486,22 @@ final class PopoverVC: NSViewController {
         backBtn.keyEquivalentModifierMask = []
         backBtn.setContentHuggingPriority(.init(400), for: .horizontal)
 
-        heroSpend.attributedStringValue = money(0)
-        let savedIcon = LucideView("trendingDown", size: 14, color: .systemGreen)
-        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 21, weight: .bold)
+        // loadView must not clobber values a pre-view refresh() already set;
+        // reload(stats) at the end writes every field from the current stats
+        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .bold)
         heroSaved.textColor = .systemGreen
-        let savedStack = NSStackView(views: [savedIcon, heroSaved]); savedStack.spacing = 6
-        let spendLbl = NSTextField(labelWithString: "SPEND"); spendLbl.font = NSFont.systemFont(ofSize: 10, weight: .semibold); spendLbl.textColor = .secondaryLabelColor
-        let saveLbl = NSTextField(labelWithString: "SAVED (YOUR MODELS' PRICES)"); saveLbl.font = NSFont.systemFont(ofSize: 10, weight: .semibold); saveLbl.textColor = .secondaryLabelColor
-        let spendCol = NSStackView(views: [spendLbl, heroSpend]); spendCol.orientation = .vertical; spendCol.spacing = 2; spendCol.alignment = .leading
-        let saveCol = NSStackView(views: [saveLbl, savedStack]); saveCol.orientation = .vertical; saveCol.spacing = 2; saveCol.alignment = .leading
-        let hero = NSStackView(views: [spendCol, NSView(), saveCol])
-        hero.spacing = 12
-        hero.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
+        func pcol(_ v: NSTextField, _ label: String) -> NSView {
+            let l = NSTextField(labelWithString: label)
+            l.font = NSFont.systemFont(ofSize: 9.5, weight: .semibold); l.textColor = .secondaryLabelColor
+            let s = NSStackView(views: [v, l]); s.orientation = .vertical; s.alignment = .centerX; s.spacing = 2
+            return s
+        }
+        let hero = NSStackView(views: [pcol(heroSpend, "SPEND"), pcol(heroSaved, "SAVED — CACHE"),
+                                       pcol(tokDetail, "TOKENS ↑⚡↓")])
+        hero.orientation = .horizontal; hero.distribution = .fillEqually
 
-        tokDetail.font = NSFont.systemFont(ofSize: 10.5); tokDetail.textColor = .tertiaryLabelColor
-        keptChip.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        tokDetail.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold); tokDetail.textColor = .labelColor
+        keptChip.font = NSFont.systemFont(ofSize: 10.5, weight: .medium)
         keptChip.textColor = .secondaryLabelColor; keptChip.wantsLayer = true
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
@@ -522,7 +524,8 @@ final class PopoverVC: NSViewController {
         let quit = NSButton(image: Lucide.image("power", size: 13, color: .secondaryLabelColor),
                             target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.bezelStyle = .accessoryBarAction; quit.controlSize = .small
-        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quit]); footer.spacing = 8
+        let quitGap = NSView(); quitGap.widthAnchor.constraint(equalToConstant: 10).isActive = true
+        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quitGap, quit]); footer.spacing = 8
         footer.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
 
         bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
@@ -532,31 +535,14 @@ final class PopoverVC: NSViewController {
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         let divider1 = NSBox(); divider1.boxType = .separator
-        let divider2 = NSBox(); divider2.boxType = .separator
-        // CURRENT summary card — fixed at the bottom of the popover
-        let card = NSStackView(); card.orientation = .vertical; card.spacing = 4
-        card.wantsLayer = true
-        card.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05).cgColor
-        card.layer?.cornerRadius = 10
-        card.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
-        let cardTitle = NSTextField(labelWithString: "CURRENT")
-        cardTitle.font = NSFont.systemFont(ofSize: 10, weight: .semibold); cardTitle.textColor = .secondaryLabelColor
-        cardSpend.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
-        cardSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold); cardSaved.textColor = .systemGreen
-        let cardRow = NSStackView(views: [cardSpend, NSView(), cardSaved]); cardRow.spacing = 12
-        cardRow.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
-        cardCaption.font = NSFont.systemFont(ofSize: 10); cardCaption.textColor = .tertiaryLabelColor
-        card.addArrangedSubview(cardTitle); card.addArrangedSubview(cardRow); card.addArrangedSubview(cardCaption)
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.widthAnchor.constraint(equalToConstant: 336).isActive = true
 
         let headerRow = NSStackView(views: [backBtn, NSView(), topTitle]); headerRow.spacing = 8
 
-        let outer = NSStackView(views: [headerRow, hero, tokDetail, keptChip, counterLine,
-                                        divider1, burnRow, deltaLine, scroll, card, footer])
+        // hero strip carries the numbers; the redundant CURRENT card is distilled away
+        let outer = NSStackView(views: [headerRow, hero, keptChip, counterLine,
+                                        divider1, burnRow, scroll, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
-        outer.setCustomSpacing(12, after: tokDetail)
         outer.setCustomSpacing(10, after: divider1)
         outer.translatesAutoresizingMaskIntoConstraints = false
         effect.addSubview(outer)
@@ -565,18 +551,32 @@ final class PopoverVC: NSViewController {
             outer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 14),
             outer.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -14),
             effect.widthAnchor.constraint(equalToConstant: 372),
-            scroll.heightAnchor.constraint(equalToConstant: 372),
+            scroll.heightAnchor.constraint(equalToConstant: 400),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
         ])
-        renderMain()
+        reload(stats)
+    }
+
+    /// scroll the postings list to its TOP — bodyStack is not flipped, so (0,0)
+    /// is the BOTTOM origin; set the clip bounds origin to the document's top edge.
+    private func scrollBodyToTop() {
+        // re-layout after re-adding arranged views runs AFTER this call and
+        // restores the old origin — set ours once the layout has settled
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, let doc = self.scroll.documentView else { return }
+            let clip = self.scroll.contentView
+            let topY: CGFloat = doc.isFlipped ? 0 : doc.frame.height - clip.frame.height
+            clip.setBoundsOrigin(NSPoint(x: 0, y: max(topY, 0)))
+            clip.needsDisplay = true
+        }
     }
 
     private func statRow(_ label: String, _ value: String, _ color: NSColor = .labelColor) -> NSView {
         let l = NSTextField(labelWithString: label)
         l.font = NSFont.systemFont(ofSize: 12); l.textColor = .secondaryLabelColor
         let v = NSTextField(labelWithString: value)
-        v.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium); v.textColor = color
+        v.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold); v.textColor = color
         let row = NSStackView(views: [l, NSView(), v]); row.spacing = 8
         row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
         row.widthAnchor.constraint(equalToConstant: 336).isActive = true
@@ -614,11 +614,11 @@ final class PopoverVC: NSViewController {
         let sparkHead = makeHead("spend by hour", target: bars)
         bodyStack.addArrangedSubview(sparkHead)
         bodyStack.addArrangedSubview(bars)
-        bodyStack.addArrangedSubview(deltaLine)
-        bodyStack.setCustomSpacing(16, after: deltaLine)
+        // deltaLine stays in the fixed burn row — a re-render must not steal it out of there
 
         bodyStack.addArrangedSubview(makeHead("projects & worktrees", target: nil))
         let workers = WorkerFeed.get()
+        let topCost = max(stats.projects.first?.use.cost ?? 1, 0.0001)
         for p in stats.projects {
             let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
             let picon = NSImageView(image: Lucide.image("folder", size: 13, color: anomalous ? .systemRed : .secondaryLabelColor))
@@ -630,6 +630,11 @@ final class PopoverVC: NSViewController {
             let row = NSStackView(views: [picon, name, NSView(), cost]); row.spacing = 7
             row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
+            // cashbook intensity: posting heat as continuous tone, not binary flags
+            row.wantsLayer = true
+            row.layer?.backgroundColor = NSColor.labelColor
+                .withAlphaComponent(0.07 * min(p.use.cost / topCost * 2, 1)).cgColor
+            row.layer?.cornerRadius = 5
             let pn = p.name
             bodyStack.addArrangedSubview(clickable(row, { [weak self] in
                 self?.detailProject = self?.stats.projects.first { $0.name == pn }
@@ -692,6 +697,7 @@ final class PopoverVC: NSViewController {
                 self.detailKind = "model"; self.detailTitleStr = mn; self.renderDetail()
             }))
         }
+        scrollBodyToTop()  // re-render must not leave the scroll mid-content
         footModels.stringValue = "\(stats.reqs) requests today · click any row for full data"
     }
 
@@ -762,7 +768,7 @@ final class PopoverVC: NSViewController {
                 bodyStack.addArrangedSubview(statRow("(price not in book)", "—", .tertiaryLabelColor))
             }
         }
-        bodyStack.scroll(.init(x: 0, y: 0))
+        scrollBodyToTop()
     }
 
     @objc private func goBack() { renderMain() }
@@ -771,19 +777,15 @@ final class PopoverVC: NSViewController {
         stats = s
         heroSpend.attributedStringValue = money(s.total)
         heroSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
-        tokDetail.stringValue = tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))
+        tokDetail.stringValue = "↑\(tokF(s.totalIn)) ⚡\(tokF(s.totalCached)) ↓\(tokF(s.totalOut))"
         keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · ✎ cache writes \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok"
         counterLine.stringValue = ""
-        cardSpend.stringValue = "$" + String(format: "%.2f", s.total)
-        cardSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
-        cardCaption.stringValue = "saved = cache discipline at YOUR models' real prices (openrouter input_cache_read)"
         if let cf = s.counterfactual {
             counterLine.stringValue = "for reference: same tokens on \(cf.model) would be $" + String(format: "%.2f", cf.cost)
         }
-        burnText.stringValue = s.burnPerHour > 0.0001
-            ? "burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)" : "burn rate — idle"
+        burnText.stringValue = s.burnPerHour > 0.0001 ? "burn $\(String(format: "%.2f", s.burnPerHour))/h" : "idle"
         if openTotal < 0 { openTotal = s.total }
-        var delta = "▲ $\(String(format: "%.2f", s.total - openTotal)) since OrcaDash opened"
+        var delta = "▲ $\(String(format: "%.2f", s.total - openTotal)) since open"
         if s.yesterday > 0.0001 { delta += " · yesterday $\(String(format: "%.2f", s.yesterday))" }
         deltaLine.stringValue = delta
         bars.buckets = s.hourly
@@ -890,19 +892,24 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         table.rowHeight = 30; table.style = .inset
         table.usesAlternatingRowBackgroundColors = false
         table.backgroundColor = .clear
+        table.gridStyleMask = .solidHorizontalGridLineMask
+        table.gridColor = NSColor.separatorColor.withAlphaComponent(0.25)
         let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
-        for id in ["day", "spend", "saved", "reqs"] {
+        for id in ["day", "spend", "saved", "reqs", "run"] {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
-            col.title = id == "day" ? "Day" : id == "spend" ? "Spent" : id == "saved" ? "Saved (cache)" : "Reqs"
-            col.width = id == "day" ? 160 : 120
+            col.title = id == "day" ? "Day" : id == "spend" ? "Spent" : id == "saved" ? "Saved (cache)"
+                     : id == "run" ? "Running total" : "Reqs"
+            col.width = id == "day" ? 150 : id == "run" ? 130 : 110
             histTable.addTableColumn(col)
         }
         histTable.dataSource = self; histTable.delegate = self
         histTable.rowHeight = 30; histTable.style = .inset
         histTable.usesAlternatingRowBackgroundColors = false
         histTable.backgroundColor = .clear
+        histTable.gridStyleMask = .solidHorizontalGridLineMask
+        histTable.gridColor = NSColor.separatorColor.withAlphaComponent(0.25)
         let histScroll = NSScrollView(); histScroll.documentView = histTable; histScroll.hasVerticalScroller = true
         histScroll.isHidden = true
         histScroll.translatesAutoresizingMaskIntoConstraints = false
@@ -953,9 +960,9 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     @objc private func switchTab(_ s: NSSegmentedControl) {
         tab = Tab(rawValue: s.selectedSegment) ?? .projects
-        // hide the enclosing scroll views — hiding the bare table leaves its
-        // scroll (and header) floating on top of the other tab's content
-        table.enclosingScrollView?.isHidden = tab != .projects
+        // the shared table carries BOTH projects and models — hide it only for history;
+        // hiding the bare table leaves its scroll floating over the other tab's content
+        table.enclosingScrollView?.isHidden = tab == .history
         histTable.enclosingScrollView?.isHidden = tab != .history
         rebuildRows(); table.reloadData(); histTable.reloadData()
         resetScroll(tableView: table)
@@ -967,14 +974,15 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         tableView.scrollColumnToVisible(0)
     }
 
-    /// --show test hook: preselect the History tab so automated screenshots
-    /// can verify it renders.
-    func showHistoryForTest() {
-        tab = .history
-        table.enclosingScrollView?.isHidden = true
-        histTable.enclosingScrollView?.isHidden = false
-        histTable.reloadData()
-        resetScroll(tableView: histTable)
+    /// --tab=N test hook: preselect a tab so automated screenshots can verify it renders.
+    func showTabForTest(_ raw: Int) {
+        guard let t = Tab(rawValue: raw) else { return }
+        tab = t
+        table.enclosingScrollView?.isHidden = t == .history
+        histTable.enclosingScrollView?.isHidden = t != .history
+        rebuildRows()
+        (t == .history ? histTable : table).reloadData()
+        resetScroll(tableView: t == .history ? histTable : table)
     }
 
     private func rebuildRows() {
@@ -1023,6 +1031,11 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             case "spend": tf.stringValue = "$" + String(format: "%.2f", d.spend); tf.alignment = .right
             case "saved": tf.stringValue = "$" + String(format: "%.2f", d.saved); tf.alignment = .right; tf.textColor = .systemGreen
             case "reqs": tf.stringValue = "\(d.reqs)"; tf.alignment = .right
+            case "run":
+                var sum = 0.0
+                for i in 0...row where i < stats.history.count { sum += stats.history[i].spend }
+                tf.stringValue = "$" + String(format: "%.2f", sum); tf.alignment = .right
+                tf.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
             default: break
             }
         } else {
@@ -1058,6 +1071,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let popover = NSPopover()
     let popVC = PopoverVC()
+    var popTestWindow: NSWindow?  // --pop test hook: hosts the popover view in a normal window
     var dash: DashWindowController?
     var stats: Stats = .zero
     let rightMenu = NSMenu()
@@ -1082,7 +1096,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show") {  // test hook: open dashboard at launch
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 self?.openDashboard()
-                if CommandLine.arguments.contains("--history") { self?.dash?.showHistoryForTest() }
+                if let t = CommandLine.arguments.first(where: { $0.hasPrefix("--tab=") }).flatMap({ Int($0.dropFirst(6)) }) {
+                    self?.dash?.showTabForTest(t)
+                }
+            }
+        }
+        if CommandLine.arguments.contains("--pop") {  // test hook: render popover view in a plain window
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self = self else { return }
+                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 372, height: 600),
+                                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                w.title = "popover test"
+                w.backgroundColor = .clear
+                w.center()
+                w.contentView = self.popVC.view
+                w.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                self.popTestWindow = w
             }
         }
     }
