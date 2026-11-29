@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrcaDash — Departures · redesign mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0b0d;            /* matte board black — FIDS, not vibrancy */
+    --panel:#0e1013;
+    --lcd:rgba(0,0,0,.55);
+    --seam:rgba(255,255,255,.075);
+    --seam-soft:rgba(255,255,255,.045);
+    --text:#e9edf2;
+    --text-2:#a9b2bd;        /* ≥4.5:1 on --bg */
+    --text-3:#818b97;
+    --amber:#ffb000;         /* the board's money color */
+    --amber-dim:rgba(255,176,0,.38);
+    --amber-ghost:rgba(255,176,0,.85);
+    --green:#30d158;
+    --red:#ff453a;
+    --orange:#ff9f0a;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,"SF Pro Text",system-ui,"Segoe UI",sans-serif;
+    --display:"Barlow Condensed","Helvetica Neue Condensed",Impact,"Arial Narrow",var(--sans);  /* FIDS board lettering */
+    --clock:#141722;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  ::selection{background:rgba(255,176,0,.28);color:#fff}
+  html{color-scheme:dark}
+  body{
+    background:#141519;
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, rgba(255,176,0,.05), transparent 60%),
+      linear-gradient(180deg,#17181d,#101116 70%);
+    font-family:var(--sans);
+    color:var(--text);
+    min-height:100vh;
+    padding:48px 32px 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .stage-note{
+    max-width:1240px;margin:0 auto 26px;
+    font:500 11px/1.6 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);
+    display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  }
+  .stage{max-width:1240px;margin:0 auto;display:flex;gap:56px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+
+  /* ---------- shared board vocabulary ---------- */
+  .tracked{font-family:var(--display);font-weight:600;letter-spacing:.13em;text-transform:uppercase;-webkit-font-smoothing:antialiased}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .amber{color:var(--amber)} .green{color:var(--green)} .red{color:var(--red)}
+  .orange{color:var(--orange)} .t2{color:var(--text-2)} .t3{color:var(--text-3)}
+
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    font:600 10px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;
+    padding:4px 8px;border-radius:3px;white-space:nowrap;
+  }
+  .chip.boarding{color:var(--green);background:rgba(48,209,88,.10);border:1px solid rgba(48,209,88,.22)}
+  .chip.arrived{color:var(--text-2);background:rgba(255,255,255,.05);border:1px solid var(--seam)}
+  .chip.cancelled{color:var(--red);background:rgba(255,69,58,.10);border:1px solid rgba(255,69,58,.22)}
+  .chip.delayed{color:var(--orange);background:rgba(255,159,10,.10);border:1px solid rgba(255,159,10,.22)}
+  .chip.running{color:var(--green);background:rgba(48,209,88,.10);border:1px solid rgba(48,209,88,.22)}
+  .chip.stopped{color:var(--text-2);background:rgba(255,255,255,.05);border:1px solid var(--seam)}
+
+  /* ============================================================
+     POPOVER — 372 × 580
+     ============================================================ */
+  .pop-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .menubar-hint{
+    width:372px;display:flex;justify-content:flex-end;padding:0 6px;
+  }
+  .menubar-hint .flag{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(255,255,255,.08);border-radius:5px;padding:3px 8px;
+    font:500 11px var(--sans);color:var(--text);
+  }
+  .menubar-hint .flag svg{width:13px;height:13px}
+  .popover{
+    width:372px;height:620px;flex:none;
+    background:linear-gradient(180deg,rgba(24,26,31,.96),rgba(15,16,20,.97));
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 24px 60px rgba(0,0,0,.55), 0 4px 16px rgba(0,0,0,.4);
+    display:flex;flex-direction:column;
+    overflow:hidden;
+    position:relative;
+  }
+  .pop-pad{padding:12px 14px 0;display:flex;flex-direction:column;flex:1;min-height:0}
+  .pop-head{display:flex;align-items:baseline;gap:10px}
+  .pop-head .title{font-size:10.5px;color:var(--amber-ghost)}
+  .pop-head .clock{margin-left:auto;font-size:9px;color:var(--text-3)}
+  .pop-head .clock .num{font-size:10px;color:var(--text-2)}
+
+  .lcd{
+    margin-top:10px;
+    background:var(--lcd);
+    border:1px solid rgba(0,0,0,.55);
+    border-radius:8px;
+    padding:10px 14px;
+    display:flex;flex-direction:column;gap:6px;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.45), inset 0 -1px 0 rgba(255,255,255,.03);
+  }
+  .lcd .row{display:flex;align-items:baseline;gap:8px;font-size:12px}
+  .lcd .row .lbl{font-size:10px;color:var(--text-2);flex:none}
+  .lcd .row .lead{flex:1;border-bottom:1px dotted rgba(255,255,255,.14);transform:translateY(-3px);min-width:24px}
+  .lcd .row .val{font-size:13px;font-weight:600;white-space:nowrap}
+  .lcd .row .val.small{font-size:11.5px}
+  .lcd .row .val.big{font-size:16px;font-weight:700}
+  .lcd hr{border:0;border-top:1px solid var(--seam);margin:4px 0}
+  .lcd .kept{
+    align-self:flex-start;
+    font-size:10.5px;color:var(--text-2);
+    background:rgba(255,255,255,.06);border-radius:9px;padding:3px 9px;
+  }
+  .lcd .counter{font-size:11px;color:var(--text-3)}
+
+  .burn-row{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;color:var(--text-2)}
+  .burn-row svg{width:12px;height:12px;color:var(--orange)}
+  .burn-row .delta{margin-left:auto;color:var(--text-3)}
+
+  .spark{margin-top:10px}
+  .spark .bars{display:flex;align-items:flex-end;gap:3px;height:26px;padding-bottom:1px;border-bottom:1px solid rgba(255,255,255,.12)}
+  .spark .bars i{flex:1;background:var(--amber-dim);border-radius:1px;transform-origin:bottom}
+  .spark .bars i.now{background:var(--amber)}
+  .sec-head .right{margin-left:auto;color:var(--text-3);letter-spacing:.1em}
+  .pop-scroll{
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 18px),transparent);
+    mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 18px),transparent);
+  }
+
+  .pop-scroll{flex:1;min-height:0;overflow-y:auto;margin:10px -6px 0;padding:0 6px 26px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+  .pop-scroll::-webkit-scrollbar{width:8px}
+  .pop-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px;border:2px solid transparent;background-clip:content-box}
+
+  .sec-head{
+    display:flex;align-items:center;gap:6px;
+    font:600 10.5px var(--display);letter-spacing:.13em;text-transform:uppercase;
+    color:var(--amber-ghost);
+    margin:8px -8px 7px;padding:6px 8px;
+    position:sticky;top:0;z-index:2;
+    background:#14161b;border-radius:6px;
+  }
+  .sec-head:first-child{margin-top:0}
+  .sec-head:first-child{margin-top:2px}
+  .sec-head svg{width:11px;height:11px;color:rgba(255,176,0,.6);transition:transform .18s ease-out}
+  .sec-head.collapsed svg{transform:rotate(-90deg)}
+
+  .proj{border-radius:7px;cursor:pointer;padding:5px 8px;margin:0 -8px;transition:background .12s ease-out}
+  .proj:hover{background:rgba(255,255,255,.045)}
+  .proj:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:1px}
+  .proj .r1{display:flex;align-items:center;gap:7px}
+  .proj .r1 svg{width:13px;height:13px;color:var(--text-2);flex:none}
+  .proj .r1 .n{font-size:13px;font-weight:600}
+  .proj .r1 .c{margin-left:auto;font-size:13px;font-weight:600}
+  .proj .r2{padding-left:20px;font-size:10px;color:var(--text-3);margin-top:1px}
+
+  .wt{display:flex;align-items:baseline;gap:8px;font-size:11px;padding:3px 0 3px 20px;border-radius:6px;cursor:pointer;transition:background .12s ease-out}
+  .wt:hover{background:rgba(255,255,255,.035)}
+  .wt:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:0}
+  .wt .n{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wt .task{font:600 9px/1 var(--sans);letter-spacing:.06em;color:var(--text-3);flex:none}
+  .wt .st{font:600 9.5px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;flex:none}
+  .wt .st.ready{color:var(--green)} .wt .st.failed{color:var(--red)} .wt .st.succeeded{color:var(--text-3)} .wt .st.running{color:var(--green)} .wt .st.stopped{color:var(--text-3)}
+  .wt .c{margin-left:auto;font-size:11px;color:rgba(255,176,0,.8)}
+
+  .more{
+    display:inline-block;background:none;border:0;cursor:pointer;
+    font:500 11px var(--sans);color:var(--amber);padding:3px 0 3px 20px;
+  }
+  .more:hover{text-decoration:underline}
+  .more:focus-visible{outline:2px solid rgba(255,176,0,.7)}
+
+  .model{display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 8px;margin:0 -8px;border-radius:7px;cursor:pointer;transition:background .12s ease-out}
+  .model:hover{background:rgba(255,255,255,.045)}
+  .model:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:1px}
+  .model svg{width:12px;height:12px;color:var(--text-2);flex:none}
+  .model .pct{font-size:11px;font-weight:600;color:var(--text-2);flex:none;min-width:32px}
+  .model .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .model .c{margin-left:auto;font-size:12px;font-weight:500}
+
+  .pop-foot{
+    margin-top:auto;border-top:1px solid var(--seam);
+    padding:10px 12px 12px;display:flex;align-items:center;gap:6px;
+  }
+  .pop-foot .foot-models{font-size:10px;color:var(--text-3);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;
+    font:500 11.5px var(--sans);color:var(--text);
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);
+    border-radius:6px;padding:5px 8px;cursor:pointer;white-space:nowrap;
+    transition:background .12s ease-out;
+  }
+  .btn:hover{background:rgba(255,255,255,.13)}
+  .btn:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:1px}
+  .btn svg{width:12px;height:12px}
+  .btn.quit{padding:5px 6px;color:var(--text-2)}
+  .btn.quit svg{width:13px;height:13px}
+
+  /* ============================================================
+     DASHBOARD WINDOW — 800 × 560
+     ============================================================ */
+  .dash-wrap{display:flex;flex-direction:column;gap:14px}
+  .dash{
+    width:800px;height:560px;flex:none;
+    background:var(--bg);
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:12px;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), 0 6px 20px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.05) inset;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+  .board-head{
+    display:flex;align-items:center;gap:12px;
+    padding:14px 20px 6px;
+  }
+  .board-head .t{font-size:11px;color:var(--amber)}
+  .board-head .clock{margin-left:auto;font-size:9px;color:var(--text-3);display:flex;gap:8px;align-items:baseline;white-space:nowrap;font-family:var(--display);letter-spacing:.12em;text-transform:uppercase}
+  .board-head .clock .num{font-size:11px;color:var(--text-2)}
+
+  .ticker{
+    display:flex;align-items:center;justify-content:center;gap:22px;
+    padding:8px 16px;
+  }
+  .tick{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+  .tick .lbl{font-size:9px;color:var(--text-2);white-space:nowrap}
+  .tick .v{font-size:16px;font-weight:700}
+  .tick.stacked{flex-direction:column;align-items:flex-start;gap:3px}
+  .tick.stacked .stack{display:flex;gap:16px}
+  .tick .pair{display:flex;align-items:baseline;gap:5px}
+  .tick .pair i{font:500 9px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+  .tick .pair b{font:700 16px var(--mono);font-variant-numeric:tabular-nums}
+
+  .tabs{
+    display:flex;gap:2px;padding:2px 20px;border-bottom:1px solid var(--seam);
+  }
+  .tab{
+    background:none;border:0;cursor:pointer;
+    font:600 10.5px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--text-3);padding:9px 14px;position:relative;
+    transition:color .12s ease-out;
+  }
+  .tab:hover{color:var(--text-2)}
+  .tab:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:-2px}
+  .tab.on{color:var(--amber)}
+  .tab.on::after{
+    content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--amber);border-radius:1px;
+  }
+
+  .days{
+    display:flex;align-items:flex-end;gap:0;height:52px;
+    margin:14px 24px 0;
+    border-bottom:1px solid rgba(255,255,255,.14);  /* baseline rule — bars sit on it, never float */
+  }
+  .days .slot{flex:1;display:flex;align-items:flex-end;justify-content:center;height:100%}
+  .days .bar{width:30px;max-width:70%;background:rgba(255,176,0,.45);border-radius:2px 2px 0 0}
+  .days .slot.today .bar{background:var(--amber)}
+  .day-lbls{display:flex;margin:0 24px 4px}
+  .day-lbls span{flex:1;text-align:center;font:500 9.5px var(--display);letter-spacing:.08em;color:var(--text-3)}
+  .day-lbls span.today{color:var(--amber)}
+
+  .tbl{flex:1;min-height:0;overflow-y:auto;margin:10px 16px 0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+  .tbl::-webkit-scrollbar{width:8px}
+  .tbl::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px;border:2px solid transparent;background-clip:content-box}
+  table{width:100%;border-collapse:collapse}
+  thead th{
+    position:sticky;top:0;background:var(--bg);z-index:1;
+    font:600 10px/1 var(--display);letter-spacing:.13em;text-transform:uppercase;color:var(--text-3);
+    text-align:right;padding:8px 10px;border-bottom:1px solid var(--seam);
+  }
+  thead th:first-child{text-align:left;padding-left:8px}
+  tbody td{
+    font:400 12.5px var(--mono);font-variant-numeric:tabular-nums;
+    text-align:right;padding:7px 10px;
+    border-bottom:1px solid rgba(255,255,255,.055);
+    color:var(--text);white-space:nowrap;
+  }
+  tbody td:first-child{text-align:left;padding-left:8px}
+  tbody tr.project td:first-child{font-family:var(--sans);font-weight:600;font-size:13px;cursor:pointer}
+  tbody tr.flight td:first-child{color:var(--text-2);padding-left:26px;cursor:pointer}
+  tbody tr:hover td{background:rgba(255,255,255,.032)}
+  tbody tr:focus-visible{outline:2px solid rgba(255,176,0,.7);outline-offset:-2px}
+  td.cost{color:var(--amber)}
+  td.saved{color:var(--green)}
+  td.cached{color:#64c7ff}
+  td.dim{color:var(--text-2)}
+  td .state{font:600 10px/1 var(--display);letter-spacing:.12em;text-transform:uppercase}
+  td .state.boarding{color:var(--green)}
+  td .state.arrived{color:var(--text-2)}
+  td .state.stopped{color:var(--text-3)}
+  td .state.cancelled{color:var(--red)}
+  td .state.delayed{color:var(--orange)}
+
+  .dash-foot{
+    border-top:1px solid var(--seam);
+    margin:10px 16px 0;padding:10px 4px 14px;
+    font-size:11px;color:var(--text-3);
+    display:flex;gap:6px;align-items:center;flex-wrap:wrap;
+  }
+  .dash-foot b{color:var(--text-2);font-weight:600}
+  .dash-foot .legend{margin-left:auto;display:flex;gap:14px;font-size:10px}
+
+  /* the one authored moment: split-flap roll on the money figures */
+  @keyframes flap{
+    0%{transform:rotateX(90deg);opacity:.2}
+    55%{transform:rotateX(-12deg);opacity:1}
+    100%{transform:rotateX(0)}
+  }
+  .flap{display:inline-block;animation:flap .5s cubic-bezier(.2,.9,.3,1) both;transform-origin:center}
+  .d1 .flap{animation-delay:.05s}.d2 .flap{animation-delay:.14s}.d3 .flap{animation-delay:.23s}.d4 .flap{animation-delay:.32s}
+  .bars i{animation:rise .6s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes rise{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+  @media (prefers-reduced-motion:reduce){
+    .flap{animation:none}.bars i{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="stage-note">
+  <span>OrcaDash · redesign mockup · departure-board world (pinned brief v10.2)</span>
+  <span>Matte near-black · amber money · tabular figures · hairline seams · live clock</span>
+</div>
+
+<div class="stage">
+
+  <!-- ================= POPOVER ================= -->
+  <div class="pop-wrap">
+    <div class="menubar-hint" aria-hidden="true">
+      <span class="flag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </span>
+    </div>
+
+    <aside class="popover" role="group" aria-label="OrcaDash popover">
+      <div class="pop-pad">
+        <div class="pop-head">
+          <span class="title tracked">Spend — today</span>
+          <span class="clock">CLOCK <span class="num" data-clock>14:23:07</span></span>
+        </div>
+
+        <div class="lcd">
+          <div class="row d1"><span class="lbl tracked">Today</span><span class="lead"></span><span class="val big amber num flap">$23.24</span></div>
+          <div class="row d2"><span class="lbl tracked">Saved — cache</span><span class="lead"></span><span class="val big green num flap">$18.76</span></div>
+          <div class="row d3"><span class="lbl tracked">Tokens in</span><span class="lead"></span><span class="val num flap">12.4M</span></div>
+          <div class="row"><span class="lbl tracked">Tokens cached</span><span class="lead"></span><span class="val num">9.1M</span></div>
+          <div class="row"><span class="lbl tracked">Tokens out</span><span class="lead"></span><span class="val num">412k</span></div>
+          <div class="row d4"><span class="lbl tracked">Credits left · OpenRouter</span><span class="lead"></span><span class="val num flap">$16.56</span></div>
+          <hr>
+          <span class="kept">87% of payload kept out · 3.2M tokens written to cache</span>
+          <span class="counter">for reference: same tokens on openai/gpt-5.6-terra would be $412.90</span>
+        </div>
+
+        <div class="burn-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+          <span>burn $1.92/h</span>
+          <span class="delta">▲ $0.00 since open · yesterday $41.32</span>
+        </div>
+
+        <div class="spark" aria-label="Spend by hour">
+          <div class="sec-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            spend by hour
+            <span class="right">now 19h</span>
+          </div>
+          <div class="bars">
+            <i style="height:6%"></i><i style="height:4%"></i><i style="height:3%"></i><i style="height:3%"></i>
+            <i style="height:4%"></i><i style="height:5%"></i><i style="height:8%"></i><i style="height:12%"></i>
+            <i style="height:18%"></i><i style="height:26%"></i><i style="height:34%"></i><i style="height:22%"></i>
+            <i style="height:15%"></i><i style="height:10%"></i><i style="height:14%"></i><i style="height:20%"></i>
+            <i style="height:30%"></i><i style="height:46%"></i><i style="height:62%"></i><i style="height:88%"></i>
+            <i class="now" style="height:100%"></i><i style="height:8%"></i><i style="height:5%"></i><i style="height:4%"></i>
+          </div>
+        </div>
+
+        <div class="pop-scroll">
+          <div class="sec-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            projects &amp; worktrees
+          </div>
+
+          <div class="proj" tabindex="0">
+            <div class="r1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span class="n">bbipharma.bg</span><span class="c amber num">$12.85</span>
+            </div>
+            <div class="r2 num">4.1M in · 3.2M cached · 96k out · 1,662 reqs</div>
+          </div>
+          <div class="wt" tabindex="0"><span class="n">↳ main</span><span class="task">task_7b96fa</span><span class="st ready">● ready</span><span class="c num">$7.90</span></div>
+          <div class="wt" tabindex="0"><span class="n">↳ main</span><span class="task">task_5703b9</span><span class="st succeeded">✓ done</span><span class="c num">$4.95</span></div>
+
+          <div class="proj" tabindex="0">
+            <div class="r1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span class="n">stankov.bg</span><span class="c amber num">$6.10</span>
+            </div>
+            <div class="r2 num">3.6M in · 2.7M cached · 118k out · 902 reqs</div>
+          </div>
+          <div class="wt" tabindex="0"><span class="n">↳ task-240-barcode-mapping</span><span class="task">task_a41c2e</span><span class="st running">● running</span><span class="c num">$3.40</span></div>
+          <div class="wt" tabindex="0"><span class="n">↳ task-83-b2b-auto-discount</span><span class="task">task_02332a</span><span class="st succeeded">✓ done</span><span class="c num">$1.62</span></div>
+          <div class="wt" tabindex="0"><span class="n">↳ task-69-returned-furniture</span><span class="task">task_8a8368</span><span class="st failed">✗ failed</span><span class="c num">$1.08</span></div>
+          <button class="more">+2 more worktrees — click to expand</button>
+
+          <div class="proj" tabindex="0">
+            <div class="r1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span class="n">Dikrasin.bg</span><span class="c amber num">$3.02</span>
+            </div>
+            <div class="r2 num">2.8M in · 2.1M cached · 88k out · 501 reqs</div>
+          </div>
+          <div class="wt" tabindex="0"><span class="n">↳ main</span><span class="task">task_2e7d85</span><span class="st stopped">■ stopped</span><span class="c num">$3.02</span></div>
+
+          <div class="proj" tabindex="0">
+            <div class="r1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              <span class="n">personal</span><span class="c amber num">$1.27</span>
+            </div>
+            <div class="r2 num">1.9M in · 1.1M cached · 110k out · 381 reqs</div>
+          </div>
+
+          <div class="sec-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            models
+          </div>
+          <div class="model" tabindex="0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+            <span class="pct num">97%</span>
+            <span class="n">z-ai/glm-5.3-flash</span>
+            <span class="c num">$22.56</span>
+          </div>
+          <div class="model" tabindex="0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>
+            <span class="pct num">3%</span>
+            <span class="n">openai/gpt-5.6-terra</span>
+            <span class="c num">$0.68</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pop-foot">
+        <span class="foot-models" title="Click any row for full data">3446 requests today</span>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          Full Dashboard
+        </button>
+        <button class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          Refresh
+        </button>
+        <button class="btn quit" aria-label="Quit OrcaDash">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.27a10 10 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ================= DASHBOARD ================= -->
+  <div class="dash-wrap">
+    <main class="dash" role="group" aria-label="OrcaDash dashboard window">
+      <div class="board-head">
+        <span class="t tracked">Orcadash ✦ Live spend</span>
+        <span class="clock">CLOCK <span class="num" data-clock>14:23:07</span></span>
+      </div>
+
+      <div class="ticker">
+        <div class="tick d1"><span class="lbl tracked">Today</span><span class="v amber num flap">$23.24</span></div>
+        <div class="tick d2"><span class="lbl tracked">Saved — cache</span><span class="v green num flap">$18.76</span></div>
+        <div class="tick d3"><span class="lbl tracked">Kept out</span><span class="v num flap">87%</span></div>
+        <div class="tick stacked d4"><span class="lbl tracked">Tokens</span>
+          <div class="stack">
+            <span class="pair"><i>in</i><b class="num flap">12.4M</b></span>
+            <span class="pair"><i>cached</i><b class="num">9.1M</b></span>
+            <span class="pair"><i>out</i><b class="num">412k</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Dashboard views">
+        <button class="tab on" role="tab" aria-selected="true" data-tab="departures">Projects</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="fleet">Model rates</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="arrivals">History (7d)</button>
+      </div>
+
+      <div class="days" aria-label="Spend, last 7 days">
+        <div class="slot"><span class="bar" style="height:6%"></span></div>
+        <div class="slot"><span class="bar" style="height:100%"></span></div>
+        <div class="slot today"><span class="bar" style="height:56%"></span></div>
+      </div>
+      <div class="day-lbls" aria-hidden="true">
+        <span class="num">27</span><span class="num">28</span><span class="num today">29 — today</span>
+      </div>
+
+      <!-- DEPARTURES -->
+      <div class="tbl" data-panel="departures" role="tabpanel">
+        <table>
+          <thead>
+            <tr><th>Project / Worktree</th><th>State</th><th>Cost</th><th>Reqs</th><th>In tok</th><th>Cached tok</th><th>Out tok</th></tr>
+          </thead>
+          <tbody>
+            <tr class="project" tabindex="0">
+              <td>bbipharma.bg</td><td><span class="state boarding">● ACTIVE</span></td>
+              <td class="cost">$12.85</td><td>1662</td><td class="dim">4.1M</td><td class="cached">3.2M</td><td class="dim">96k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ main</td><td><span class="state boarding">● READY</span></td>
+              <td class="cost">$7.90</td><td>1021</td><td class="dim">2.6M</td><td class="cached">2.0M</td><td class="dim">61k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ main</td><td><span class="state arrived">✓ DONE</span></td>
+              <td class="cost">$4.95</td><td>641</td><td class="dim">1.5M</td><td class="cached">1.2M</td><td class="dim">35k</td>
+            </tr>
+            <tr class="project" tabindex="0">
+              <td>stankov.bg</td><td><span class="state boarding">● ACTIVE</span></td>
+              <td class="cost">$6.10</td><td>902</td><td class="dim">3.6M</td><td class="cached">2.7M</td><td class="dim">118k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ task-240-barcode-mapping</td><td><span class="state boarding">● RUNNING</span></td>
+              <td class="cost">$3.40</td><td>488</td><td class="dim">2.0M</td><td class="cached">1.5M</td><td class="dim">62k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ task-83-b2b-auto-discount</td><td><span class="state arrived">✓ DONE</span></td>
+              <td class="cost">$1.62</td><td>243</td><td class="dim">0.9M</td><td class="cached">0.7M</td><td class="dim">31k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ task-69-returned-furniture</td><td><span class="state cancelled">✗ FAILED</span></td>
+              <td class="cost">$1.08</td><td>171</td><td class="dim">0.7M</td><td class="cached">0.5M</td><td class="dim">25k</td>
+            </tr>
+            <tr class="project" tabindex="0">
+              <td>Dikrasin.bg</td><td><span class="state delayed">⚠ BUSY</span></td>
+              <td class="cost">$3.02</td><td>501</td><td class="dim">2.8M</td><td class="cached">2.1M</td><td class="dim">88k</td>
+            </tr>
+            <tr class="flight" tabindex="0">
+              <td>↳ main</td><td><span class="state stopped">■ STOPPED</span></td>
+              <td class="cost">$3.02</td><td>501</td><td class="dim">2.8M</td><td class="cached">2.1M</td><td class="dim">88k</td>
+            </tr>
+            <tr class="project" tabindex="0">
+              <td>personal</td><td><span class="state arrived">✓ DONE</span></td>
+              <td class="cost">$1.27</td><td>381</td><td class="dim">1.9M</td><td class="cached">1.1M</td><td class="dim">110k</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FLEET RATES -->
+      <div class="tbl" data-panel="fleet" role="tabpanel" hidden>
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Rate</th><th>Cost</th><th>Reqs</th><th>In tok</th><th>Cached tok</th><th>Out tok</th></tr>
+          </thead>
+          <tbody>
+            <tr class="project" tabindex="0">
+              <td>z-ai/glm-5.3-flash</td><td class="dim">$0.22/M</td>
+              <td class="cost">$22.56</td><td>3343</td><td class="dim">12.0M</td><td class="cached">8.9M</td><td class="dim">401k</td>
+            </tr>
+            <tr class="project" tabindex="0">
+              <td>openai/gpt-5.6-terra</td><td class="dim">$12.10/M</td>
+              <td class="cost">$0.68</td><td>103</td><td class="dim">0.4M</td><td class="cached">0.2M</td><td class="dim">11k</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ARRIVALS -->
+      <div class="tbl" data-panel="arrivals" role="tabpanel" hidden>
+        <table>
+          <thead>
+            <tr><th>Day</th><th>Spent</th><th>Saved (cache)</th><th>Reqs</th><th>Running total</th></tr>
+          </thead>
+          <tbody>
+            <tr tabindex="0"><td class="dim">2026-11-27</td><td class="cost">$1.52</td><td class="saved">$0.00</td><td>749</td><td>$1.52</td></tr>
+            <tr tabindex="0"><td class="dim">2026-11-28</td><td class="cost">$41.32</td><td class="saved">$0.00</td><td>6924</td><td>$42.84</td></tr>
+            <tr tabindex="0"><td class="dim">2026-11-29</td><td class="cost">$23.24</td><td class="saved">$18.76</td><td>3446</td><td>$66.08</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="dash-foot">
+        <span><b>3446</b> requests · <b>4</b> projects · <b>2</b> models · realtime (FSEvents)</span>
+        <span>· lifetime billed on OpenRouter: $985.44 — $16.56 left</span>
+        <span class="legend"><span class="green">● active / ready</span> <span class="t2">✓ done</span> <span class="red">✗ failed</span></span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  // board clock — ticks every second on both surfaces
+  function tick(){
+    const d = new Date();
+    const t = [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,"0")).join(":");
+    document.querySelectorAll("[data-clock]").forEach(el=>el.textContent=t);
+  }
+  tick(); setInterval(tick,1000);
+
+  // dashboard tabs
+  const tabs = document.querySelectorAll(".tab");
+  tabs.forEach(tab=>{
+    tab.addEventListener("click",()=>{
+      tabs.forEach(t=>{t.classList.toggle("on",t===tab);t.setAttribute("aria-selected",t===tab);});
+      document.querySelectorAll("[data-panel]").forEach(p=>p.hidden = p.dataset.panel!==tab.dataset.tab);
+    });
+  });
+
+  // collapsible sections in the popover
+  document.querySelectorAll(".sec-head").forEach(h=>{
+    h.addEventListener("click",()=>{
+      h.classList.toggle("collapsed");
+      let n = h.nextElementSibling, on = !h.classList.contains("collapsed");
+      while(n && !n.classList.contains("sec-head")){ n.style.display = on?"":"none"; n = n.nextElementSibling; }
+    });
+  });
+</script>
+</body>
+</html>
