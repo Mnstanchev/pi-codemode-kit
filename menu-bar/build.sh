@@ -18,7 +18,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-swiftc -O -swift-version 5 "$DIR/orca-dash.swift" -o "$APP/Contents/MacOS/orca-dash"
+swiftc -Onone -swift-version 5 "$DIR/orca-dash.swift" -o "$APP/Contents/MacOS/orca-dash"
 pkill -f "OrcaDash.app/Contents/MacOS/orca-dash" 2>/dev/null || true
 open "$APP"
 echo "OrcaDash installed at $APP — look for ⚡$ in the menu bar."

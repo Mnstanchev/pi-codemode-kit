@@ -24,9 +24,18 @@ struct Stats {
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
 }
 
+func sym(_ name: String) -> NSImage {
+    // SF Symbol names vary across macOS builds — never force-unwrap; fall back
+    NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        ?? NSImage(systemSymbolName: "circle.dotted", accessibilityDescription: nil)
+        ?? NSImage()
+}
+
 func readTail(_ path: String, bytes: Int = 4_000_000) -> String {
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped) else { return "" }
-    return String(decoding: data.suffix(bytes), as: UTF8.self)
+    // materialize a real copy: hashing mmap-backed string storage trapped in
+    // Hasher._finalize (orca-dash .ips 16:03) — standard String storage is safe
+    return String(data: Data(data.suffix(bytes)), encoding: .utf8) ?? ""
 }
 
 // project/worktree resolution (Orca layout)
@@ -85,9 +94,10 @@ func compute() -> Stats {
         let model = ((d["model"] as? String) ?? "?").split(separator: "/").last.map(String.init) ?? "?"
         var u = projects[proj] ?? Use(); u.inFresh += inF; u.cached += cached; u.out += out
         u.cost += cost; u.reqs += 1; u.models.insert(model); projects[proj] = u
-        var w = worktrees[proj, default: [:]][wt] ?? Use()
+        var inner = worktrees[proj] ?? [:]
+        var w = inner[wt] ?? Use()
         w.inFresh += inF; w.cached += cached; w.out += out; w.cost += cost; w.reqs += 1
-        w.models.insert(model); worktrees[proj]![wt] = w
+        w.models.insert(model); inner[wt] = w; worktrees[proj] = inner
         var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
         mu.cost += cost; mu.reqs += 1; models[model] = mu
         total += cost; reqs += 1; cacheTok += cached
@@ -152,7 +162,7 @@ final class PopoverVC: NSViewController {
         title.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold); title.textColor = .secondaryLabelColor
 
         heroSpend.attributedStringValue = money(0)
-        let savedIcon = NSImageView(image: NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "saved")!)
+        let savedIcon = NSImageView(image: sym("arrow.down.circle.fill"))
         savedIcon.contentTintColor = .systemGreen
         heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold); heroSaved.textColor = .systemGreen
         let savedStack = NSStackView(views: [savedIcon, heroSaved]); savedStack.spacing = 5
@@ -170,10 +180,10 @@ final class PopoverVC: NSViewController {
 
         let dashBtn = NSButton(title: "Full Dashboard", target: self, action: #selector(openDash))
         dashBtn.bezelStyle = .rounded; dashBtn.controlSize = .small; dashBtn.keyEquivalent = "\r"
-        let refresh = NSButton(image: NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "refresh")!,
+        let refresh = NSButton(image: sym("arrow.clockwise"),
                                target: self, action: #selector(doRefresh))
         refresh.bezelStyle = .accessoryBarAction; refresh.controlSize = .small
-        let quit = NSButton(image: NSImage(systemSymbolName: "power", accessibilityDescription: "quit")!,
+        let quit = NSButton(image: sym("power"),
                             target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.bezelStyle = .accessoryBarAction; quit.controlSize = .small
         footModels.font = NSFont.systemFont(ofSize: 10); footModels.textColor = .tertiaryLabelColor
