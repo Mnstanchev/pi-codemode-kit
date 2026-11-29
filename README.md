@@ -53,7 +53,7 @@ Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Re
 
 ```bash
 git clone https://github.com/Mnstanchev/pi-codemode-kit.git
-cd pi-codemode-kit && ./install.sh      # copies 3 extensions + 2 skills + doctor, prints config snippets
+cd pi-codemode-kit && ./install.sh      # copies 6 extensions + 2 skills + doctor + sync-back, prints config snippets
 ~/.pi/agent/bin/code-mode-doctor        # green = ready
 ```
 
@@ -81,8 +81,10 @@ model → writes ONE script (JavaScript) → sandbox
 | `run_saved_script` | Recurring bulk scripts become **first-class tools with params** — zero authoring tokens, nested calls stay out of the transcript |
 | `codemode-savings` | Per-script ledger: what each script's tool calls consumed vs what it returned. Auditable |
 | `secret-guard` | User-level credential stores hard-blocked; repo `.env`/`.pem`/`.key` ask first |
+| `discovery-gate` + `openrouter-workspace-cost` | Session-start hard gate + discovery-ladder / sleep-poll / marathon / prime-tier cost guards — the discipline that makes the savings stick |
+| `decision-store` + `saved-runner` | Hash-chained permission state survives compaction; vetted scripts run as first-class tools |
 
-Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage, SSH probes, fleet sweeps, classifier triage) and a **saved-script library convention** — working instances, fix-in-place, inherited by every future session.
+Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage, SSH probes, fleet sweeps, classifier triage) and a **saved-script library with 11 shipped starter scripts** (session-start gate, ladder-safe multi-file read, weekly cost-ledger audit, ruling sweep, graph delta refresh) — working instances, fix-in-place, inherited by every future session.
 
 ## The honest math
 
@@ -121,7 +123,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 <details open>
 <summary><b>Step by step</b></summary>
 
-1. **Install** — `./install.sh` (copies 3 extensions, 2 skills, the doctor into `~/.pi/agent/`; never edits your config, prints the snippets)
+1. **Install** — `./install.sh` (copies 6 extensions, 2 skills, the doctor and `bin/sync-back.sh` into `~/.pi/agent/`; never edits your config, prints the snippets)
 2. **Enable** — in `~/.pi/agent/settings.json`:
    ```json
    { "defaultTools": ["+codemode"], "codemode": { "inlineBudget": 1500 } }
