@@ -67,7 +67,7 @@ alt = (f'alt="Code Mode vs MCP tool calling, measured in daily use: {cc/1e6:.1f}
        f'vs {oc/1e3:.0f}k returned — {kept:.1f}% kept out of context window across {ncalls:,} nested calls; '
        f'427 tool schemas down to 0"')
 r = sub(r, r'alt="Code Mode vs MCP tool calling[^"]*"', alt, "img alt")
-if MCP_TOOLS: alt = re.sub(r"(\d[\d,]*) tool schemas down to 0", f"{MCP_TOOLS:,} tool schemas down to 0", alt)
+if MCP_TOOLS: alt = re.sub(r"(\d[\d,]*) tool schemas down to 0", f"{int(MCP_TOOLS):,} tool schemas down to 0", alt)
 
 r = sub(r, r"\*\*\d+(?:\.\d)?% of payload kept out(?: in daily use)?\*\*(?: \(85–91% bench band\))?, measured per run by the savings ledger",
         f"**{kept:.1f}% of payload kept out in daily use** (85–91% bench band), measured per run by the savings ledger",
@@ -103,8 +103,8 @@ svg = sub(svg, r"[\d.]+M chars of raw tool payload — would be re-read on every
 svg = sub(svg, r"[\d.]+k chars — only the answers returned",
         f"{oc/1e3:.0f}k chars — only the answers returned", "svg returned")
 svg = sub(svg, r'(<text x="620" y="132"[^>]*>)[\d.]+%(</text>)', rf"\g<1>{kept:.1f}%\g<2>", "svg big pct")
-svg = sub(svg, r"(\d[\d,]*) → 0", f"{MCP_TOOLS:,} → 0", "svg schema count", flags=0) if MCP_TOOLS else svg
-svg = sub(svg, r"(\d[\d,]*) tool schemas in prompt", f"{MCP_TOOLS:,} tool schemas in prompt", "svg schema label") if MCP_TOOLS else svg
+svg = sub(svg, r"(\d[\d,]*) → 0", f"{int(MCP_TOOLS):,} → 0", "svg schema count", flags=0) if MCP_TOOLS else svg
+svg = sub(svg, r"(\d[\d,]*) tool schemas in prompt", f"{int(MCP_TOOLS):,} tool schemas in prompt", "svg schema label") if MCP_TOOLS else svg
 open("assets/context.svg", "w").write(svg)
 # the chart exists in THREE copies: assets/ (README via camo), docs/site/ (Pages
 # source), and the gh-pages root (deployed site). Keep them identical — a stale
