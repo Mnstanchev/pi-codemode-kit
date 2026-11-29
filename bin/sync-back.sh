@@ -15,6 +15,7 @@ KIT_OWNED=(
   "extensions/decision-store.ts"
   "extensions/discovery-gate.ts"
   "extensions/openrouter-workspace-cost.ts"
+  "extensions/orca-dashboard-status.ts"
   "bin/code-mode-doctor"
 )
 KIT_OWNED_DIRS=("skills/code-mode-recipes" "skills/code-mode-saved")
