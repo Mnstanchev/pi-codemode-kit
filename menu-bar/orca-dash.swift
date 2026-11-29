@@ -444,6 +444,9 @@ final class LucideView: NSView {
 }
 
 /// dotted leader between an LCD label and its value
+/// flipped container so the scroll's origin (0,0) is the TOP — makes scroll-to-top deterministic
+final class FlippedView: NSView { override var isFlipped: Bool { true } }
+
 final class LeaderView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -677,7 +680,16 @@ final class PopoverVC: NSViewController {
         bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
         bodyStack.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 14, right: 2)
         bodyStack.translatesAutoresizingMaskIntoConstraints = false
-        scroll.documentView = bodyStack; scroll.hasVerticalScroller = true
+        let flip = FlippedView()
+        flip.translatesAutoresizingMaskIntoConstraints = false
+        flip.addSubview(bodyStack)
+        NSLayoutConstraint.activate([
+            bodyStack.topAnchor.constraint(equalTo: flip.topAnchor),
+            bodyStack.leadingAnchor.constraint(equalTo: flip.leadingAnchor),
+            bodyStack.trailingAnchor.constraint(equalTo: flip.trailingAnchor),
+            bodyStack.bottomAnchor.constraint(equalTo: flip.bottomAnchor),
+        ])
+        scroll.documentView = flip; scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
@@ -709,25 +721,21 @@ final class PopoverVC: NSViewController {
             outer.topAnchor.constraint(equalTo: board.topAnchor, constant: 12),
             outer.leadingAnchor.constraint(equalTo: board.leadingAnchor, constant: 14),
             outer.trailingAnchor.constraint(equalTo: board.trailingAnchor, constant: -14),
+            outer.bottomAnchor.constraint(equalTo: board.bottomAnchor, constant: -12),  // CRITICAL: popover sizes to content — without this the window keeps the stale 580pt frame and clips the footer
             board.widthAnchor.constraint(equalToConstant: 372),
-            scroll.heightAnchor.constraint(equalToConstant: 274),
+            scroll.heightAnchor.constraint(equalToConstant: 240),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
         ])
         reload(stats)
     }
 
-    /// scroll the postings list to its TOP — bodyStack is not flipped, so (0,0)
-    /// is the BOTTOM origin; set the clip bounds origin to the document's top edge.
+    /// scroll the postings list to its TOP — the document view is flipped, so
+    /// origin (0,0) IS the top; no stale-clip math, no race with re-renders.
     private func scrollBodyToTop() {
-        // re-layout after re-adding arranged views runs AFTER this call and
-        // restores the old origin — set ours once the layout has settled
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let doc = self.scroll.documentView else { return }
-            let clip = self.scroll.contentView
-            let topY: CGFloat = doc.isFlipped ? 0 : doc.frame.height - clip.frame.height
-            clip.setBoundsOrigin(NSPoint(x: 0, y: max(topY, 0)))
-            clip.needsDisplay = true
+            self.scroll.contentView.setBoundsOrigin(NSPoint(x: 0, y: doc.isFlipped ? 0 : doc.frame.height - self.scroll.contentView.frame.height))
         }
     }
 
@@ -1389,6 +1397,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+        if CommandLine.arguments.contains("--realpop") {  // test hook: show the REAL NSPopover at launch
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                guard let self = self else { return }
+                self.popover.behavior = .applicationDefined  // stay open for capture
+                NSApp.activate(ignoringOtherApps: true)
+                self.item.button?.performClick(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    FileHandle.standardError.write(Data("popover.isShown=\(self.popover.isShown)\n".utf8))
+                }
+            }
+        }
         if CommandLine.arguments.contains("--pop") {  // test hook: render popover view in a plain window
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 guard let self = self else { return }
@@ -1491,6 +1510,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 if CommandLine.arguments.contains("--selftest") {
+    let vc = PopoverVC()
+    let v = vc.view
+    v.layoutSubtreeIfNeeded()
+    print("popover fitting size:", v.fittingSize)
     let s = compute()
     print("reqs=\(s.reqs) today=$\(String(format: "%.2f", s.total)) yesterday=$\(String(format: "%.2f", s.yesterday)) historyDays=\(s.history.count)")
     for h in s.history { print("\(h.date)\t$\(String(format: "%.2f", h.spend))\t$\(String(format: "%.2f", h.saved))\t\(h.reqs)") }
