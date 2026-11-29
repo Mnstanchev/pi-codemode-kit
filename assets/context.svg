@@ -1,20 +1,20 @@
 <svg width="880" height="380" viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
   <rect width="880" height="380" fill="#0d1117"/>
   <text x="40" y="46" fill="#e6edf3" font-size="24" font-weight="700">The same task. What your agent's context actually sees.</text>
-  <text x="40" y="72" fill="#8b949e" font-size="14">Code Mode evidence chain, measured in production — tool payloads vs what reaches the model</text>
+  <text x="40" y="72" fill="#8b949e" font-size="14">Code Mode, measured in daily use (2026-11-29) — 493 script runs, 6,905 nested tool calls</text>
 
   <!-- Panel 1: old way -->
   <text x="60" y="118" fill="#f85149" font-size="15" font-weight="700">Calling tools one by one</text>
   <rect x="60" y="130" width="700" height="46" rx="8" fill="#21262d"/>
   <rect x="60" y="130" width="640" height="46" rx="8" fill="#67222a"/>
-  <text x="76" y="159" fill="#ffa198" font-size="14" font-weight="600">1,924 chars of raw tool payload — re-read on every turn</text>
+  <text x="76" y="159" fill="#ffa198" font-size="14" font-weight="600">5.8M chars of raw tool payload — would be re-read on every turn</text>
   <text x="60" y="200" fill="#8b949e" font-size="13">+ every tool schema in the prompt, before work even starts</text>
 
   <!-- Panel 2: new way -->
   <text x="60" y="248" fill="#3fb950" font-size="15" font-weight="700">One script, only the answer returns</text>
   <rect x="60" y="260" width="700" height="46" rx="8" fill="#21262d"/>
   <rect x="60" y="260" width="59" height="46" rx="8" fill="#1f6f37"/>
-  <text x="130" y="289" fill="#7ee2b8" font-size="14" font-weight="600">178 chars — the summary</text>
+  <text x="76" y="289" fill="#7ee2b8" font-size="14" font-weight="600">537k chars — only the answers returned</text>
   <text x="60" y="330" fill="#8b949e" font-size="13">+ 0 tool schemas in the prompt — discovered on demand by the script</text>
 
   <!-- big stat -->
