@@ -1,0 +1,58 @@
+// @description Ruling sweep — closes the "failure → permanent rule" gap
+// (harness Part 4 made mechanical). Collects every recorded deviation/flake
+// from VERIFICATION.md sources: the version on origin/master (post-merge) and
+// any extra paths passed (e.g. an active worktree's file). Prints each as a
+// candidate rule and APPENDS unique entries to ~/.pi/agent/ruling-queue.md so
+// the session-close ritual cannot forget them. Run at merge time, before
+// commit; the close ritual reads the queue and promotes each line into a
+// guard, saved script, or one-line rule — or explicitly discards it.
+// ARGS: { repo?: "<local repo path>" (default pwd), paths?: ["<VERIFICATION.md>", ...] }
+// @tools: ctx_execute (shell)
+const shell = (cmd) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: 30000 });
+
+async function run() {
+  let repo = (ARGS.repo || "").trim();
+  if (!repo) repo = (await shell(`pwd`)).trim();
+  const extras = (ARGS.paths || []).filter(Boolean);
+  const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+
+  const code = [
+    `cd ${q(repo)} || { echo "REPO_NOT_FOUND:${repo}"; exit 1; }`,
+    // master's copy (survives worktree removal — mt-task82 precedent)
+    `echo "===== SOURCE master:VERIFICATION.md"`,
+    `git show origin/master:VERIFICATION.md 2>/dev/null | sed -n '/^[# ]*## *Notes/,/^## [^N]/p' || echo "(none on master)"`,
+    ...extras.map((p) => `echo "===== SOURCE ${p}"; sed -n '/^[# ]*## *Notes/,/^## [^N]/p' ${q(p)} 2>/dev/null || echo "(missing)"`),
+    `true`,
+  ].join("\n");
+  const raw = await shell(code);
+  if (/REPO_NOT_FOUND/.test(raw)) return `ruling_sweep: REPO_NOT_FOUND (${repo})`;
+
+  // candidate rules = numbered/bulleted lines inside the Notes sections
+  const lines = String(raw).split("\n");
+  const cands = [];
+  let cur = "";
+  for (const l of lines) {
+    if (/^===== SOURCE/.test(l)) { cur = l; continue; }
+    const m = /^\s*(?:\d+\.|[-*])\s+(.{20,})$/.exec(l);
+    if (m) cands.push(`${cur.replace("===== SOURCE ", "")} :: ${m[1].trim()}`);
+  }
+  if (!cands.length) return "ruling_sweep: no recorded deviations found — nothing to promote.";
+
+  // persistent queue: append unique lines (the close ritual consumes this)
+  const uniq = [...new Set(cands)];
+  const queue = "/Users/stanchito/.pi/agent/ruling-queue.md";
+  const existing = String(await shell(`cat ${q(queue)} 2>/dev/null || true`)).split("\n");
+  const fresh = uniq.filter((c) => !existing.some((e) => e.includes(c.slice(0, 60))));
+  if (fresh.length) {
+    const stamp = new Date().toISOString().slice(0, 10);
+    const block = `\n## ${stamp} (${repo.split("/").pop()})\n` + fresh.map((c) => `- ${c}`).join("\n") + "\n";
+    await shell(`cat >> ${q(queue)} <<'QEOF'${block}QEOF`);
+  }
+  return [
+    `ruling_sweep: ${cands.length} deviations found, ${fresh.length} NEW → queued in ruling-queue.md`,
+    ...uniq.slice(0, 10).map((c) => "  • " + c.slice(0, 140)),
+    fresh.length < uniq.length ? `  (${uniq.length - fresh.length} already queued)` : "",
+    "PROMOTE each before commit: guard line | saved script | spec rule — or discard explicitly.",
+  ].filter(Boolean).join("\n");
+}
+return run();
