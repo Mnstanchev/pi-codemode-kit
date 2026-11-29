@@ -767,8 +767,12 @@ final class PopoverVC: NSViewController {
         }
         target?.isHidden = !on
         heads.append(h)
-        bodyStack.setCustomSpacing(7, after: h)
         return h
+    }
+    /// add a section head with the design's 7pt below (13pt above is set in makeHead)
+    private func addHead(_ h: SectionHead) {
+        bodyStack.addArrangedSubview(h)
+        bodyStack.setCustomSpacing(7, after: h)
     }
 
     private func clickable(_ view: NSView, _ handler: @escaping () -> Void) -> NSView {
@@ -800,7 +804,7 @@ final class PopoverVC: NSViewController {
         sparkHead?.setRight("now \(hourNow)h")
         // deltaLine stays in the fixed burn row — a re-render must not steal it out of there
 
-        bodyStack.addArrangedSubview(makeHead("projects & worktrees", target: nil))
+        addHead(makeHead("projects & worktrees", target: nil))
         let workers = WorkerFeed.get()
         for p in stats.projects {
             let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
@@ -869,7 +873,7 @@ final class PopoverVC: NSViewController {
             bodyStack.setCustomSpacing(14, after: toks)
         }
 
-        bodyStack.addArrangedSubview(makeHead("models", target: nil))
+        addHead(makeHead("models", target: nil))
         for m in stats.models {
             let share = m.use.cost / max(stats.models.first?.use.cost ?? 1, 0.0001)
             let micon = NSImageView(image: Lucide.image("cpu", size: 12, color: .secondaryLabelColor))
