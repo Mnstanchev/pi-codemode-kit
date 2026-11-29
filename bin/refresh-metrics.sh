@@ -10,7 +10,7 @@ set -euo pipefail
 KIT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KIT_DIR"
 
-python3 - <<'PYEOF'
+MCP_TOOLS="${1:-}" python3 - <<'PYEOF'
 import json, datetime, re, os, sys
 
 today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
@@ -49,7 +49,7 @@ flash_pct = 100 * sum(1 for r in win if "flash" in r.get("model", "")) / max(nre
 fires = sum(1 for r in win if r.get("guardFired")) + sum(1 for r in win if r.get("ladderFired"))
 
 missing = []
-MCP_TOOLS = ARGS.get("mcpTools") if isinstance(ARGS, dict) else None  # current MCP catalog size: measure with mcp({})
+MCP_TOOLS = os.environ.get("MCP_TOOLS")  # current MCP catalog size: measure with mcp({}) in a pi session
 def sub(text, pat, repl, label, count=1, flags=0):
     new, n = re.subn(pat, repl, text, count=count, flags=flags)
     if n == 0: missing.append(label)
