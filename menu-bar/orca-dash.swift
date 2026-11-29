@@ -681,7 +681,7 @@ final class PopoverVC: NSViewController {
         let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quit]); footer.spacing = 6
         footer.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
 
-        bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
+        bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 2
         bodyStack.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 14, right: 2)
         bodyStack.translatesAutoresizingMaskIntoConstraints = false
         let flip = FlippedView()
@@ -767,7 +767,7 @@ final class PopoverVC: NSViewController {
         }
         target?.isHidden = !on
         heads.append(h)
-        if target != nil { bodyStack.setCustomSpacing(7, after: h) }
+        bodyStack.setCustomSpacing(7, after: h)
         return h
     }
 
@@ -840,7 +840,7 @@ final class PopoverVC: NSViewController {
                     let (tag, col) = stateTag(wi.state)
                     let asv = NSMutableAttributedString(attributedString: wn.attributedStringValue)
                     asv.append(NSAttributedString(string: "  \(shortId(wi.taskId)) \(tag)",
-                        attributes: [.font: displayFont(9.5), .foregroundColor: col]))
+                        attributes: [.font: displayFont(9), .foregroundColor: col]))
                     wn.attributedStringValue = asv
                 }
                 let wc = NSTextField(labelWithString: "$" + String(format: "%.2f", w.use.cost))
