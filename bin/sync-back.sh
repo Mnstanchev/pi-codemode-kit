@@ -7,6 +7,7 @@
 set -euo pipefail
 KIT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PI_DIR="${PI_DIR:-$HOME/.pi/agent}"
+cd "$KIT_DIR"   # everything below uses kit-relative paths regardless of caller cwd
 
 KIT_OWNED=(
   "extensions/saved-runner.ts"
@@ -59,7 +60,7 @@ fi
 # Local verification (replaces the GitHub Actions runner we don't have):
 # same checks ci.yml used to run, executed here before anything is pushed.
 for f in skills/code-mode-saved/scripts/*.js; do
-  t=$(mktemp /tmp/sbcheck-XXXXXX.js); { printf '(async()=>{\n'; cat "$f"; printf '\n})()'; } > "$t"
+  t=$(mktemp -d)/sbcheck.js; { printf '(async()=>{\n'; cat "$f"; printf '\n})()'; } > "$t"
   node --check "$t" || { echo "SYNTAX FAIL: $f"; rm -f "$t"; exit 1; }
   rm -f "$t"
 done

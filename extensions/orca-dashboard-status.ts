@@ -4,7 +4,8 @@
 // all-time), orca terminal list for worktree/branch names. Refreshes at most
 // every 60s; the ledger parse is O(today's rows), tiny.
 // Deploy: copied by install.sh; takes effect on /reload.
-import { appendFileSync, readFileSync, existsSync, statSync } from "node:fs";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, basename, resolve } from "node:path";
 
@@ -72,16 +73,16 @@ async function buildLine(cwd: string): Promise<string> {
 }
 
 export default function orcaDashboardStatus(pi: ExtensionAPI): void {
-  const refresh = (ctx: { cwd: string }) => {
+  const refresh = (cwd: string, ui: { setStatus?: (id: string, text: string) => void } | undefined) => {
     const now = Date.now();
-    if (cache && now - cache.at < REFRESH_MS) { ctx.ui?.setStatus?.("orca-dash", cache.text); return; }
-    if (inflight) { inflight.then((t) => ctx.ui?.setStatus?.("orca-dash", t)).catch(() => {}); return; }
-    inflight = buildLine(resolve(ctx.cwd))
+    if (cache && now - cache.at < REFRESH_MS) { ui?.setStatus?.("orca-dash", cache.text); return; }
+    if (inflight) { void inflight.then((t) => ui?.setStatus?.("orca-dash", t)).catch(() => {}); return; }
+    inflight = buildLine(resolve(cwd))
       .then((text) => { cache = { at: Date.now(), text }; return text; })
       .catch(() => "⚡ orca-dash: ledger read failed");
-    inflight.then((t) => ctx.ui?.setStatus?.("orca-dash", t)).catch(() => {});
+    void inflight.then((t) => ui?.setStatus?.("orca-dash", t)).catch(() => {});
   };
-  (pi as unknown as { on: (ev: string, fn: (e: never, c: never) => void) => void }).on("agent_end" as never, ((event: unknown, ctx: { cwd: string; ui?: { setStatus?: (id: string, text: string) => void } }) => {
-    refresh({ cwd: ctx.cwd });
-  }) as never);
+  pi.on("agent_end", (event, ctx) => {
+    refresh(ctx.cwd, ctx.ui as { setStatus?: (id: string, text: string) => void } | undefined);
+  });
 }
