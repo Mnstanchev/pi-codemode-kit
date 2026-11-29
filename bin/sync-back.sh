@@ -42,6 +42,15 @@ for d in "${KIT_OWNED_DIRS[@]}"; do
 done
 
 if [ "$changed" = 0 ]; then echo "sync-back: kit already matches the working library."; exit 0; fi
+# Local verification (replaces the GitHub Actions runner we don't have):
+# same checks ci.yml used to run, executed here before anything is pushed.
+for f in skills/code-mode-saved/scripts/*.js; do node --check "$f" || exit 1; done
+bash -n bin/code-mode-doctor && bash -n bin/sync-back.sh && bash -n install.sh || exit 1
+export TESTDIR=$(mktemp -d); mkdir -p "$TESTDIR/.pi/agent"
+PI_DIR="$TESTDIR/.pi/agent" ./install.sh > /dev/null
+test -f "$TESTDIR/.pi/agent/extensions/saved-runner.ts" && \
+test -f "$TESTDIR/.pi/agent/skills/code-mode-recipes/SKILL.md" && \
+test -x "$TESTDIR/.pi/agent/bin/code-mode-doctor" && echo "verify: OK" || { echo "verify FAILED — not pushing"; exit 1; }
 cd "$KIT_DIR"
 git add -A
 git commit -q -m "sync-back from working pi agent dir ($(date +%F))"
