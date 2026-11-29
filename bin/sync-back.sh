@@ -46,7 +46,7 @@ for d in "${KIT_OWNED_DIRS[@]}"; do
      dest="$KIT_DIR/$d/$rel"
      mkdir -p "$(dirname "$dest")"
      cmp -s "$PI_DIR/$d/$f" "$dest" || { cp "$PI_DIR/$d/$f" "$dest"; echo "updated: $d/$rel"; changed=1; }
-   done < <(cd "$PI_DIR/$d" && find . -type f ! -name SKILL.md)
+   done < <(cd "$PI_DIR/$d" && find . -type f ! -name SKILL.md $(for o in "${OURS_ONLY[@]:-}"; do [ -n "$o" ] && printf ' ! -name %s' "$o"; done))
 done
 
 if [ "$changed" = 0 ]; then
