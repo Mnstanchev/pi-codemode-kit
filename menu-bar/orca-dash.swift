@@ -17,12 +17,14 @@ struct ModelUse { let name: String; var use = Use() }
 struct Stats {
     let projects: [Project]; let models: [ModelUse]
     let total: Double; let reqs: Int
+    let burnPerHour: Double; let hourly: [Bucket]
     let cacheSaved: Double
     let keptPct: String; let keptChars: String
     var totalIn: Int { projects.reduce(0) { $0 + $1.use.inFresh } }
     var totalCached: Int { projects.reduce(0) { $0 + $1.use.cached } }
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
 }
+struct Bucket { let hour: Int; let cost: Double }
 
 func sym(_ name: String) -> NSImage {
     // SF Symbol names vary across macOS builds — never force-unwrap; fall back
@@ -81,6 +83,7 @@ func compute() -> Stats {
     var projects: [String: Use] = [:]
     var worktrees: [String: [String: Use]] = [:]   // project -> worktree -> use
     var models: [String: Use] = [:]
+    var buckets: [Bucket] = []
     var total = 0.0, reqs = 0, cacheTok = 0
     for line in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl").split(separator: "\n") {
         guard line.contains(today), let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
@@ -101,6 +104,9 @@ func compute() -> Stats {
         var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
         mu.cost += cost; mu.reqs += 1; models[model] = mu
         total += cost; reqs += 1; cacheTok += cached
+        if let ts = (d["timestamp"] as? String), let hh = Int(ts.dropFirst(11).prefix(2)) {
+            buckets.append(Bucket(hour: hh, cost: cost))
+        }
     }
     var cacheSaved = 0.0
     for (m, u) in models {
@@ -117,9 +123,34 @@ func compute() -> Stats {
         return Project(name: proj, use: projects[proj] ?? Use(), worktrees: wts)
     }.sorted { $0.use.cost > $1.use.cost }
     let mlist = models.map { ModelUse(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
-    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, cacheSaved: cacheSaved,
+    var merged: [Int: Double] = [:]
+    for b in buckets { merged[b.hour, default: 0] += b.cost }
+    let hourly = (0...23).compactMap { h -> Bucket? in merged[h].map { Bucket(hour: h, cost: $0) } ?? Bucket(hour: h, cost: 0) }
+    let hourNow = Calendar.current.component(.hour, from: Date())
+    let rateTok = merged[hourNow] ?? 0
+    let burn = rateTok > 0 ? rateTok / max(Double(Calendar.current.component(.minute, from: Date())), 1) * 60 : 0
+    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, burnPerHour: burn, hourly: hourly,
+                 cacheSaved: cacheSaved,
                  keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
                  keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k")
+}
+
+final class BarsView: NSView {
+    var buckets: [Bucket] = [] { didSet { needsDisplay = true } }
+    override func draw(_ dirtyRect: NSRect) {
+        guard !buckets.isEmpty else { return }
+        let maxC = max(buckets.map(\.cost).max() ?? 1, 0.0001)
+        let barW = bounds.width / CGFloat(buckets.count)
+        let nowH = Calendar.current.component(.hour, from: Date())
+        for b in buckets {
+            let h = CGFloat(b.cost / maxC) * (bounds.height - 2)
+            if h < 0.5 { continue }
+            let rect = NSRect(x: CGFloat(b.hour) * barW + 1, y: 0, width: max(barW - 2, 1.5), height: h)
+            let isNow = b.hour == nowH
+            (isNow ? NSColor.controlAccentColor : NSColor.controlAccentColor.withAlphaComponent(0.35)).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill()
+        }
+    }
 }
 
 func money(_ v: Double, size: CGFloat = 28, weight: NSFont.Weight = .bold) -> NSAttributedString {
@@ -151,6 +182,10 @@ final class PopoverVC: NSViewController {
     private let rowsStack = NSStackView()
     private let modelsStack = NSStackView()
     private let footModels = NSTextField(labelWithString: "")
+    private let burnLine = NSTextField(labelWithString: "")
+    private let bars = BarsView()
+    private var openTotal = -1.0
+    private let deltaLine = NSTextField(labelWithString: "")
 
     override func loadView() {
         let effect = NSVisualEffectView()
@@ -193,7 +228,14 @@ final class PopoverVC: NSViewController {
         let divider1 = NSBox(); divider1.boxType = .separator
         let divider2 = NSBox(); divider2.boxType = .separator
 
+        burnLine.font = NSFont.systemFont(ofSize: 11); burnLine.textColor = .secondaryLabelColor
+        deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
+        bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        bars.widthAnchor.constraint(equalToConstant: 330).isActive = true
+        let sparkCap = NSTextField(labelWithString: "SPEND BY HOUR (LOCAL)")
+        sparkCap.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold); sparkCap.textColor = .secondaryLabelColor
         let outer = NSStackView(views: [title, hero, keptChip, divider1,
+                                        burnLine, deltaLine, sparkCap, bars,
                                         sectionHeader("by project — worktrees"), rowsStack,
                                         sectionHeader("models"), modelsStack,
                                         divider2, footer])
@@ -261,6 +303,13 @@ final class PopoverVC: NSViewController {
         heroSpend.attributedStringValue = money(s.total)
         heroSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
         keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · \(tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))) "
+        burnLine.stringValue = s.burnPerHour > 0.0001
+            ? "🔥 burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)"
+            : "🔥 burn rate ≈ $0.00/h"
+        if openTotal < 0 { openTotal = s.total }
+        let d = s.total - openTotal
+        deltaLine.stringValue = "▲ $\(String(format: "%.2f", d)) since OrcaDash opened"
+        bars.buckets = s.hourly
         rowsStack.arrangedSubviews.filter { [""].contains($0.identifier?.rawValue) }.forEach { $0.removeFromSuperview() }
         rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for p in s.projects.prefix(4) { projectRow(p).forEach { rowsStack.addArrangedSubview($0) } }
@@ -286,7 +335,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
     enum Tab: Int { case projects = 0, models = 1 }
     let table = NSTableView()
     private var tab = Tab.projects
-    var stats: Stats = Stats(projects: [], models: [], total: 0, reqs: 0, cacheSaved: 0, keptPct: "0", keptChars: "0k")
+    var stats: Stats = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [], cacheSaved: 0, keptPct: "0", keptChars: "0k")
     private let heroToday = NSTextField(labelWithString: "$0.00")
     private let heroSaved = NSTextField(labelWithString: "$0.00")
     private let heroKept = NSTextField(labelWithString: "0%")
@@ -426,7 +475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let popover = NSPopover()
     let popVC = PopoverVC()
     var dash: DashWindowController?
-    var stats = Stats(projects: [], models: [], total: 0, reqs: 0, cacheSaved: 0, keptPct: "0", keptChars: "0k")
+    var stats = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [], cacheSaved: 0, keptPct: "0", keptChars: "0k")
     let rightMenu = NSMenu()
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -442,7 +491,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildRightMenu()
         refresh(false)
         Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh(false) }
+        startLedgerWatch()
     }
+
+    private var pendingDebounce: DispatchWorkItem?
+    private func startLedgerWatch() {
+        let home = NSHomeDirectory()
+        let paths = [home + "/.pi/openrouter-workspace-cost", home + "/.pi/codemode-savings"] as NSArray
+        let selfCB: FSEventStreamCallback = { _, infoPtr, _, _, _, _ in
+            DispatchQueue.main.async {
+                guard let infoPtr = infoPtr else { return }
+                let me = Unmanaged<AppDelegate>.fromOpaque(infoPtr).takeUnretainedValue()
+                me.pendingDebounce?.cancel()
+                let w = DispatchWorkItem { [weak me] in me?.refresh(true) }
+                me.pendingDebounce = w
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+            }
+        }
+        var fseCtx = FSEventStreamContext(version: 0, info: Unmanaged.passRetained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        guard let stream = FSEventStreamCreate(kCFAllocatorDefault, selfCB, &fseCtx, paths,
+                                               FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.2,
+                                               FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)) else { return }
+        FSEventStreamScheduleWithRunLoop(stream, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        FSEventStreamStart(stream)
+    }
+
 
     @objc func openDashboard() {
         if dash == nil { dash = DashWindowController() }
