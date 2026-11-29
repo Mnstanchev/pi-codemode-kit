@@ -501,8 +501,15 @@ final class SectionHead: NSView {
             addSubview(rl)
             cons.append(rl.trailingAnchor.constraint(equalTo: trailingAnchor))
             cons.append(rl.centerYAnchor.constraint(equalTo: centerYAnchor))
+            rightLabel = rl
         }
         NSLayoutConstraint.activate(cons)
+    }
+    private var rightLabel: NSTextField?
+    func setRight(_ text: String?) {
+        guard let rl = rightLabel else { return }
+        rl.attributedStringValue = tracked(text ?? "", 8.5, .tertiaryLabelColor)
+        rl.isHidden = (text ?? "").isEmpty
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func toggle() {
@@ -544,6 +551,7 @@ final class PopoverVC: NSViewController {
     private var mode: Mode = .main
     private var detailTitleStr = ""; private var detailKind = ""
     private var detailProject: Project?; private var detailWorktree: Worktree?; private var detailModel: ModelUse?
+    private var sparkHead: SectionHead?
     // body
     private let bodyStack = NSStackView()
     private let scroll = NSScrollView()
@@ -589,7 +597,7 @@ final class PopoverVC: NSViewController {
         keptChip.font = NSFont.systemFont(ofSize: 10.5, weight: .medium)
         // FIDS LCD band: dot-leader rows on a black inset panel — the board's primary read
         func lcdRow(_ label: String, _ v: NSTextField) -> NSView {
-            let l = NSTextField(labelWithString: ""); l.attributedStringValue = tracked(label, 9, .secondaryLabelColor)
+            let l = NSTextField(labelWithString: ""); l.attributedStringValue = tracked(label, 10, .secondaryLabelColor)
             v.wantsLayer = true
             let lead = LeaderView()
             let row = NSStackView(views: [l, lead, v]); row.spacing = 8
@@ -597,7 +605,7 @@ final class PopoverVC: NSViewController {
             lead.widthAnchor.constraint(greaterThanOrEqualToConstant: 16).isActive = true
             lead.centerYAnchor.constraint(equalTo: row.centerYAnchor, constant: -2).isActive = true
             row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
-            row.widthAnchor.constraint(equalToConstant: 336).isActive = true
+            row.widthAnchor.constraint(equalToConstant: 312).isActive = true
             return row
         }
         let lcdSep = NSBox(); lcdSep.boxType = .separator
@@ -663,8 +671,7 @@ final class PopoverVC: NSViewController {
                             target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.isBordered = false
         quit.controlSize = .small
-        let quitGap = NSView(); quitGap.widthAnchor.constraint(equalToConstant: 10).isActive = true
-        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quitGap, quit]); footer.spacing = 8
+        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quit]); footer.spacing = 6
         footer.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
 
         bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
@@ -673,24 +680,37 @@ final class PopoverVC: NSViewController {
         scroll.documentView = bodyStack; scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        let divider1 = NSBox(); divider1.boxType = .separator
 
         let headerRow = NSStackView(views: [backBtn, topTitle, NSView(), popClock]); headerRow.spacing = 10
 
+        // the spark is PINNED (mockup): section head + bars live between the burn row and the scroll
+        let sparkHeadView = SectionHead("spend by hour", right: "")
+        sparkHeadView.translatesAutoresizingMaskIntoConstraints = false
+        sparkHeadView.onToggle = { [weak self] on in self?.bars.isHidden = !on }
+        sparkHead = sparkHeadView
+        bars.isHidden = false
         // the LCD band carries the numbers
-        let outer = NSStackView(views: [headerRow, lcd, divider1, burnRow, scroll, footer])
+        let footerSep = NSBox(); footerSep.boxType = .separator  // mockup pop-foot border-top
+        let outer = NSStackView(views: [headerRow, lcd, burnRow, sparkHeadView, bars, scroll, footerSep, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
-        outer.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
-        outer.setCustomSpacing(10, after: divider1)
+        outer.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+        outer.setCustomSpacing(9, after: lcd)        // lcd → burn (mockup: burn margin-top 9, no divider)
+        outer.setCustomSpacing(10, after: burnRow)   // burn → spark
+        outer.setCustomSpacing(7, after: sparkHeadView) // head → bars
+        outer.setCustomSpacing(10, after: bars)      // spark → scroll
+        outer.setCustomSpacing(10, after: scroll)    // scroll → footer rule
+        outer.setCustomSpacing(9, after: footerSep)
         outer.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(outer)
         burnRow.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true  // burn row spans full content width
+        sparkHeadView.widthAnchor.constraint(equalTo: bars.widthAnchor).isActive = true  // spark head aligns with bars
+        footerSep.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         NSLayoutConstraint.activate([
             outer.topAnchor.constraint(equalTo: board.topAnchor, constant: 12),
             outer.leadingAnchor.constraint(equalTo: board.leadingAnchor, constant: 14),
             outer.trailingAnchor.constraint(equalTo: board.trailingAnchor, constant: -14),
             board.widthAnchor.constraint(equalToConstant: 372),
-            scroll.heightAnchor.constraint(equalToConstant: 320),
+            scroll.heightAnchor.constraint(equalToConstant: 274),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
         ])
@@ -762,9 +782,7 @@ final class PopoverVC: NSViewController {
         }
 
         let hourNow = Calendar.current.component(.hour, from: Date())
-        let sparkHead = makeHead("spend by hour", right: "now \(hourNow)h", target: bars)
-        bodyStack.addArrangedSubview(sparkHead)
-        bodyStack.addArrangedSubview(bars)
+        sparkHead?.setRight("now \(hourNow)h")
         // deltaLine stays in the fixed burn row — a re-render must not steal it out of there
 
         bodyStack.addArrangedSubview(makeHead("projects & worktrees", target: nil))
@@ -843,7 +861,7 @@ final class PopoverVC: NSViewController {
             let name = NSTextField(labelWithString: m.name)
             name.font = NSFont.systemFont(ofSize: 12)
             let pct = NSTextField(labelWithString: String(format: "%.0f%%", share * 100))
-            pct.font = NSFont.systemFont(ofSize: 11, weight: .medium); pct.textColor = .controlAccentColor
+            pct.font = NSFont.systemFont(ofSize: 11, weight: .medium); pct.textColor = .secondaryLabelColor
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", m.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
             let row = NSStackView(views: [micon, pct, name, NSView(), cost]); row.spacing = 7
@@ -1048,11 +1066,11 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let boardTitle = NSTextField(labelWithString: ""); boardTitle.attributedStringValue = tracked("Orcadash ✦ Live spend", 11, boardAmber)
         let headerBand = NSStackView(views: [boardTitle, NSView(), dashClock]); headerBand.spacing = 8
         headerBand.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
-        headerBand.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 4, right: 20)
+        headerBand.edgeInsets = NSEdgeInsets(top: 14, left: 20, bottom: 6, right: 20)
         func tick(_ label: String, _ v: NSTextField, _ color: NSColor) -> NSView {
             let l = NSTextField(labelWithString: ""); l.attributedStringValue = tracked(label, 9, .secondaryLabelColor)
             v.wantsLayer = true
-            v.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold); v.textColor = color
+            v.font = NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold); v.textColor = color
             let s = NSStackView(views: [l, v]); s.spacing = 7; s.alignment = .centerY
             return s
         }
@@ -1061,7 +1079,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
                                           tick("Saved — cache", heroSaved, .systemGreen), dotSep(),
                                           tick("Kept out", heroKept, .labelColor), dotSep(),
                                           tick("Tokens in · cached · out", heroTok, .labelColor)])
-        heroRow.orientation = .horizontal; heroRow.spacing = 16
+        heroRow.orientation = .horizontal; heroRow.spacing = 22
         heroRow.edgeInsets = NSEdgeInsets(top: 6, left: 20, bottom: 6, right: 20)
 
         // FIDS tab bar — tracked condensed labels, amber rule under the active tab
@@ -1130,7 +1148,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         footer.translatesAutoresizingMaskIntoConstraints = false
         dayChart.translatesAutoresizingMaskIntoConstraints = false
         dayChart.heightAnchor.constraint(equalToConstant: 52).isActive = true
-        let chartCard = NSStackView(views: [dayChart]); chartCard.edgeInsets = NSEdgeInsets(top: 6, left: 24, bottom: 2, right: 24)
+        let chartCard = NSStackView(views: [dayChart]); chartCard.edgeInsets = NSEdgeInsets(top: 4, left: 24, bottom: 0, right: 24)
         chartCard.translatesAutoresizingMaskIntoConstraints = false
 
         content.addSubview(headerBand); content.addSubview(heroRow); content.addSubview(tabBar)
@@ -1150,7 +1168,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             tabRule.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
             tabRule.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             tabRule.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
-            chartCard.topAnchor.constraint(equalTo: tabRule.bottomAnchor, constant: 10),
+            chartCard.topAnchor.constraint(equalTo: tabRule.bottomAnchor, constant: 14),
             chartCard.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
             chartCard.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
             scroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8),
