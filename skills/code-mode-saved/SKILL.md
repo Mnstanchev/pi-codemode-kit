@@ -91,6 +91,35 @@ repo-root project) + detect_changes delta overlay. Returns graph_project,
 graph_hint, and delta: which paths the graph does NOT cover (grep only those
 locally; everything else is findable in the graph — zero re-discovery).
 
+## wait-for-job (the sanctioned no-sleep-poll pattern, ONE call)
+
+File: scripts/wait-for-job.js
+
+Starts a job detached, waits for its exit INSIDE the ctx_execute subprocess
+(poll loop runs in shell, never in a model turn), prints exit code + last 25
+log lines. The sleep-poll guard cannot fire on this shape. Timeout defaults
+1800s; on timeout the job is killed and reported. ARGS: {cmd, log?, timeoutS?}
+
+## research-fact (grounded web claim — anti-hallucination for research)
+
+File: scripts/research-fact.js
+
+Search oss-web (SearXNG on Kiri) → fetch top result via Firecrawl → store in
+ctx_index → return quote + URL + stored-source. Rule: web citations come from
+the stored ctx_index source (re-findable via ctx_search), never from model
+memory. ARGS: {query, fetchIndex?=1, maxChars?=6000}
+
+## session-audit (per-day cost/warning/rejection audit of ALL pi sessions)
+
+File: scripts/session-audit.js (scanner: bin/session-audit.js)
+
+ONE call replaces the hand-written JSONL scanners from 2026-11-29. Lists every
+pi session for a day (terminal + Orca worktrees) with cost, purpose, top
+tools, REAL guard fires (steering injections, not quoted/source text), and
+rejections classified into secret-denials / aborts / merge-conflict dumps —
+never lump them together (the old scanner counted conflict markers as
+"rejections"). Run at any cost-review or post-mortem. ARGS: {day?: "YYYY-MM-DD"}
+
 ## read_files (ladder-safe multi-file read — one call instead of read×N)
 
 File: scripts/read_files.js

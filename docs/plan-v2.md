@@ -69,6 +69,29 @@ Reorganized around what the second-pass research proved: **cache economics decid
 3. **Week 3 — "productive":** E1–E3 + B2 session batching in scheduled-run → v1.3.
 4. **Ongoing:** B1/B3/B4 guidance lines in doctor, F1/F2, A6.
 
+## Release hygiene decision (2026-11-29, item 31)
+
+Direct push to main remains the workflow UNTIL the first npm/ghcr release.
+At first release, adopt the microsoft/cates maintainer standard: OIDC-only
+publishing (no silent bootstrap-token fallback), branch protection bound to
+app IDs, and the disposable-PR verification (a failing required check must
+actually block) before the protection is trusted. Recorded decision — not an
+open TODO until release planning starts.
+
+## Thinking-level decision (2026-11-29, item 6) — CLOSED
+
+DECIDED: keep `high`. Data (7-day ledger, 24,565 requests, $145.23): output
+tokens are 0.3% of billed tokens — output-side cost is ~9% of spend, so a
+medium-effort flip would save well under $1/day while risking quality on
+merge/verification work. Revisit only if output share crosses 20%.
+
+## Reindex automation decision (2026-11-29, item 14)
+
+Orca automations fire on GitHub events only (slack/github.*). Our merge-train
+merges LOCALLY (worktree → master, no PRs), so a `github.pr_merged` automation
+would never trigger. Auto-reindex therefore stays on the close ritual +
+`reindex_repo` saved script; revisit only if the merge-train moves to PRs.
+
 ## Non-goals (unchanged)
 
 Competing with provider-native PTC; full TS compile pipeline; anything that can't show a number in the ledger.
