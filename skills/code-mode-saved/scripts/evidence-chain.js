@@ -3,6 +3,7 @@
 // @param pattern (optional): search_graph name_pattern regex (default: get|list|fetch|create|sync)
 // @param fn (optional): function name to trace; auto-picked from the graph when omitted
 // @param filePattern (optional): search_graph file_pattern, e.g. route or Handler
+// @requires codebase_memory_mcp:read
 const proj = ARGS.project || "<your-project>";
 const pattern = ARGS.pattern || "get|list|fetch|create|sync";
 const t0 = Date.now();
