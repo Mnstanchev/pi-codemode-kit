@@ -1,0 +1,36 @@
+{
+  "context": {
+    "revision": "pi 1.7.0, extensions as of 2026-11-29",
+    "client": "pi coding agent",
+    "model": "z-ai/glm-5.3-flash (switch test: z-ai/glm-5.3-prime)",
+    "environment": "headless pi -p boots, macOS, /tmp/guard-test scratch repo with synthetic .env"
+  },
+  "recordedAt": "2026-11-29T20:55:00+02:00",
+  "checks": [
+    {
+      "kind": "permission-deny",
+      "description": "secret-guard: unattended session denied read of repo .env (2 denials recorded, denial #2 carried stop-warning; JSONL rows c921-style evidence in sessions --private-tmp-guard-test--)",
+      "status": "pass",
+      "evidence": "session 01a228a6 toolResult isError 'secret-guard: denied', 2 occurrences"
+    },
+    {
+      "kind": "permission-allow",
+      "description": "sanctioned pattern: --env-file-if-exists and explicit env vars remain permitted; normal bash/read outside secret paths unblocked (461 clean bash calls 2026-11-29)",
+      "status": "pass",
+      "evidence": "ledger 2026-11-29: no guardError rows; bash tool calls succeeded throughout"
+    },
+    {
+      "kind": "effective-configuration",
+      "description": "prime auto-switch: pi.setModel switched session model prime -> glm-5.3-flash; model_change row + ledger row model=flash with primeCostAtFire=0.034",
+      "status": "pass",
+      "evidence": "session 01a228b1 model_change rows 19:04:11 prime -> 19:04:13 flash"
+    },
+    {
+      "kind": "task-acceptance",
+      "description": "guard acceptance battery: sleep-poll detector (2 sleep-waits detected, user-visible toast), ladder re-arm (2 ladderFired ledger rows in one 12-call streak), secret-guard repeat steering (denial #2 message persisted)",
+      "status": "pass",
+      "evidence": "ledger rows ladderFired:true x2 (session 01a228af); guard tests 2026-11-29 transcript"
+    }
+  ],
+  "version": 1
+}
