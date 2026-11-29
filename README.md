@@ -135,7 +135,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 3. **Point MCP servers at codemode exposure** — `templates/mcp.example.json` shows the shape; give every server a one-line `description`
 4. **Add the rubric** — paste `templates/AGENTS-rubric.md` into your `AGENTS.md` (highest-leverage paste)
 5. **Work normally** — bulk tasks become one script; recurring tasks become one `run_saved_script` call
-6. **Measure** — `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`), plus `bin/waste-audit`, `bin/prompt-diet` (fixed-prefix cost + dead weight), `bin/flight-extract` + `bin/counterfactual` (replayable fixtures + "what would direct have cost" simulation), `bin/price-index` (the [MCP Token Price Index](docs/mcp-token-price-index.md) of your own servers)
+6. **Measure** — `~/.pi/agent/bin/spend-report.sh` (actual spend vs counterfactuals: same tokens on other OpenRouter models at live prices, and no-cache discipline; per-model), `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`), plus `bin/waste-audit`, `bin/prompt-diet` (fixed-prefix cost + dead weight), `bin/flight-extract` + `bin/counterfactual` (replayable fixtures + "what would direct have cost" simulation), `bin/price-index` (the [MCP Token Price Index](docs/mcp-token-price-index.md) of your own servers)
 7. **Benchmark honestly** — `bench/bench-run.sh 3` runs 6 trap-laden tasks with and without code mode and grades correctness, tokens, billed cost, cache traffic, and round trips
 
 </details>
