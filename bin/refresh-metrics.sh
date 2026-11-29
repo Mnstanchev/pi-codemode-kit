@@ -43,6 +43,10 @@ billed = sum(r.get("tokens", {}).get("total", 0) for r in win)
 cache = sum(r.get("tokens", {}).get("cacheRead", 0) for r in win)
 cache_pct = cache * 100 / max(billed, 1)
 nreq = len(win); nsess = len({r["sessionId"] for r in win})
+# round the volatile counters: the block updates on meaningful movement, not
+# on every single request that lands between two runs of this script
+nreq = round(nreq / 500) * 500 or nreq
+nsess = round(nsess / 10) * 10 or nsess
 flash_pct = 100 * sum(1 for r in win if "flash" in r.get("model", "")) / max(nreq, 1)
 fires = sum(1 for r in win if r.get("guardFired")) + sum(1 for r in win if r.get("ladderFired"))
 
