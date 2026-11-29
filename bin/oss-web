@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# oss-web — search via self-hosted SearXNG, fetch via self-hosted Firecrawl (Kiri docker stack)
+# usage: oss-web search "query" [n=6] | oss-web fetch "url" [max_chars=12000]
+# replaces @ollama/pi-web-search (removed from settings.json 2026-11-29, 402 out of credits)
+set -euo pipefail
+SEARX="${SEARX_URL:-http://127.0.0.1:8080}"
+FIRECRAWL="${FIRECRAWL_URL:-http://127.0.0.1:3002}"
+
+case "${1:-}" in
+  search)
+    q="${2:?query}"; n="${3:-6}"
+    eq=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")
+    curl -s "$SEARX/search?q=$eq&format=json" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+for r in d.get("results",[])[:int(sys.argv[1])]:
+    print(r.get("url",""))
+    t=(r.get("title") or "").strip(); print("  T:",t[:110])
+    c=(r.get("content") or "").replace("\n"," "); print("  ",c[:200])
+' "$n"
+    ;;
+  fetch)
+    url="${2:?url}"; max="${3:-12000}"
+    ju=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$url")
+    curl -s -X POST "$FIRECRAWL/v1/scrape" -H "Content-Type: application/json" \
+      -d "{\"url\":$ju,\"formats\":[\"markdown\"]}" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+doc=((d.get("data") or {}).get("markdown")) or d.get("markdown") or ""
+if not doc: print("fetch failed:", json.dumps(d)[:300]); sys.exit(1)
+print(doc[:int(sys.argv[1])])
+' "$max"
+    ;;
+  *)
+    echo "usage: oss-web search \"query\" [n] | oss-web fetch \"url\" [max_chars]" >&2
+    exit 2
+    ;;
+esac
