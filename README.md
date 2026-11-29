@@ -6,6 +6,8 @@
 
 **Code Mode** (a.k.a. **programmatic tool calling**) fixes the **MCP context window problem**: instead of your agent calling tools one by one — every raw JSON payload landing in context, paid for again on every turn, "too many tools" filling the prompt — the agent writes **one script** that chains, loops, and filters. Only the answer comes back. Built for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent; the pattern generalizes to any tool-calling agent.
 
+**Live ledgers, 2026-11-29:** 493 script runs · 6,905 nested tool calls · **90.8% of 5.8M chars of tool payload kept out of context** · 98.2% of billed tokens served from prompt cache. Measured, append-only — see below.
+
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
 <img src="assets/context.svg" alt="Code Mode vs MCP tool calling: same task, 1,924 chars of tool payload vs 178 chars returned — 90.8% kept out of context window; 427 tool schemas down to 0" width="880"/>
