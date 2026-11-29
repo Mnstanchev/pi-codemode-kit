@@ -9,11 +9,11 @@ struct Ws { let name: String; let cost: Double; let reqs: Int; let models: Strin
 struct Stats { let total: Double; let reqs: Int; let cacheTok: Int; let cacheSaved: Double; let keptPct: String; let keptChars: String; let per: [Ws] }
 
 func readTail(_ path: String, bytes: Int = 4_000_000) -> String {
-    guard let fh = FileHandle(forReadingAtPath: path) else { return "" }
-    defer { try? fh.close() }
-    let size = (try? fh.seekToEnd()) ?? 0
-    fh.seek(toFileOffset: max(0, size - UInt64(bytes)))
-    return String(data: fh.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    // mmap, not FileHandle: a FileHandle close/retain trap killed the app at
+    // launch (orca-dash .ips, 2026-11-29). Mapped data slicing is cheap and
+    // never touches the whole file.
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .alwaysMapped) else { return "" }
+    return String(decoding: data.suffix(bytes), as: UTF8.self)
 }
 
 func compute() -> Stats {
