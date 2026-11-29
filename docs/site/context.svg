@@ -20,7 +20,7 @@
   <!-- big stat -->
   <text x="620" y="132" fill="#3fb950" font-size="34" font-weight="800">90.8%</text>
   <text x="620" y="152" fill="#8b949e" font-size="13">kept out of context</text>
-  <text x="620" y="262" fill="#3fb950" font-size="34" font-weight="800">427 → 0</text>
+  <text x="620" y="262" fill="#3fb950" font-size="34" font-weight="800">141 → 0</text>
   <text x="620" y="282" fill="#8b949e" font-size="13">tool schemas in prompt</text>
 
   <text x="40" y="362" fill="#6e7681" font-size="12">Measured with a per-script ledger: every script logs what its tool calls consumed vs what it returned.</text>
