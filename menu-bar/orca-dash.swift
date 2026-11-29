@@ -314,7 +314,7 @@ func flap(_ field: NSTextField, to new: NSAttributedString) {
 
 func money(_ v: Double) -> NSAttributedString {
     NSAttributedString(string: "$" + String(format: "%.2f", v),
-                       attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold),
+                       attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold),
                                     .foregroundColor: boardAmber])
 }
 
@@ -592,7 +592,7 @@ final class PopoverVC: NSViewController {
 
         // loadView must not clobber values a pre-view refresh() already set;
         // reload(stats) at the end writes every field from the current stats
-        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
+        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold)
         heroSaved.textColor = .systemGreen
         for f in [tokInVal, tokCachedVal, tokOutVal] {
             f.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold); f.textColor = .labelColor
@@ -622,10 +622,14 @@ final class PopoverVC: NSViewController {
         lcd.wantsLayer = true
         lcd.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.5).cgColor
         lcd.layer?.cornerRadius = 8
+        lcd.layer?.borderWidth = 1
+        lcd.layer?.borderColor = NSColor.black.withAlphaComponent(0.55).cgColor
         keptChip.textColor = .secondaryLabelColor; keptChip.wantsLayer = true
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
         counterLine.font = NSFont.systemFont(ofSize: 11); counterLine.textColor = .secondaryLabelColor
+        counterLine.widthAnchor.constraint(equalToConstant: 312).isActive = true  // wrap inside the panel, never overflow
+        counterLine.lineBreakMode = .byWordWrapping
         // burn row — explicit constraints: [🔥 burn $x/h] left · [▲ delta] right
         // (stack gravity mis-centered the group — see 19:56 capture)
         let burnIcon = LucideView("flame", size: 12, color: .systemOrange)
@@ -752,6 +756,8 @@ final class PopoverVC: NSViewController {
 
     private func makeHead(_ text: String, right: String? = nil, target: NSView?) -> SectionHead {
         let h = SectionHead(text, right: right)
+        // design .sec-head margin: 13 above / 7 below — more space above the heading
+        if let last = bodyStack.arrangedSubviews.last { bodyStack.setCustomSpacing(13, after: last) }
         let on = sectionState[text] ?? true
         h.expanded = on
         h.chevron.image = Lucide.image(on ? "chevronDown" : "chevronRight", size: 11, color: .tertiaryLabelColor)
@@ -761,6 +767,7 @@ final class PopoverVC: NSViewController {
         }
         target?.isHidden = !on
         heads.append(h)
+        if target != nil { bodyStack.setCustomSpacing(7, after: h) }
         return h
     }
 
@@ -773,7 +780,7 @@ final class PopoverVC: NSViewController {
     // ---------- main ----------
     private func renderMain() {
         mode = .main; backBtn.isHidden = true
-        topTitle.attributedStringValue = tracked("Spend — today", 10.5, boardAmber)
+        topTitle.attributedStringValue = tracked("Spend — today", 10.5, boardAmber.withAlphaComponent(0.85))
         heads.removeAll(keepingCapacity: true)
         bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         bodyStack.spacing = 8
@@ -813,7 +820,7 @@ final class PopoverVC: NSViewController {
                 self?.detailWorktree = nil; self?.detailModel = nil
                 self?.detailKind = "project"; self?.detailTitleStr = pn; self?.renderDetail()
             }))
-            let toks = NSTextField(labelWithString: "   " + tokLine(p.use))
+            let toks = NSTextField(labelWithString: "        " + tokLine(p.use))
             toks.font = NSFont.systemFont(ofSize: 10); toks.textColor = .tertiaryLabelColor
             bodyStack.addArrangedSubview(toks)
             // FIDS order: boarding flights first, cancelled last
@@ -963,7 +970,7 @@ final class PopoverVC: NSViewController {
         stats = s
         flap(heroSpend, to: money(s.total))
         flap(heroSaved, to: NSAttributedString(string: "$" + String(format: "%.2f", s.cacheSaved),
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.systemGreen]))
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold), .foregroundColor: NSColor.systemGreen]))
         let tokAttr: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.labelColor]
         flap(tokInVal, to: NSAttributedString(string: tokF(s.totalIn), attributes: tokAttr))
         flap(tokCachedVal, to: NSAttributedString(string: tokF(s.totalCached), attributes: tokAttr))
@@ -1277,12 +1284,12 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         stats = s
         flap(heroToday, to: money(s.total))
         flap(heroSaved, to: NSAttributedString(string: "$" + String(format: "%.2f", s.cacheSaved),
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.systemGreen]))
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold), .foregroundColor: NSColor.systemGreen]))
         flap(heroKept, to: NSAttributedString(string: s.keptPct + "%",
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.labelColor]))
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold), .foregroundColor: NSColor.labelColor]))
         func f(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : "\(n / 1000)k" }
         flap(heroTok, to: NSAttributedString(string: "\(f(s.totalIn)) · \(f(s.totalCached)) · \(f(s.totalOut))",
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.labelColor]))
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold), .foregroundColor: NSColor.labelColor]))
         dayChart.rows = s.history
         rebuildRows(); table.reloadData(); histTable.reloadData()
         var foot = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
@@ -1514,6 +1521,9 @@ if CommandLine.arguments.contains("--selftest") {
     let v = vc.view
     v.layoutSubtreeIfNeeded()
     print("popover fitting size:", v.fittingSize)
+    for sub in (v.subviews[0] as? NSStackView)?.arrangedSubviews ?? [] {
+        print("  outer item:", type(of: sub), "h=\(sub.frame.height)")
+    }
     let s = compute()
     print("reqs=\(s.reqs) today=$\(String(format: "%.2f", s.total)) yesterday=$\(String(format: "%.2f", s.yesterday)) historyDays=\(s.history.count)")
     for h in s.history { print("\(h.date)\t$\(String(format: "%.2f", h.spend))\t$\(String(format: "%.2f", h.saved))\t\(h.reqs)") }
