@@ -32,6 +32,12 @@ for f in "${KIT_OWNED[@]}"; do
     echo "WARN: $f missing in $PI_DIR (left kit copy untouched)"
   fi
 done
+OURS_ONLY=(merge_train_proposal.js merge_train_evals.js orca_state_audit.js worker-prompt-sweep.js web-research.js)
+for f in "${OURS_ONLY[@]}"; do
+  [ -f "$KIT_DIR/skills/code-mode-saved/scripts/$f" ] && { git -C "$KIT_DIR" rm -q "skills/code-mode-saved/scripts/$f"; echo "removed (ours-only): $f"; }
+done
+# The kit keeps its own curated SKILL.md (portable scripts only) — never overwritten.
+EXCLUDE_SKILL_MD=1
 for d in "${KIT_OWNED_DIRS[@]}"; do
   if diff -rq "$PI_DIR/$d" "$KIT_DIR/$d" >/dev/null 2>&1; then continue; fi
   mkdir -p "$KIT_DIR/$d"
@@ -40,7 +46,7 @@ for d in "${KIT_OWNED_DIRS[@]}"; do
      dest="$KIT_DIR/$d/$rel"
      mkdir -p "$(dirname "$dest")"
      cmp -s "$PI_DIR/$d/$f" "$dest" || { cp "$PI_DIR/$d/$f" "$dest"; echo "updated: $d/$rel"; changed=1; }
-   done < <(cd "$PI_DIR/$d" && find . -type f)
+   done < <(cd "$PI_DIR/$d" && find . -type f ! -name SKILL.md)
 done
 
 if [ "$changed" = 0 ]; then
