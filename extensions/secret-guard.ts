@@ -41,8 +41,19 @@ export default function secretGuard(pi: ExtensionAPI): void {
       // non-interactive contexts (fail-open). From a script, deny outright;
       // only interactive direct calls may prompt.
       const fromScript = !!(event as { parentToolCallId?: string }).parentToolCallId;
-      if (fromScript) {
-        return { block: true, reason: "secret-guard: repo secret file (.env/.pem/.key) is not readable from scripts. Ask the user to run it as a direct, approved step." };
+      // Unattended Orca sessions (workers and coordinators): an interactive
+      // prompt deadlocks — nobody is there to click it. Auto-deny with the
+      // sanctioned pattern; the deny reason reaches the model as a tool result.
+      const unattended = !!(
+        process.env.ORCA_PANE_KEY ||
+        process.env.ORCA_TERMINAL_HANDLE ||
+        process.env.ORCA_DISPATCH_ID
+      );
+      if (fromScript || unattended) {
+        return {
+          block: true,
+          reason: "secret-guard: denied — repo secret files (.env/.pem/.key) are not readable in unattended sessions. Sanctioned pattern: the test suites use --env-file-if-exists=.env and tolerate a missing .env; for live-stack runs generate your own .env via event-bus/scripts/dev-setup.sh with COMPOSE_PROJECT=<isolated-name> on the Kiri docker context, with test env vars passed explicitly on the command line. Never read the live stack's .env.",
+        };
       }
       // compaction-proofing: a decision made once in this session is durable
       // (hash-chained on disk) — never trust only what survives in model context.
@@ -55,8 +66,10 @@ export default function secretGuard(pi: ExtensionAPI): void {
         "Secret file access",
         `${name} would touch a secret-ish file (.env/.pem/.key). Allow?`,
       );
-      if (sid) recordDecision(sid, ok ? "secret-allow" : "secret-deny", detail);
-      if (!ok) return { block: true, reason: "secret-guard: denied by user (recorded durably)" };
+      // fail-closed: in non-interactive contexts confirm may resolve with an
+      // ambiguous truthy value — only an explicit true allows.
+      if (sid) recordDecision(sid, ok === true ? "secret-allow" : "secret-deny", detail);
+      if (ok !== true) return { block: true, reason: "secret-guard: denied (not an explicit interactive Yes)" };
     }
   });
 }
