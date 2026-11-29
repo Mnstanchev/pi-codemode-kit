@@ -60,11 +60,7 @@ r = open("README.md").read()
 hero_line = (f"**Live ledgers, {today}:** {nruns} script runs · {ncalls:,} nested tool calls · "
              f"**{kept:.1f}% of {cc/1e6:.1f}M chars of tool payload kept out of context** · "
              f"{cache_pct:.1f}% of billed tokens served from prompt cache. Measured, append-only — see below.")
-if "<!--LIVE-HERO-->" not in r:
-    # first run: wrap the existing hero line with stable markers
-    r, n = re.subn(r"(\*\*Live ledgers,[^\n]*\n?)", r"<!--LIVE-HERO-->\1<!--/LIVE-HERO-->", r, count=1)
-    if n == 0: missing.append("LIVE-HERO markers insert")
-r = sub(r, r"<!--LIVE-HERO-->.*?<!--/LIVE-HERO-->", f"<!--LIVE-HERO-->{hero_line}\n<!--/LIVE-HERO-->", "hero line", flags=re.S)
+r = sub(r, r"\*\*Live ledgers, \d{4}-\d{2}-\d{2}:\*\*[^\n]*", hero_line, "hero line")
 
 alt = (f'alt="Code Mode vs MCP tool calling, measured in daily use: {cc/1e6:.1f}M chars of tool payload '
        f'vs {oc/1e3:.0f}k returned — {kept:.1f}% kept out of context window across {ncalls:,} nested calls; '
@@ -106,6 +102,10 @@ svg = sub(svg, r"[\d.]+k chars — only the answers returned",
         f"{oc/1e3:.0f}k chars — only the answers returned", "svg returned")
 svg = sub(svg, r'(<text x="620" y="132"[^>]*>)[\d.]+%(</text>)', rf"\g<1>{kept:.1f}%\g<2>", "svg big pct")
 open("assets/context.svg", "w").write(svg)
+# the chart exists in THREE copies: assets/ (README via camo), docs/site/ (Pages
+# source), and the gh-pages root (deployed site). Keep them identical — a stale
+# twin was serving the old numbers for a full day (2026-11-29 incident).
+open("docs/site/context.svg", "w").write(svg)
 
 # ---------- index.html ----------
 i = open("index.html").read()
@@ -132,10 +132,19 @@ sys.exit(0 if changed else 2)
 PYEOF
 RC=$?
 if [ $RC -eq 0 ]; then
-  git add README.md index.html assets/context.svg
+  git add README.md index.html assets/context.svg docs/site/context.svg
   git commit -q -m "metrics: refresh all live slots from the ledgers ($(date +%F))"
   git push origin HEAD
   echo "refresh-metrics: committed and pushed."
+  # deploy to gh-pages: site index.html + current chart
+  git fetch origin gh-pages -q
+  GHP=$(mktemp -d)
+  git worktree add -q --detach "$GHP" origin/gh-pages
+  cp docs/site/index.html "$GHP/index.html"
+  cp docs/site/context.svg "$GHP/context.svg"
+  cp docs/site/savings.svg "$GHP/savings.svg" 2>/dev/null || true
+  (cd "$GHP" && git add -A && git commit -q -m "site: live metrics ($(date +%F))" && git push origin HEAD:gh-pages) && echo "refresh-metrics: gh-pages deployed."
+  git worktree remove --force "$GHP"
 elif [ $RC -eq 2 ]; then
   git checkout -q README.md index.html assets/context.svg 2>/dev/null || true
 fi
