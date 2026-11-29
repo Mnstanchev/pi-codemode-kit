@@ -259,6 +259,11 @@ enum Lucide {
         case "chevronDown": return [[(6,9),(12,15),(18,9)]]
         case "chevronRight": return [[(9,6),(15,12),(9,18)]]
         case "chevronLeft": return [[(15,18),(9,12),(15,6)]]
+        case "folder": return [[(3,7),(3,5),(8,5),(10,7),(21,7),(21,19),(3,19)]]
+        case "gitBranch": return [[(6,3),(6,15)], arcPoints(6, 5.5, 2.4, 0, 360), arcPoints(6, 18.5, 2.4, 0, 360), [(17,8.5),(17,10)], arcPoints(17, 14.5, 4.5, 270, 90, steps: 16)]
+        case "cpu": return [[(5,5),(19,5),(19,19),(5,19)],[(9,9),(15,9),(15,15),(9,15)],
+                            [(9,2),(9,5)],[(12,2),(12,5)],[(15,2),(15,5)],[(9,19),(9,22)],[(12,19),(12,22)],[(15,19),(15,22)],
+                            [(2,9),(5,9)],[(2,12),(5,12)],[(2,15),(5,15)],[(19,9),(22,9)],[(19,12),(22,12)],[(19,15),(22,15)]]
         default: return [[(12,12),(12.01,12)]]
         }
     }
@@ -398,6 +403,9 @@ final class PopoverVC: NSViewController {
     private let deltaLine = NSTextField(labelWithString: "")
     private let bars = BarsView()
     private let footModels = NSTextField(labelWithString: "")
+    private let cardSpend = NSTextField(labelWithString: "$0.00")
+    private let cardSaved = NSTextField(labelWithString: "$0.00")
+    private let cardCaption = NSTextField(labelWithString: "")
     private var openTotal = -1.0
     // drill-down
     private enum Mode { case main; case detail }
@@ -430,10 +438,15 @@ final class PopoverVC: NSViewController {
         backBtn.setContentHuggingPriority(.init(400), for: .horizontal)
 
         heroSpend.attributedStringValue = money(0)
-        let savedIcon = LucideView("trendingDown", size: 16, color: .systemGreen)
-        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold)
+        let savedIcon = LucideView("trendingDown", size: 14, color: .systemGreen)
+        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 21, weight: .bold)
         heroSaved.textColor = .systemGreen
-        let hero = NSStackView(views: [heroSpend, NSView(), NSStackView(views: [savedIcon, heroSaved])])
+        let savedStack = NSStackView(views: [savedIcon, heroSaved]); savedStack.spacing = 6
+        let spendLbl = NSTextField(labelWithString: "SPEND"); spendLbl.font = NSFont.systemFont(ofSize: 10, weight: .semibold); spendLbl.textColor = .secondaryLabelColor
+        let saveLbl = NSTextField(labelWithString: "SAVED (YOUR MODELS' PRICES)"); saveLbl.font = NSFont.systemFont(ofSize: 10, weight: .semibold); saveLbl.textColor = .secondaryLabelColor
+        let spendCol = NSStackView(views: [spendLbl, heroSpend]); spendCol.orientation = .vertical; spendCol.spacing = 2; spendCol.alignment = .leading
+        let saveCol = NSStackView(views: [saveLbl, savedStack]); saveCol.orientation = .vertical; saveCol.spacing = 2; saveCol.alignment = .leading
+        let hero = NSStackView(views: [spendCol, NSView(), saveCol])
         hero.spacing = 12
         (hero.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
 
@@ -446,7 +459,9 @@ final class PopoverVC: NSViewController {
         counterSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         counterSaved.textColor = .systemGreen
         let burnIcon = LucideView("flame", size: 12, color: .systemOrange)
-        let burnRow = NSStackView(views: [burnIcon, burnText]); burnRow.spacing = 5
+        let burnRow = NSStackView(views: [burnIcon, burnText, NSView(), deltaLine]); burnRow.spacing = 5
+        (burnRow.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        burnText.font = NSFont.systemFont(ofSize: 11); burnText.textColor = .secondaryLabelColor
         deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
         bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
         bars.widthAnchor.constraint(equalToConstant: 336).isActive = true
@@ -465,17 +480,34 @@ final class PopoverVC: NSViewController {
         (footer.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
 
         bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
+        bodyStack.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 14, right: 2)
         bodyStack.translatesAutoresizingMaskIntoConstraints = false
         scroll.documentView = bodyStack; scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         let divider1 = NSBox(); divider1.boxType = .separator
         let divider2 = NSBox(); divider2.boxType = .separator
+        // CURRENT summary card — fixed at the bottom of the popover
+        let card = NSStackView(); card.orientation = .vertical; card.spacing = 4
+        card.wantsLayer = true
+        card.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05).cgColor
+        card.layer?.cornerRadius = 10
+        card.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        let cardTitle = NSTextField(labelWithString: "CURRENT")
+        cardTitle.font = NSFont.systemFont(ofSize: 10, weight: .semibold); cardTitle.textColor = .secondaryLabelColor
+        cardSpend.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
+        cardSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold); cardSaved.textColor = .systemGreen
+        let cardRow = NSStackView(views: [cardSpend, NSView(), cardSaved]); cardRow.spacing = 12
+        (cardRow.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        cardCaption.font = NSFont.systemFont(ofSize: 10); cardCaption.textColor = .tertiaryLabelColor
+        card.addArrangedSubview(cardTitle); card.addArrangedSubview(cardRow); card.addArrangedSubview(cardCaption)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.widthAnchor.constraint(equalToConstant: 336).isActive = true
 
         let headerRow = NSStackView(views: [backBtn, NSView(), topTitle]); headerRow.spacing = 8
 
         let outer = NSStackView(views: [headerRow, hero, tokDetail, keptChip, counterLine, counterSaved,
-                                        divider1, burnRow, deltaLine, scroll, divider2, footer])
+                                        divider1, burnRow, deltaLine, scroll, card, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
         outer.setCustomSpacing(12, after: tokDetail)
@@ -488,7 +520,7 @@ final class PopoverVC: NSViewController {
             outer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 14),
             outer.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -14),
             effect.widthAnchor.constraint(equalToConstant: 372),
-            scroll.heightAnchor.constraint(equalToConstant: 400),
+            scroll.heightAnchor.constraint(equalToConstant: 372),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
         ])
@@ -545,11 +577,12 @@ final class PopoverVC: NSViewController {
         let workers = WorkerFeed.get()
         for p in stats.projects {
             let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
+            let picon = NSImageView(image: Lucide.image("folder", size: 13, color: .secondaryLabelColor))
             let name = NSTextField(labelWithString: (anomalous ? "🔴 " : "") + p.name)
             name.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", p.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-            let row = NSStackView(views: [name, NSView(), cost]); row.spacing = 8
+            let row = NSStackView(views: [picon, name, NSView(), cost]); row.spacing = 7
             (row.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             let pn = p.name
@@ -596,13 +629,14 @@ final class PopoverVC: NSViewController {
         bodyStack.addArrangedSubview(makeHead("models", target: nil))
         for m in stats.models {
             let share = m.use.cost / max(stats.models.first?.use.cost ?? 1, 0.0001)
+            let micon = NSImageView(image: Lucide.image("cpu", size: 12, color: .secondaryLabelColor))
             let name = NSTextField(labelWithString: m.name)
             name.font = NSFont.systemFont(ofSize: 12)
             let pct = NSTextField(labelWithString: String(format: "%.0f%%", share * 100))
             pct.font = NSFont.systemFont(ofSize: 11, weight: .medium); pct.textColor = .controlAccentColor
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", m.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            let row = NSStackView(views: [pct, name, NSView(), cost]); row.spacing = 8
+            let row = NSStackView(views: [micon, pct, name, NSView(), cost]); row.spacing = 7
             (row.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             let mn = m.name
@@ -688,9 +722,11 @@ final class PopoverVC: NSViewController {
         tokDetail.stringValue = tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))
         keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · ✎ cache writes \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok"
         counterLine.stringValue = ""; counterSaved.stringValue = ""
+        cardSpend.stringValue = "$" + String(format: "%.2f", s.total)
+        cardSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
+        cardCaption.stringValue = "saved = cache discipline at YOUR models' real prices (openrouter input_cache_read)"
         if let cf = s.counterfactual {
-            counterLine.stringValue = "same tokens on \(cf.model): $" + String(format: "%.2f", cf.cost)
-            counterSaved.stringValue = "tier policy saved $" + String(format: "%.2f", max(cf.cost - s.total, 0))
+            counterLine.stringValue = "for reference: same tokens on \(cf.model) would be $" + String(format: "%.2f", cf.cost)
         }
         burnText.stringValue = s.burnPerHour > 0.0001
             ? "burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)" : "burn rate — idle"
