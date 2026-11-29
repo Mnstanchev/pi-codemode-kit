@@ -982,11 +982,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let login = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.target = self; login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         let r = NSMenuItem(title: "Refresh now", action: #selector(refreshMenu), keyEquivalent: "r"); r.target = self
+        let rel = NSMenuItem(title: "Relaunch", action: #selector(relaunchApp), keyEquivalent: ""); rel.target = self
         let q = NSMenuItem(title: "Quit OrcaDash", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); q.target = NSApp
-        rightMenu.addItem(login); rightMenu.addItem(r); rightMenu.addItem(q)
+        rightMenu.addItem(login); rightMenu.addItem(r); rightMenu.addItem(rel); rightMenu.addItem(q)
     }
 
     @objc func refreshMenu() { refresh(true) }
+
+    @objc func relaunchApp() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        task.arguments = ["-n", Bundle.main.bundleURL.path]
+        try? task.run()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+    }
 
     func refresh(_ rebuild: Bool) {
         stats = compute()
