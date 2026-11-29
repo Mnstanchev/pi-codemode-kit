@@ -104,7 +104,6 @@ svg = sub(svg, r"[\d.]+k chars — only the answers returned",
         f"{oc/1e3:.0f}k chars — only the answers returned", "svg returned")
 svg = sub(svg, r'(<text x="620" y="132"[^>]*>)[\d.]+%(</text>)', rf"\g<1>{kept:.1f}%\g<2>", "svg big pct")
 svg = sub(svg, r"(\d[\d,]*) → 0", f"{int(MCP_TOOLS):,} → 0", "svg schema count", flags=0) if MCP_TOOLS else svg
-svg = sub(svg, r"(\d[\d,]*) tool schemas in prompt", f"{int(MCP_TOOLS):,} tool schemas in prompt", "svg schema label") if MCP_TOOLS else svg
 open("assets/context.svg", "w").write(svg)
 # the chart exists in THREE copies: assets/ (README via camo), docs/site/ (Pages
 # source), and the gh-pages root (deployed site). Keep them identical — a stale
