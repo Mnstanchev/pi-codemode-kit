@@ -460,6 +460,9 @@ final class BarsView: NSView {
     var buckets: [Bucket] = [] { didSet { needsDisplay = true } }
     override func draw(_ dirtyRect: NSRect) {
         guard !buckets.isEmpty else { return }
+        // hairline baseline — bars sit on it, never float (mockup parity)
+        NSColor.separatorColor.withAlphaComponent(0.5).setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
         let maxC = max(buckets.map(\.cost).max() ?? 1, 0.0001)
         let barW = bounds.width / CGFloat(buckets.count)
         let nowH = Calendar.current.component(.hour, from: Date())
@@ -612,24 +615,54 @@ final class PopoverVC: NSViewController {
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
         counterLine.font = NSFont.systemFont(ofSize: 11); counterLine.textColor = .secondaryLabelColor
+        // burn row — explicit constraints: [🔥 burn $x/h] left · [▲ delta] right
+        // (stack gravity mis-centered the group — see 19:56 capture)
         let burnIcon = LucideView("flame", size: 12, color: .systemOrange)
-        let burnRow = NSStackView(views: [burnIcon, burnText, NSView(), deltaLine]); burnRow.spacing = 5
-        burnRow.views[2].setContentHuggingPriority(.init(1), for: .horizontal)
+        burnIcon.translatesAutoresizingMaskIntoConstraints = false
+        burnText.translatesAutoresizingMaskIntoConstraints = false
+        deltaLine.translatesAutoresizingMaskIntoConstraints = false
+        let burnRow = NSView()
+        burnRow.translatesAutoresizingMaskIntoConstraints = false
+        burnRow.addSubview(burnIcon); burnRow.addSubview(burnText); burnRow.addSubview(deltaLine)
+        NSLayoutConstraint.activate([
+            burnRow.heightAnchor.constraint(equalToConstant: 18),
+            burnIcon.leadingAnchor.constraint(equalTo: burnRow.leadingAnchor),
+            burnIcon.centerYAnchor.constraint(equalTo: burnRow.centerYAnchor),
+            burnIcon.widthAnchor.constraint(equalToConstant: 12),
+            burnIcon.heightAnchor.constraint(equalToConstant: 12),
+            burnText.leadingAnchor.constraint(equalTo: burnIcon.trailingAnchor, constant: 6),
+            burnText.centerYAnchor.constraint(equalTo: burnRow.centerYAnchor),
+            burnText.trailingAnchor.constraint(lessThanOrEqualTo: deltaLine.leadingAnchor, constant: -12),
+            deltaLine.trailingAnchor.constraint(equalTo: burnRow.trailingAnchor),
+            deltaLine.centerYAnchor.constraint(equalTo: burnRow.centerYAnchor),
+        ])
         burnText.font = NSFont.systemFont(ofSize: 11); burnText.textColor = .secondaryLabelColor
         deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
         bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
         bars.widthAnchor.constraint(equalToConstant: 336).isActive = true
 
         footModels.font = NSFont.systemFont(ofSize: 10); footModels.textColor = .tertiaryLabelColor
+        // board buttons — dark flat with hairline border (mockup parity), no native bezels
+        func boardBtn(_ b: NSButton) {
+            b.isBordered = false; b.wantsLayer = true
+            b.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.08).cgColor
+            b.layer?.borderColor = NSColor.white.withAlphaComponent(0.1).cgColor
+            b.layer?.borderWidth = 1; b.layer?.cornerRadius = 6
+            b.contentTintColor = .labelColor
+            b.font = NSFont.systemFont(ofSize: 11.5)
+        }
         let dashBtn = NSButton(title: "Full Dashboard", target: self, action: #selector(openDash))
-        dashBtn.bezelStyle = .rounded; dashBtn.controlSize = .small; dashBtn.keyEquivalent = "\r"
+        dashBtn.controlSize = .small; dashBtn.keyEquivalent = "\r"
         dashBtn.image = Lucide.image("dashboard", size: 12, color: .labelColor); dashBtn.imagePosition = .imageLeading
+        boardBtn(dashBtn)
         let refreshBtn = NSButton(title: "Refresh", target: self, action: #selector(doRefresh))
-        refreshBtn.bezelStyle = .rounded; refreshBtn.controlSize = .small
+        refreshBtn.controlSize = .small
         refreshBtn.image = Lucide.image("refresh", size: 12, color: .labelColor); refreshBtn.imagePosition = .imageLeading
+        boardBtn(refreshBtn)
         let quit = NSButton(image: Lucide.image("power", size: 13, color: .secondaryLabelColor),
                             target: NSApp, action: #selector(NSApplication.terminate(_:)))
-        quit.bezelStyle = .accessoryBarAction; quit.controlSize = .small
+        quit.isBordered = false
+        quit.controlSize = .small
         let quitGap = NSView(); quitGap.widthAnchor.constraint(equalToConstant: 10).isActive = true
         let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quitGap, quit]); footer.spacing = 8
         footer.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
@@ -651,6 +684,7 @@ final class PopoverVC: NSViewController {
         outer.setCustomSpacing(10, after: divider1)
         outer.translatesAutoresizingMaskIntoConstraints = false
         board.addSubview(outer)
+        burnRow.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true  // burn row spans full content width
         NSLayoutConstraint.activate([
             outer.topAnchor.constraint(equalTo: board.topAnchor, constant: 12),
             outer.leadingAnchor.constraint(equalTo: board.leadingAnchor, constant: 14),
@@ -737,10 +771,10 @@ final class PopoverVC: NSViewController {
         let workers = WorkerFeed.get()
         for p in stats.projects {
             let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
-            let picon = NSImageView(image: Lucide.image("folder", size: 13, color: anomalous ? .systemRed : .secondaryLabelColor))
+            let picon = NSImageView(image: Lucide.image("folder", size: 13, color: .secondaryLabelColor))
             let name = NSTextField(labelWithString: p.name)
             name.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-            if anomalous { name.textColor = .systemRed }
+            _ = anomalous  // mockup popover: white names, gray folders — heat lives in the dashboard BUSY state
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", p.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
             cost.textColor = boardAmber
@@ -768,6 +802,7 @@ final class PopoverVC: NSViewController {
                 let wi = workers.first { $0.wsKey == pn + "/" + w.name }
                 let wn = NSTextField(labelWithString: "    ↳ \(w.name)")
                 wn.font = NSFont.systemFont(ofSize: 11)
+                wn.textColor = .secondaryLabelColor  // mockup: gray worktree names
                 if let wi = wi {
                     let (tag, col) = stateTag(wi.state)
                     let asv = NSMutableAttributedString(attributedString: wn.attributedStringValue)
@@ -1339,7 +1374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--pop") {  // test hook: render popover view in a plain window
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 guard let self = self else { return }
-                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 372, height: 600),
+                let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 372, height: 700),
                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
                 w.title = "popover test"
                 w.backgroundColor = .clear
