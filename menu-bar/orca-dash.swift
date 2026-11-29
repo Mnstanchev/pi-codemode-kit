@@ -26,7 +26,7 @@ struct DayRow { let date: String; let spend: Double; let saved: Double; let reqs
 struct WorkerInfo { let state: String; let taskId: String; let wsKey: String }
 struct Stats {
     let projects: [Project]; let models: [ModelUse]
-    let total: Double; let reqs: Int
+    let total: Double; let reqs: Int; let fires: Int
     let burnPerHour: Double; let hourly: [Bucket]
     let cacheSaved: Double
     let keptPct: String; let keptChars: String
@@ -36,7 +36,7 @@ struct Stats {
     var totalIn: Int { projects.reduce(0, { $0 + $1.use.inFresh }) }
     var totalCached: Int { projects.reduce(0) { $0 + $1.use.cached } }
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
-    static let zero = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [],
+    static let zero = Stats(projects: [], models: [], total: 0, reqs: 0, fires: 0, burnPerHour: 0, hourly: [],
                             cacheSaved: 0, keptPct: "0", keptChars: "0k", cacheWriteTok: 0, history: [],
                             yesterday: 0, updatedAt: Date(timeIntervalSince1970: 0),
                             lifetimeUsage: nil, counterfactual: nil)
@@ -178,6 +178,8 @@ func compute() -> Stats {
     var buckets: [Bucket] = []
     var total = 0.0, reqs = 0, cacheTok = 0, cacheW = 0
     var dayCost: [String: Double] = [:]
+    var totalFires = 0
+    var guardFires: [String: Int] = [:]
     var dayReqs: [String: Int] = [:]
     var dayCached: [String: [String: Int]] = [:]
     for line in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl").split(separator: "\n") {
@@ -208,6 +210,14 @@ func compute() -> Stats {
             total += cost; reqs += 1; cacheTok += cached; cacheW += (t["cacheWrite"] as? Int) ?? 0
             if let hh = Int(((d["timestamp"] as? String) ?? "").dropFirst(11).prefix(2)) {
                 buckets.append(Bucket(hour: hh, cost: cost))
+            }
+            // item 48: guard-fire indicator (ladderFired/guardFired rows) — a
+            // runaway worker is visible from the menu bar before it becomes a $4 session
+            if d["ladderFired"] != nil || d["guardFired"] != nil {
+                var g = guardFires[proj] ?? 0
+                g += 1
+                guardFires[proj] = g
+                totalFires += 1
             }
         }
     }
@@ -252,7 +262,7 @@ func compute() -> Stats {
         return Project(name: proj, use: projects[proj] ?? Use(), worktrees: wts)
     }.sorted { $0.use.cost > $1.use.cost }
     let mlist = models.map { ModelUse(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
-    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, burnPerHour: burn,
+    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, fires: totalFires, burnPerHour: burn,
                  hourly: hourly, cacheSaved: cacheSaved,
                  keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
                  keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k",
@@ -895,7 +905,7 @@ final class PopoverVC: NSViewController {
             }))
         }
         scrollBodyToTop()  // re-render must not leave the scroll mid-content
-        footModels.stringValue = "\(stats.reqs) requests today"
+        footModels.stringValue = "\(stats.reqs) requests today\(stats.fires > 0 ? " · ⚠\(stats.fires) guard fires" : "")"
     }
 
     @objc private func expandWorktrees(_ sender: NSButton) {

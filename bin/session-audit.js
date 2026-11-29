@@ -12,11 +12,12 @@ for (const d of fs.readdirSync(root)) {
   if (!fs.statSync(dp).isDirectory()) continue;
   for (const f of fs.readdirSync(dp)) {
     if (!f.startsWith(day)) continue;
+    let compactions = 0;
     const s = { d: d.replace(/^--Users-stanchito/, "~").replace(/--$/, "") || "~/", f, cost: 0, purpose: "", models: new Set(), tools: {}, guardReal: 0, sleepReal: 0, denied: 0, aborted: 0, conflicts: 0, first: "" };
     for (const line of fs.readFileSync(path.join(dp, f), "utf8").split("\n")) {
       if (!line) continue;
       let j; try { j = JSON.parse(line); } catch { continue; }
-      if (j.type !== "message") { if (j.type === "model_change" && j.modelId) s.models.add(j.modelId); continue; }
+      if (j.type !== "message") { if (j.type === "model_change" && j.modelId) s.models.add(j.modelId); if (j.type === "compaction") compactions++; continue; }
       const m = j.message || {};
       if (m.usage && m.usage.cost) s.cost += m.usage.cost.total || 0;
       if (m.role === "user" && !s.purpose) {
@@ -55,6 +56,7 @@ for (const s of sessions) {
   if (s.denied) flags.push(`DENIEDx${s.denied}`);
   if (s.aborted) flags.push(`ABORTx${s.aborted}`);
   if (s.conflicts) flags.push(`CONFLICTx${s.conflicts}`);
+    if (compactions) flags.push(`COMPACTx${compactions}`);
   console.log(`${s.first.slice(11, 16)} $${s.cost.toFixed(3)} ${s.models.size ? [...s.models][0].split("/").pop() : "?"} [${flags.join(" ") || "clean"}] ${s.d} :: ${s.purpose || s.f.slice(11, 27)}`);
   if (top) console.log(`   ${top}`);
 }

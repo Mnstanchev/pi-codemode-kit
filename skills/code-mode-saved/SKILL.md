@@ -109,6 +109,17 @@ ctx_index → return quote + URL + stored-source. Rule: web citations come from
 the stored ctx_index source (re-findable via ctx_search), never from model
 memory. ARGS: {query, fetchIndex?=1, maxChars?=6000}
 
+## verify-twice (verifier-on-verifier — grade VERIFICATION.md with fresh eyes)
+
+File: scripts/verify-twice.js
+
+Spawns a FRESH headless flash session (no anchor bias) to grade a
+VERIFICATION.md against the 5-row rubric; compares with the coordinator's
+verdict via ARGS.firstVerdict. DISAGREE = mandatory human review. Budget:
+script may extend the runner via `// @options: {"timeout_ms": N}` (cap 600s —
+runner support added 2026-11-29). Verified live: AGREE on the merge-train
+Task-84 file. ARGS: {path, firstVerdict?}
+
 ## session-audit (per-day cost/warning/rejection audit of ALL pi sessions)
 
 File: scripts/session-audit.js (scanner: bin/session-audit.js)

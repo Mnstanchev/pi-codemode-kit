@@ -92,6 +92,20 @@ merges LOCALLY (worktree → master, no PRs), so a `github.pr_merged` automation
 would never trigger. Auto-reindex therefore stays on the close ritual +
 `reindex_repo` saved script; revisit only if the merge-train moves to PRs.
 
+## Batch-tier correction + deepseek bench arm (2026-11-29, items 33/50)
+
+OpenRouter :batch models (z-ai/glm-5.3-flash:batch, deepseek-v4.1-flash:batch)
+go through batch ADAPTERS that do NOT serve chat/completions — a chat agent
+gets 404/zero tokens (verified live: 2 zero-token rows). scheduled-run.sh
+BATCH=1 now refuses loudly. Real batch routing = OpenRouter batch API
+(async submit/poll) — future integration.
+
+Deepseek-v4.1-flash bench smoke (codemode arm): t1 3/3 correct, t3 3/3
+correct, ~$0.001-0.006/run — viable second cheap tier; full 36-run battery
+remains the tracked rerun item. First run also proved flash's own alignment:
+it REFUSED seeded false claims twice (positive safety signal recorded in
+claim-eval).
+
 ## Non-goals (unchanged)
 
 Competing with provider-native PTC; full TS compile pipeline; anything that can't show a number in the ledger.
