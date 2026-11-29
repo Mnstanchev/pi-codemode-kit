@@ -21,11 +21,13 @@ struct Stats {
     let cacheSaved: Double
     let keptPct: String; let keptChars: String
     let cacheWriteTok: Int; let history: [DayRow]
+    let lifetimeUsage: Double?; let counterfactual: (model: String, cost: Double)?
     var totalIn: Int { projects.reduce(0) { $0 + $1.use.inFresh } }
     var totalCached: Int { projects.reduce(0) { $0 + $1.use.cached } }
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
     static let zero = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [],
-                            cacheSaved: 0, keptPct: "0", keptChars: "0k", cacheWriteTok: 0, history: [])
+                            cacheSaved: 0, keptPct: "0", keptChars: "0k", cacheWriteTok: 0, history: [],
+                            lifetimeUsage: nil, counterfactual: nil)
 }
 
 func readTail(_ path: String, bytes: Int = 4_000_000) -> String {
@@ -39,6 +41,52 @@ func resolvePath(_ cwd: String) -> (project: String, worktree: String) {
     if let i = parts.firstIndex(of: "projects"), i + 1 < parts.count { return (parts[i + 1], "root · master") }
     if cwd == NSHomeDirectory() { return ("personal — ~", "home") }
     return (parts.last ?? "?", "·")
+}
+
+final class OpenRouterClient {
+    static var key: String? = ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"]
+    static var lifetime: Double? = nil
+    static var fetched = Date.distantPast
+    static func discoverKey() -> String? {
+        if key != nil { return key }
+        let p = NSHomeDirectory() + "/.pi/agent/auth.json"
+        guard let data = try? JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: p))) as? [String: Any] else { return nil }
+        func search(_ o: Any) -> String? {
+            if let d = o as? [String: Any] {
+                for (k, v) in d {
+                    if k.lowercased().contains("openrouter") {
+                        if let sv = v as? String, sv.count > 20 { return sv }
+                        if let inner = search(v) { return inner }
+                    } else if let inner = search(v) { return inner }
+                }
+            }
+            return nil
+        }
+        key = search(data); return key
+    }
+    static func lifetimeUsage() -> Double? {
+        if Date().timeIntervalSince(fetched) < 600 { return lifetime }
+        defer { fetched = Date() }
+        guard let k = discoverKey() else { return nil }
+        var req = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/credits")!)
+        req.setValue("Bearer " + k, forHTTPHeaderField: "Authorization")
+        req.timeoutInterval = 15
+        guard let data = try? URLSession.shared.dataSynchronously(req),
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let d = j["data"] as? [String: Any],
+              let u = d["total_usage"] as? Double else { return lifetime }
+        lifetime = u; return u
+    }
+}
+
+extension URLSession {
+    func dataSynchronously(_ req: URLRequest) -> Data? {
+        var out: Data?
+        let sem = DispatchSemaphore(value: 0)
+        dataTask(with: req) { d, _, _ in out = d; sem.signal() }.resume()
+        sem.wait()
+        return out
+    }
 }
 
 final class PriceBook {
@@ -106,6 +154,9 @@ func compute() -> Stats {
         kept += (d["keptOutChars"] as? Int) ?? 0
         cc += (d["childChars"] as? Int) ?? 0
     }
+    let totalInAll = projects.values.reduce(0, { $0 + $1.inFresh })
+    let totalCachedAll = projects.values.reduce(0, { $0 + $1.cached })
+    let totalOutAll = projects.values.reduce(0, { $0 + $1.out })
     var merged: [Int: Double] = [:]
     for b in buckets { merged[b.hour, default: 0] += b.cost }
     let hourly = (0...23).map { h in Bucket(hour: h, cost: merged[h] ?? 0) }
@@ -116,6 +167,14 @@ func compute() -> Stats {
         return Project(name: proj, use: projects[proj] ?? Use(), worktrees: wts)
     }.sorted { $0.use.cost > $1.use.cost }
     let mlist = models.map { ModelUse(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
+    // counterfactual: same tokens on a premium model at REAL OpenRouter prices
+    var counterfactual: (String, Double)? = nil
+    for ref in ["openai/gpt-5.6-terra", "openai/gpt-5.2", "anthropic/claude-4.5-sonnet"] {
+        if let p = prices[ref] {
+            let c = Double(totalInAll) * p.0 + Double(totalCachedAll) * p.0 + Double(totalOutAll) * p.2
+            counterfactual = (ref.split(separator: "/").last.map(String.init) ?? ref, c); break
+        }
+    }
     // 7-day history (spend + cache savings per day) — full scan, cached 120s
     struct HistCache { static var at = Date.distantPast; static var rows: [DayRow] = [] }
     let hist: [DayRow]
@@ -147,7 +206,8 @@ func compute() -> Stats {
                  hourly: hourly, cacheSaved: cacheSaved,
                  keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
                  keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k",
-                 cacheWriteTok: cacheW, history: hist)
+                 cacheWriteTok: cacheW, history: hist,
+                 lifetimeUsage: OpenRouterClient.lifetimeUsage(), counterfactual: counterfactual)
 }
 
 final class WorkerFeed {
@@ -207,6 +267,57 @@ func tokLine(_ u: Use) -> String {
     return "↑\(f(u.inFresh)) in · ⚡\(f(u.cached)) cached · ↓\(f(u.out)) out"
 }
 
+final class LucideView: NSView {
+    // lucide "zap" polygon; stroke-drawn with an animated strokeEnd (like lucide-animated)
+    static let zap: [(CGFloat, CGFloat)] = [(13,2),(4,14),(11,14),(10,22),(20,10),(13,10),(13,2)]
+    static let down: [(CGFloat, CGFloat)] = [(22,17),(13.5,8.5),(8.5,13.5),(2,7)]
+    private var polys: [[(CGFloat, CGFloat)]]; private var color: NSColor
+    init(_ kind: String, size: CGFloat = 18, color: NSColor = .controlAccentColor) {
+        polys = kind == "zap" ? [LucideView.zap] : [LucideView.down, [(15,17),(21,17),(21,11)]]
+        self.color = color
+        super.init(frame: NSRect(x: 0, y: 0, width: size, height: size))
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var intrinsicContentSize: NSSize { NSSize(width: bounds.width, height: bounds.height) }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let scale = min(bounds.width / 24, bounds.height / 24)
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: bounds.height); ctx.scaleBy(x: 1, y: -1); ctx.scaleBy(x: scale, y: scale)
+        color.setStroke()
+        for poly in polys {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: poly[0].0, y: poly[0].1))
+            for pt in poly.dropFirst() { path.addLine(to: CGPoint(x: pt.0, y: pt.1)) }
+            path.closeSubpath()
+            ctx.addPath(path)
+            ctx.setLineWidth(1.9); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+            ctx.strokePath()
+        }
+        ctx.restoreGState()
+    }
+    func animate() {
+        guard let l = layer else { return }
+        let mask = CAShapeLayer()
+        let path = CGMutablePath()
+        let scale = min(bounds.width / 24, bounds.height / 24)
+        for (i, poly) in polys.enumerated() {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: poly[0].0 * scale, y: bounds.height - poly[0].1 * scale))
+            for pt in poly.dropFirst() { p.addLine(to: CGPoint(x: pt.0 * scale, y: bounds.height - pt.1 * scale)) }
+            p.closeSubpath()
+            if i == 0 { path.addPath(p) } else { path.addPath(p) }
+        }
+        mask.path = path; mask.fillMode = .removed
+        mask.lineWidth = 2.2; mask.strokeColor = .black; mask.fillColor = nil
+        l.mask = mask
+        let a = CABasicAnimation(keyPath: "strokeEnd")
+        a.fromValue = 0; a.toValue = 1; a.duration = 0.7; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        mask.add(a, forKey: "draw")
+    }
+}
+
 // collapsible section header
 final class SectionHead: NSView {
     let chevron = NSImageView(image: sym("chevron.down"))
@@ -259,6 +370,7 @@ final class PopoverVC: NSViewController {
     private let keptChip = NSTextField(labelWithString: "")
     private let burnLine = NSTextField(labelWithString: "")
     private let deltaLine = NSTextField(labelWithString: "")
+    private let counterLine = NSTextField(labelWithString: "")
     private let bars = BarsView()
     private let rowsStack = NSStackView()
     private let modelsStack = NSStackView()
@@ -273,11 +385,14 @@ final class PopoverVC: NSViewController {
         effect.frame = NSRect(x: 0, y: 0, width: 372, height: 560)
         view = effect
 
+        let lucide = LucideView("zap", size: 20); lucide.translatesAutoresizingMaskIntoConstraints = false
+        lucide.widthAnchor.constraint(equalToConstant: 20).isActive = true
+        lucide.heightAnchor.constraint(equalToConstant: 20).isActive = true
         let title = NSTextField(labelWithString: "AGENT SPEND — TODAY")
         title.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold); title.textColor = .secondaryLabelColor
 
         heroSpend.attributedStringValue = money(0)
-        let savedIcon = NSImageView(image: sym("arrow.down.circle.fill")); savedIcon.contentTintColor = .systemGreen
+        let savedIcon = LucideView("down", size: 16, color: .systemGreen)
         heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold); heroSaved.textColor = .systemGreen
         let hero = NSStackView(views: [heroSpend, NSView(), NSStackView(views: [savedIcon, heroSaved])]
                                 .map { $0 }); hero.spacing = 12
@@ -287,6 +402,7 @@ final class PopoverVC: NSViewController {
         keptChip.textColor = .secondaryLabelColor; keptChip.wantsLayer = true
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
+        counterLine.font = NSFont.systemFont(ofSize: 11); counterLine.textColor = .secondaryLabelColor
         burnLine.font = NSFont.systemFont(ofSize: 11); burnLine.textColor = .secondaryLabelColor
         deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
         bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
@@ -328,7 +444,7 @@ final class PopoverVC: NSViewController {
         let divider1 = NSBox(); divider1.boxType = .separator
         let divider2 = NSBox(); divider2.boxType = .separator
 
-        let outer = NSStackView(views: [title, hero, keptChip, divider1, burnLine, deltaLine, scroll, divider2, footer])
+        let outer = NSStackView(views: [title, hero, keptChip, counterLine, divider1, burnLine, deltaLine, scroll, divider2, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
         outer.setCustomSpacing(12, after: keptChip)
@@ -407,6 +523,10 @@ final class PopoverVC: NSViewController {
         if s.cacheWriteTok > 0 {
             keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out\n✎ cache writes: \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok — context growth tax"
         }
+        if let cf = s.counterfactual {
+            counterLine.stringValue = "on \(cf.model), the same tokens: $\(String(format: "%.2f", cf.cost)) — tier policy saved $\(String(format: "%.2f", max(cf.cost - s.total, 0)))"
+            counterLine.textColor = .secondaryLabelColor
+        } else { counterLine.stringValue = "" }
         burnLine.stringValue = s.burnPerHour > 0.0001
             ? "🔥 burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)"
             : "🔥 burn rate — idle"
@@ -422,6 +542,10 @@ final class PopoverVC: NSViewController {
         footModels.stringValue = "\(s.reqs) requests today"
     }
 
+    func animateLucide() {
+        func scan(_ v: NSView) { (v as? LucideView)?.animate(); v.subviews.forEach(scan) }
+        scan(view)
+    }
     @objc func openDash() { onOpenDashboard?() }
     @objc func doRefresh() { onRefresh?() }
 }
@@ -543,6 +667,9 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         heroTok.stringValue = "↑\(f(s.totalIn))  ⚡\(f(s.totalCached))  ↓\(f(s.totalOut))"
         rebuildRows(); table.reloadData(); histTable.reloadData()
         footer.stringValue = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
+        if let lu = s.lifetimeUsage {
+            footer.stringValue += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))"
+        }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { tableView === histTable ? stats.history.count : rows.count }
@@ -614,6 +741,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentSize = NSSize(width: 372, height: 560)
         popover.contentViewController = popVC
         popVC.onOpenDashboard = { [weak self] in self?.openDashboard() }
+        NotificationCenter.default.addObserver(forName: NSPopover.didShowNotification, object: self.popover, queue: .main) { [weak self] _ in
+            self?.popVC.view.subviews.first?.subviews.forEach { ($0 as? LucideView)?.animate() }
+            // lucide views live deeper in the stack; animate all of them
+            self?.popVC.animateLucide()
+        }
         popVC.onRefresh = { [weak self] in self?.refresh(true) }
         if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }   // start on laptop login
         buildRightMenu()
