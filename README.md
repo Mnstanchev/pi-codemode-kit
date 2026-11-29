@@ -47,6 +47,8 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 
 Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Reproduce: `bench/bench-run.sh 3`.
 
+**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-11-29): **493 script runs** chaining **6,905 nested tool calls** — **5.8M characters of raw tool payload went into scripts, 537k characters reached the model: 90.8% kept out of context** (median run 57%, p75 97%). The cost ledger for the same week: **23,567 requests across 463 sessions**, **98.2% of billed tokens served from prompt cache** (fresh input 1.5%, output 0.3%), **94% of requests on the cheapest capable tier** — and the discipline guards recording 10 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
+
 **Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): 228 agent-written scripts in 3 days, median output 323 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
 ## 30-second start
