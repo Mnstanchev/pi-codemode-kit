@@ -1,4 +1,9 @@
-// orca-dash.swift — OrcaDash v10.2: agent spend & savings menu bar app.
+// orca-dash.swift — OrcaDash v10.3: agent spend & savings menu bar app.
+// v10.3: design port of the browser mockup (design/orcadash-redesign.html):
+// Barlow Condensed tracked lettering (bundled OFL) · domain-true worker state
+// labels (ready/running/done/failed/stopped — no flight metaphor) · LCD with
+// labeled token rows (in/cached/out) · "Credits left · OpenRouter" · plain
+// token lines · clean popover footer + bottom clearance · Model rates / History tabs.
 // v10.2: real 7-day history (spend+saved per day) · non-blocking network layer
 // (prices + lifetime usage fetched on background queue) · yesterday vs today ·
 // native red anomaly tint (no emoji) · Esc goes back · Copy Summary menu item ·
@@ -263,17 +268,35 @@ func sym(_ name: String) -> NSImage {
 // Departure Board world: amber is the board's money color
 let boardAmber = NSColor(red: 1.0, green: 0.69, blue: 0.0, alpha: 1)
 
+// Barlow Condensed — the board's tracked lettering (OFL, bundled in Resources)
+func loadBoardFonts() {
+    for n in ["BarlowCondensed-SemiBold", "BarlowCondensed-Medium"] {
+        if let u = Bundle.main.url(forResource: n, withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil)
+        }
+    }
+}
+
+func displayFont(_ size: CGFloat, _ weight: NSFont.Weight = .semibold) -> NSFont {
+    let ps = weight.rawValue >= 0.3 ? "BarlowCondensed-SemiBold" : "BarlowCondensed-Medium"
+    return NSFont(name: ps, size: size)
+        ?? NSFont(name: "Barlow Condensed SemiBold", size: size)
+        ?? NSFont.systemFont(ofSize: size, weight: weight)
+}
+
 func tracked(_ s: String, _ size: CGFloat, _ color: NSColor, _ weight: NSFont.Weight = .semibold) -> NSAttributedString {
     NSAttributedString(string: s.uppercased(), attributes: [
-        .font: NSFont.systemFont(ofSize: size, weight: weight),
+        .font: displayFont(size, weight),
         .foregroundColor: color, .kern: size * 0.12])
 }
 
 func stateTag(_ state: String) -> (String, NSColor) {
     switch state {
-    case "ready": return ("● BOARDING", .systemGreen)
-    case "succeeded": return ("✓ ARRIVED", .secondaryLabelColor)
-    case "failed": return ("✗ CANCELLED", .systemRed)
+    case "ready": return ("● READY", .systemGreen)
+    case "running": return ("● RUNNING", .systemGreen)
+    case "succeeded": return ("✓ DONE", .secondaryLabelColor)
+    case "failed": return ("✗ FAILED", .systemRed)
+    case "stopped": return ("■ STOPPED", .secondaryLabelColor)
     default: return ("· \(state.uppercased())", .secondaryLabelColor)
     }
 }
@@ -307,14 +330,16 @@ func secHead(_ text: String) -> NSTextField {
 }
 
 func tokLine(_ u: Use) -> String {
-    return "↑\(tokF(u.inFresh)) in · ⚡\(tokF(u.cached)) cached · ↓\(tokF(u.out)) out"
+    return "\(tokF(u.inFresh)) in · \(tokF(u.cached)) cached · \(tokF(u.out)) out"
 }
 
 func workerTag(_ state: String) -> String {
     switch state {
-    case "ready": return "● live"
+    case "ready": return "● ready"
+    case "running": return "● running"
     case "succeeded": return "✓ done"
     case "failed": return "✗ failed"
+    case "stopped": return "■ stopped"
     default: return "· \(state)"
     }
 }
@@ -438,19 +463,28 @@ final class SectionHead: NSView {
     let chevron = NSImageView(image: Lucide.image("chevronDown", size: 11, color: .tertiaryLabelColor))
     var onToggle: ((Bool) -> Void)?
     var expanded = true
-    init(_ text: String) {
+    init(_ text: String, right: String? = nil) {
         super.init(frame: .zero)
         let btn = NSButton(title: "", target: self, action: #selector(toggle))
         btn.attributedTitle = tracked(text, 10, boardAmber.withAlphaComponent(0.85))
         btn.isBordered = false; btn.imagePosition = .imageLeading
         btn.image = Lucide.image("chevronDown", size: 11, color: boardAmber.withAlphaComponent(0.6))
-        btn.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        btn.font = displayFont(10.5)
         btn.contentTintColor = .secondaryLabelColor
         btn.translatesAutoresizingMaskIntoConstraints = false
         addSubview(btn)
-        NSLayoutConstraint.activate([btn.leadingAnchor.constraint(equalTo: leadingAnchor),
-                                     btn.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-                                     btn.bottomAnchor.constraint(equalTo: bottomAnchor)])
+        var cons = [btn.leadingAnchor.constraint(equalTo: leadingAnchor),
+                    btn.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+                    btn.bottomAnchor.constraint(equalTo: bottomAnchor)]
+        if let right = right {   // small gray annotation, e.g. "now 19h"
+            let rl = NSTextField(labelWithString: "")
+            rl.attributedStringValue = tracked(right, 8.5, .tertiaryLabelColor)
+            rl.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(rl)
+            cons.append(rl.trailingAnchor.constraint(equalTo: trailingAnchor))
+            cons.append(rl.centerYAnchor.constraint(equalTo: centerYAnchor))
+        }
+        NSLayoutConstraint.activate(cons)
     }
     required init?(coder: NSCoder) { fatalError() }
     @objc private func toggle() {
@@ -477,7 +511,9 @@ final class PopoverVC: NSViewController {
     // fixed header
     private let heroSpend = NSTextField(labelWithString: "$0.00")
     private let heroSaved = NSTextField(labelWithString: "$0.00")
-    private let tokDetail = NSTextField(labelWithString: "")
+    private let tokInVal = NSTextField(labelWithString: "")
+    private let tokCachedVal = NSTextField(labelWithString: "")
+    private let tokOutVal = NSTextField(labelWithString: "")
     private let keptChip = NSTextField(labelWithString: "")
     private let counterLine = NSTextField(labelWithString: "")
     private let burnText = NSTextField(labelWithString: "")
@@ -522,7 +558,9 @@ final class PopoverVC: NSViewController {
         // reload(stats) at the end writes every field from the current stats
         heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
         heroSaved.textColor = .systemGreen
-        tokDetail.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold); tokDetail.textColor = .labelColor
+        for f in [tokInVal, tokCachedVal, tokOutVal] {
+            f.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold); f.textColor = .labelColor
+        }
         keptChip.font = NSFont.systemFont(ofSize: 10.5, weight: .medium)
         // FIDS LCD band: dot-leader rows on a black inset panel — the board's primary read
         func lcdRow(_ label: String, _ v: NSTextField) -> NSView {
@@ -534,10 +572,11 @@ final class PopoverVC: NSViewController {
             return row
         }
         let lcdSep = NSBox(); lcdSep.boxType = .separator
-        let balanceRow = lcdRow("Balance", balanceVal)
+        let balanceRow = lcdRow("Credits left · OpenRouter", balanceVal)
         self.balanceRow = balanceRow
         let lcd = NSStackView(views: [lcdRow("Today", heroSpend), lcdRow("Saved — cache", heroSaved),
-                                      lcdRow("Tokens ↑⚡↓", tokDetail), balanceRow, lcdSep, keptChip, counterLine])
+                                      lcdRow("Tokens in", tokInVal), lcdRow("Tokens cached", tokCachedVal),
+                                      lcdRow("Tokens out", tokOutVal), balanceRow, lcdSep, keptChip, counterLine])
         lcd.orientation = .vertical; lcd.spacing = 6; lcd.alignment = .leading
         lcd.edgeInsets = NSEdgeInsets(top: 9, left: 14, bottom: 9, right: 14)
         lcd.wantsLayer = true
@@ -623,8 +662,8 @@ final class PopoverVC: NSViewController {
         return row
     }
 
-    private func makeHead(_ text: String, target: NSView?) -> SectionHead {
-        let h = SectionHead(text)
+    private func makeHead(_ text: String, right: String? = nil, target: NSView?) -> SectionHead {
+        let h = SectionHead(text, right: right)
         let on = sectionState[text] ?? true
         h.expanded = on
         h.chevron.image = Lucide.image(on ? "chevronDown" : "chevronRight", size: 11, color: .tertiaryLabelColor)
@@ -646,14 +685,14 @@ final class PopoverVC: NSViewController {
     // ---------- main ----------
     private func renderMain() {
         mode = .main; backBtn.isHidden = true
-        topTitle.attributedStringValue = tracked("Departures — today", 10.5, boardAmber)
+        topTitle.attributedStringValue = tracked("Spend — today", 10.5, boardAmber)
         heads.removeAll(keepingCapacity: true)
         bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         bodyStack.spacing = 8
 
         if stats.projects.isEmpty {
             let t = NSTextField(labelWithString: "")
-            t.attributedStringValue = tracked("no departures — ledger empty", 11, boardAmber.withAlphaComponent(0.7))
+            t.attributedStringValue = tracked("no activity — ledger empty", 11, boardAmber.withAlphaComponent(0.7))
             t.alignment = .center
             t.widthAnchor.constraint(equalToConstant: 336).isActive = true
             bodyStack.addArrangedSubview(t)
@@ -662,7 +701,8 @@ final class PopoverVC: NSViewController {
             return
         }
 
-        let sparkHead = makeHead("spend by hour", target: bars)
+        let hourNow = Calendar.current.component(.hour, from: Date())
+        let sparkHead = makeHead("spend by hour", right: "now \(hourNow)h", target: bars)
         bodyStack.addArrangedSubview(sparkHead)
         bodyStack.addArrangedSubview(bars)
         // deltaLine stays in the fixed burn row — a re-render must not steal it out of there
@@ -706,7 +746,7 @@ final class PopoverVC: NSViewController {
                     let (tag, col) = stateTag(wi.state)
                     let asv = NSMutableAttributedString(attributedString: wn.attributedStringValue)
                     asv.append(NSAttributedString(string: "  \(wi.taskId) \(tag)",
-                        attributes: [.font: NSFont.systemFont(ofSize: 9, weight: .semibold), .foregroundColor: col]))
+                        attributes: [.font: displayFont(9.5), .foregroundColor: col]))
                     wn.attributedStringValue = asv
                 }
                 let wc = NSTextField(labelWithString: "$" + String(format: "%.2f", w.use.cost))
@@ -757,7 +797,7 @@ final class PopoverVC: NSViewController {
             }))
         }
         scrollBodyToTop()  // re-render must not leave the scroll mid-content
-        footModels.stringValue = "\(stats.reqs) requests today · click any row for full data"
+        footModels.stringValue = "\(stats.reqs) requests today"
     }
 
     @objc private func expandWorktrees(_ sender: NSButton) {
@@ -784,7 +824,7 @@ final class PopoverVC: NSViewController {
             t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
             bodyStack.addArrangedSubview(t)
             let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
-            bodyStack.addArrangedSubview(secHead("flight legs (\(p.worktrees.count))"))
+            bodyStack.addArrangedSubview(secHead("worktrees (\(p.worktrees.count))"))
             for w in p.worktrees {
                 bodyStack.addArrangedSubview(statRow("↳ " + w.name, "$" + String(format: "%.2f", w.use.cost), .secondaryLabelColor))
                 let tt = NSTextField(labelWithString: "      \(tokLine(w.use))")
@@ -804,7 +844,7 @@ final class PopoverVC: NSViewController {
             let wi = WorkerFeed.get().first { $0.wsKey == p.name + "/" + w.name }
             if let wi = wi {
                 let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
-                bodyStack.addArrangedSubview(secHead("flight record"))
+                bodyStack.addArrangedSubview(secHead("worker record"))
                 bodyStack.addArrangedSubview(statRow("task", wi.taskId, .secondaryLabelColor))
                 bodyStack.addArrangedSubview(statRow("state", workerTag(wi.state),
                     wi.state == "ready" ? .systemGreen : wi.state == "failed" ? .systemRed : .secondaryLabelColor))
@@ -837,14 +877,16 @@ final class PopoverVC: NSViewController {
         flap(heroSpend, to: money(s.total))
         flap(heroSaved, to: NSAttributedString(string: "$" + String(format: "%.2f", s.cacheSaved),
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.systemGreen]))
-        flap(tokDetail, to: NSAttributedString(string: "↑\(tokF(s.totalIn)) ⚡\(tokF(s.totalCached)) ↓\(tokF(s.totalOut))",
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.labelColor]))
+        let tokAttr: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.labelColor]
+        flap(tokInVal, to: NSAttributedString(string: tokF(s.totalIn), attributes: tokAttr))
+        flap(tokCachedVal, to: NSAttributedString(string: tokF(s.totalCached), attributes: tokAttr))
+        flap(tokOutVal, to: NSAttributedString(string: tokF(s.totalOut), attributes: tokAttr))
         if let lu = s.lifetimeUsage, let lim = OpenRouterClient.limit {
-            balanceVal.attributedStringValue = NSAttributedString(string: "$" + String(format: "%.2f", lim - lu) + " LEFT",
-                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold), .foregroundColor: NSColor.labelColor])
+            balanceVal.attributedStringValue = NSAttributedString(string: "$" + String(format: "%.2f", lim - lu),
+                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.labelColor])
             balanceRow?.isHidden = false
         } else { balanceRow?.isHidden = true }
-        keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · ✎ cache writes \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok"
+        keptChip.stringValue = "\(s.keptPct)% of payload kept out · \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tokens written to cache"
         counterLine.stringValue = ""
         if let cf = s.counterfactual {
             counterLine.stringValue = "for reference: same tokens on \(cf.model) would be $" + String(format: "%.2f", cf.cost)
@@ -856,7 +898,7 @@ final class PopoverVC: NSViewController {
         deltaLine.stringValue = delta
         bars.buckets = s.hourly
         if mode == .main { renderMain() } else { renderDetail() }
-        footModels.stringValue = "\(s.reqs) requests today · click any row for full data"
+        footModels.stringValue = "\(s.reqs) requests today"
     }
 
     func updateClock() {
@@ -883,20 +925,21 @@ final class DayBarsView: NSView {
         let slot = bounds.width / n
         let barW = min(slot - 14, 34)
         let today = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
-        let lblAttr: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 9, weight: .medium),
-                                                      .foregroundColor: NSColor.secondaryLabelColor]
-        // baseline rule — bars sit on it, never float
-        NSColor.separatorColor.withAlphaComponent(0.5).setFill()
-        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
+        // labels BELOW the baseline rule, bars sitting ON it (mockup parity)
+        let ruleY = bounds.height - 13
         for (i, r) in rows.enumerated() {
             let x = slot * CGFloat(i) + (slot - barW) / 2
-            let h = max(CGFloat(r.spend / maxC) * (bounds.height - 18), 2)
-            (r.date == today ? boardAmber : boardAmber.withAlphaComponent(0.38)).setFill()
-            // flipped view: baseline at the bottom edge
-            NSBezierPath(roundedRect: NSRect(x: x, y: bounds.height - h, width: barW, height: h), xRadius: 3, yRadius: 3).fill()
-            let day = NSAttributedString(string: String(r.date.suffix(2)), attributes: lblAttr)
-            day.draw(at: NSPoint(x: x + (barW - day.size().width) / 2, y: 2))
+            let h = max(CGFloat(r.spend / maxC) * (bounds.height - 30), 2)
+            (r.date == today ? boardAmber : boardAmber.withAlphaComponent(0.45)).setFill()
+            NSBezierPath(roundedRect: NSRect(x: x, y: ruleY - h, width: barW, height: h), xRadius: 2, yRadius: 2).fill()
+            let day = NSAttributedString(string: String(r.date.suffix(2)), attributes: [
+                .font: displayFont(9.5, .medium),
+                .foregroundColor: r.date == today ? boardAmber : NSColor.secondaryLabelColor])
+            day.draw(at: NSPoint(x: x + (barW - day.size().width) / 2, y: ruleY + 3))
         }
+        // baseline rule drawn last, on top
+        NSColor.separatorColor.withAlphaComponent(0.5).setFill()
+        NSRect(x: 0, y: ruleY, width: bounds.width, height: 1).fill()
     }
 }
 
@@ -925,7 +968,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 560),
                            styleMask: [.titled, .closable, .resizable, .miniaturizable],
                            backing: .buffered, defer: false)
-        win.title = "OrcaDash — Departures"
+        win.title = "OrcaDash — Live Spend"
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.styleMask.insert(.fullSizeContentView)
@@ -941,7 +984,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
     private func buildUI() {
         guard let win = window, let content = win.contentView else { return }
         // FIDS structure: board header band, then a ticker band of inline pairs
-        let boardTitle = NSTextField(labelWithString: ""); boardTitle.attributedStringValue = tracked("Orcadash ✦ Departures", 11, boardAmber)
+        let boardTitle = NSTextField(labelWithString: ""); boardTitle.attributedStringValue = tracked("Orcadash ✦ Live spend", 11, boardAmber)
         let headerBand = NSStackView(views: [boardTitle, NSView(), dashClock]); headerBand.spacing = 8
         headerBand.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
         headerBand.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 4, right: 20)
@@ -956,17 +999,41 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let heroRow = NSStackView(views: [tick("Today", heroToday, boardAmber), dotSep(),
                                           tick("Saved — cache", heroSaved, .systemGreen), dotSep(),
                                           tick("Kept out", heroKept, .labelColor), dotSep(),
-                                          tick("Tokens ↑⚡↓", heroTok, .labelColor)])
+                                          tick("Tokens in · cached · out", heroTok, .labelColor)])
         heroRow.orientation = .horizontal; heroRow.spacing = 16
         heroRow.edgeInsets = NSEdgeInsets(top: 6, left: 20, bottom: 6, right: 20)
 
-        let seg = NSSegmentedControl(labels: ["Departures", "Fleet rates", "Arrivals (7d)"],
-                                     trackingMode: .momentary, target: self, action: #selector(switchTab(_:)))
-        seg.selectedSegment = 0; seg.translatesAutoresizingMaskIntoConstraints = false
+        // FIDS tab bar — tracked condensed labels, amber rule under the active tab
+        let tabTitles = ["Projects", "Model rates", "History (7d)"]
+        var btns: [NSView] = []
+        tabButtons.removeAll(); tabUnderlines.removeAll()
+        for (i, _) in tabTitles.enumerated() {
+            let b = NSButton(title: "", target: self, action: #selector(switchTabBtn(_:)))
+            b.isBordered = false
+            b.identifier = NSUserInterfaceItemIdentifier(String(i))
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.wantsLayer = true
+            let rule = CALayer(); rule.backgroundColor = boardAmber.cgColor; rule.isHidden = true
+            b.layer?.addSublayer(rule)
+            tabButtons.append(b); tabUnderlines.append(rule)
+            let wrap = NSView(); wrap.translatesAutoresizingMaskIntoConstraints = false
+            wrap.addSubview(b)
+            NSLayoutConstraint.activate([
+                b.leadingAnchor.constraint(equalTo: wrap.leadingAnchor, constant: 14),
+                b.trailingAnchor.constraint(equalTo: wrap.trailingAnchor, constant: -14),
+                b.topAnchor.constraint(equalTo: wrap.topAnchor),
+                b.bottomAnchor.constraint(equalTo: wrap.bottomAnchor),])
+            btns.append(wrap)
+        }
+        let tabBar = NSStackView(views: btns)
+        tabBar.spacing = 2; tabBar.translatesAutoresizingMaskIntoConstraints = false
+        let tabRule = NSBox(); tabRule.boxType = .separator; tabRule.translatesAutoresizingMaskIntoConstraints = false
+        styleTabs()
+        DispatchQueue.main.async { [weak self] in self?.styleTabs() }  // underline frames after layout
 
         for id in ["name", "state", "cost", "reqs", "in", "cached", "out"] {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
-            col.title = id == "name" ? "Carrier / Flight" : id == "in" ? "↑ In" : id == "cached" ? "⚡ Cached" : id == "out" ? "↓ Out" : id.capitalized
+            col.title = id == "name" ? "Project / Worktree" : id == "in" ? "In tok" : id == "cached" ? "Cached tok" : id == "out" ? "Out tok" : id.capitalized
             col.width = id == "name" ? 240 : id == "state" ? 112 : (id == "cost" ? 100 : 82)
             table.addTableColumn(col)
         }
@@ -1005,8 +1072,8 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let chartCard = NSStackView(views: [dayChart]); chartCard.edgeInsets = NSEdgeInsets(top: 6, left: 24, bottom: 2, right: 24)
         chartCard.translatesAutoresizingMaskIntoConstraints = false
 
-        content.addSubview(headerBand); content.addSubview(heroRow); content.addSubview(seg)
-        content.addSubview(chartCard)
+        content.addSubview(headerBand); content.addSubview(heroRow); content.addSubview(tabBar)
+        content.addSubview(tabRule); content.addSubview(chartCard)
         content.addSubview(scroll); content.addSubview(histScroll)
         content.addSubview(footSep); content.addSubview(footer)
         NSLayoutConstraint.activate([
@@ -1016,9 +1083,13 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             heroRow.topAnchor.constraint(equalTo: headerBand.bottomAnchor, constant: 8),
             heroRow.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 20),
             heroRow.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            seg.topAnchor.constraint(equalTo: heroRow.bottomAnchor, constant: 10),
-            seg.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            chartCard.topAnchor.constraint(equalTo: seg.bottomAnchor, constant: 12),
+            tabBar.topAnchor.constraint(equalTo: heroRow.bottomAnchor, constant: 10),
+            tabBar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+            tabBar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            tabRule.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
+            tabRule.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            tabRule.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            chartCard.topAnchor.constraint(equalTo: tabRule.bottomAnchor, constant: 10),
             chartCard.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
             chartCard.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
             scroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8),
@@ -1038,8 +1109,13 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         ])
     }
 
-    @objc private func switchTab(_ s: NSSegmentedControl) {
-        tab = Tab(rawValue: s.selectedSegment) ?? .projects
+    private var tabButtons: [NSButton] = []
+    private var tabUnderlines: [CALayer] = []
+
+    @objc private func switchTabBtn(_ b: NSButton) { switchTab(index: Int(b.identifier?.rawValue ?? "0") ?? 0) }
+
+    private func switchTab(index: Int) {
+        tab = Tab(rawValue: index) ?? .projects
         // the shared table carries BOTH projects and models — hide it only for history;
         // hiding the bare table leaves its scroll floating over the other tab's content
         table.enclosingScrollView?.isHidden = tab == .history
@@ -1047,6 +1123,19 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         rebuildRows(); table.reloadData(); histTable.reloadData()
         resetScroll(tableView: table)
         resetScroll(tableView: histTable)
+        styleTabs()
+    }
+
+    private func styleTabs() {
+        let titles = ["Projects", "Model rates", "History (7d)"]
+        for (i, b) in tabButtons.enumerated() {
+            b.attributedTitle = tracked(titles[i], 10.5, i == tab.rawValue ? boardAmber : .tertiaryLabelColor)
+            let rule = tabUnderlines[i]
+            rule.isHidden = i != tab.rawValue
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            rule.frame = CGRect(x: 14, y: 0, width: max(b.bounds.width - 28, 10), height: 2)
+            CATransaction.commit()
+        }
     }
 
     private func resetScroll(tableView: NSTableView) {
@@ -1063,6 +1152,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         rebuildRows()
         (t == .history ? histTable : table).reloadData()
         resetScroll(tableView: t == .history ? histTable : table)
+        styleTabs()
     }
 
     private func rebuildRows() {
@@ -1073,10 +1163,10 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             for p in stats.projects {
                 let pws = workers.filter { $0.wsKey.hasPrefix(p.name + "/") }
                 var pst = ""
-                if pws.contains(where: { $0.state == "ready" }) { pst = "● BOARDING" }
-                else if pws.contains(where: { $0.state == "failed" }) { pst = "✗ CANCELLED" }
-                else if pws.contains(where: { $0.state == "succeeded" }) { pst = "✓ ARRIVED" }
-                else if p.use.cost > 1.0 || p.use.reqs > 300 { pst = "⚠ DELAYED" }
+                if pws.contains(where: { $0.state == "ready" || $0.state == "running" }) { pst = "● ACTIVE" }
+                else if pws.contains(where: { $0.state == "failed" }) { pst = "✗ FAILED" }
+                else if pws.contains(where: { $0.state == "succeeded" }) { pst = "✓ DONE" }
+                else if p.use.cost > 1.0 || p.use.reqs > 300 { pst = "⚠ BUSY" }
                 rows.append((p.name, false, p.use, true, pst, nil))
                 // FIDS order: boarding flights first, cancelled last
                 let flightOrder = ["ready": 0, "running": 0, "stopped": 1, "succeeded": 2, "failed": 3]
@@ -1104,7 +1194,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         flap(heroKept, to: NSAttributedString(string: s.keptPct + "%",
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.labelColor]))
         func f(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : "\(n / 1000)k" }
-        flap(heroTok, to: NSAttributedString(string: "↑\(f(s.totalIn))  ⚡\(f(s.totalCached))  ↓\(f(s.totalOut))",
+        flap(heroTok, to: NSAttributedString(string: "\(f(s.totalIn)) · \(f(s.totalCached)) · \(f(s.totalOut))",
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold), .foregroundColor: NSColor.labelColor]))
         dayChart.rows = s.history
         rebuildRows(); table.reloadData(); histTable.reloadData()
@@ -1113,7 +1203,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             foot += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))"
             if let lim = OpenRouterClient.limit, lim > 0 { foot += " — $\(String(format: "%.2f", lim - lu)) left" }
         }
-        if tab == .projects { foot += "   ·   ● boarding   ✓ arrived   ✗ cancelled" }
+        if tab == .projects { foot += "   ·   ● active ✓ done ✗ failed" }
         footer.stringValue = foot
     }
 
@@ -1148,10 +1238,10 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             case "name": tf.stringValue = r.label; tf.textColor = r.bold ? .labelColor : .secondaryLabelColor
             case "state":
                 tf.stringValue = r.state
-                tf.font = NSFont.systemFont(ofSize: 9.5, weight: .semibold)
-                tf.textColor = r.state.contains("BOARDING") ? .systemGreen
-                    : r.state.contains("CANCELLED") ? .systemRed
-                    : r.state.contains("DELAYED") ? .systemOrange : .secondaryLabelColor
+                tf.font = displayFont(10)
+                tf.textColor = r.state.contains("ACTIVE") || r.state.contains("READY") || r.state.contains("RUNNING") ? .systemGreen
+                    : r.state.contains("FAILED") ? .systemRed
+                    : r.state.contains("BUSY") ? .systemOrange : .secondaryLabelColor
             case "rate":
                 tf.stringValue = r.rate.map { "$" + String(format: "%.2f", $0) + "/M" } ?? ""
                 tf.alignment = .right; tf.textColor = .secondaryLabelColor
@@ -1189,6 +1279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let rightMenu = NSMenu()
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        loadBoardFonts()
         if let b = item.button { b.image = Lucide.image("zap", size: 16, template: true) }
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 372, height: 580)
