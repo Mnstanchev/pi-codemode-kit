@@ -10,7 +10,7 @@
 
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
-<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 5.8M chars of tool payload vs 540k returned — 90.8% kept out of context window across 6,916 nested calls; 141 tool schemas down to 0" width="880"/>
+<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 5.8M chars of tool payload vs 540k returned — 90.8% kept out of context window across 6,916 nested calls; 427 tool schemas down to 0" width="880"/>
 
 </div>
 
