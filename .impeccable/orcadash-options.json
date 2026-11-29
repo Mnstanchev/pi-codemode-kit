@@ -1,0 +1,264 @@
+{
+ "title": "OrcaDash — choose the visual world",
+ "question": "10 full redesigns of the app (popover + dashboard + details). Click the one to build — or tell the agent the number.",
+ "buildPath": {
+  "value": "code",
+  "toggle": true
+ },
+ "options": [
+  {
+   "id": "cashbook",
+   "kind": "assigned",
+   "label": "The Agent Cashbook",
+   "kicker": "SHIPPED v10.2 — THE ROLL",
+   "lineage": "bookkeeper's cashbook, running balance (seed:1dbc7ed88806e6f0)",
+   "thesis": "Agent spend read as postings with a live running balance — refusing the cards-and-donuts dashboard.",
+   "palette": [
+    "#1a1c20",
+    "#f2f2f5",
+    "#34c759",
+    "#98989f"
+   ],
+   "materials": [
+    "hudWindow vibrancy",
+    "hairline seams",
+    "tabular mono figures"
+   ],
+   "viewport": "Quiet stat strip (TODAY / SAVED—CACHE / KEPT OUT / TOKENS), 7-day accent chart, cashbook table with a Running total column.",
+   "risk": "Familiar — the incumbent. Its own donors raised it already.",
+   "html": "mocks/decision/cashbook.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "zone-ramp",
+   "kind": "challenger",
+   "label": "Zone Ramp Monitor",
+   "kicker": "DIRECTION 2",
+   "lineage": "darkroom printer's exposure record — eleven-step zone ramp",
+   "thesis": "Spend readable like an exposure record: tonal density everywhere, no green or red anywhere.",
+   "palette": [
+    "#0b0b0d",
+    "#2a2a2e",
+    "#d9d9de",
+    "#e8a33d"
+   ],
+   "materials": [
+    "tonal ramp tokens",
+    "hatch overlays",
+    "backlit neutral sheets"
+   ],
+   "viewport": "Eleven-step ramp down the left rail calibrates every row's tone to its cost share; today's burn shown as a stop-delta (+1 1/3).",
+   "risk": "Tonal encoding takes a day to learn; conflicts must stay readable without color.",
+   "raised": [
+    {
+     "from": "challenger-darkroom",
+     "raise": "Row tone = continuous cost intensity, not binary flags."
+    }
+   ],
+   "html": "mocks/decision/zone-ramp.html",
+   "htmlFrame": "800x560",
+   "catalogId": "operate-b-exposure-record-zone-sheets"
+  },
+  {
+   "id": "hairline-console",
+   "kind": "pick",
+   "label": "Hairline Console",
+   "kicker": "IMPECCABLE'S PICK",
+   "lineage": "dark-first developer console",
+   "thesis": "Graphite panels split by one-pixel seams; every color is a syntax accent doing a job.",
+   "palette": [
+    "#16181d",
+    "#1e2128",
+    "#7ee787",
+    "#ff7b72",
+    "#ffa657"
+   ],
+   "materials": [
+    "1px hairline seams",
+    "syntax-derived accents",
+    "panel tiling"
+   ],
+   "viewport": "Tiled panels — hero, week chart, postings, models — separated by seams, zero shadows; destructive quit isolated by empty space.",
+   "risk": "Also the direction most dev-tool UIs land on; it must out-craft the category to earn its pick.",
+   "raised": [
+    {
+     "from": "challenger-console",
+     "raise": "Destructive isolation + seam-over-shadow discipline."
+    }
+   ],
+   "html": "mocks/decision/hairline-console.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "grid-specimen",
+   "kind": "challenger",
+   "label": "Grid Specimen",
+   "kicker": "DIRECTION 4",
+   "lineage": "Wim Crouwel gridded type specimens",
+   "thesis": "A visible construction grid is the interface: every number and table cell snaps to the cell rhythm.",
+   "palette": [
+    "#0f1013",
+    "#f5f5f7",
+    "#2f6bff",
+    "#3a3d45"
+   ],
+   "materials": [
+    "faint blue construction hairlines",
+    "cell-locked layout",
+    "grotesk display"
+   ],
+   "viewport": "Monumental grid-built $22.12 in the hero; tables ruled into visible cells; a Grid toggle is a real state.",
+   "risk": "Design-object energy; must not slow the two-second read.",
+   "html": "mocks/decision/grid-specimen.html",
+   "htmlFrame": "800x560",
+   "catalogId": "crouwel-grid-specimen"
+  },
+  {
+   "id": "ticket-wallet",
+   "kind": "challenger",
+   "label": "Ticket Wallet",
+   "kicker": "DIRECTION 5",
+   "lineage": "jet-age airline ticket wallet — carbon coupons and baggage tags",
+   "thesis": "Each project a coupon stub; agent work is a journey with tear-off legs and a paper trail.",
+   "palette": [
+    "#1b2a52",
+    "#f3ead8",
+    "#a33327",
+    "#5d4a8a"
+   ],
+   "materials": [
+    "carbon-copy numerals",
+    "ruled coupon boxes",
+    "VOID stamp"
+   ],
+   "viewport": "Coupon stubs per project with punched perforations; failed workers stamped VOID in red, never deleted.",
+   "risk": "Costume risk: the paper metaphor must serve tables, not decorate them.",
+   "html": "mocks/decision/ticket-wallet.html",
+   "htmlFrame": "800x560",
+   "catalogId": "vernacular-ephemera-jet-age-ticket-wallet"
+  },
+  {
+   "id": "unit-price-tag",
+   "kind": "grounded",
+   "label": "Unit-Price Tag",
+   "kicker": "DIRECTION 6",
+   "lineage": "supermarket shelf-edge unit-price tags",
+   "thesis": "Every model row is a shelf tag: list price struck through, your effective cache price bold, a green save chip.",
+   "palette": [
+    "#141414",
+    "#f5f5f2",
+    "#f5e211",
+    "#2fa84f"
+   ],
+   "materials": [
+    "shelf-tag boxes",
+    "struck list prices",
+    "save chips"
+   ],
+   "viewport": "Hero reads like a receipt end-line; model rows show $3.00 struck → $0.28 bold + SAVE 91% chip in tag yellow.",
+   "risk": "Yellow is loud; the savings story must not drown the spend truth.",
+   "html": "mocks/decision/unit-price-tag.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "pump-totalizer",
+   "kind": "grounded",
+   "label": "Pump Totalizer",
+   "kicker": "DIRECTION 7",
+   "lineage": "petrol pump totalizer display",
+   "thesis": "The core mechanism is the pump equation — rate × tokens = total — shown as glowing LCD digits.",
+   "palette": [
+    "#060707",
+    "#101416",
+    "#ffb13d",
+    "#6b7280"
+   ],
+   "materials": [
+    "LCD segment digits",
+    "equation hero",
+    "nozzle-flow chart"
+   ],
+   "viewport": "Hero equation $0.90/Mtok × 24.7M = $22.12; the day chart drawn as flow; per-model rates on the pump side-panel.",
+   "risk": "Instrument costume — the equation must stay a real calculation, not chrome.",
+   "html": "mocks/decision/pump-totalizer.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "departure-board",
+   "kind": "grounded",
+   "label": "Departure Board",
+   "kicker": "DIRECTION 8",
+   "lineage": "airport flight-information display",
+   "thesis": "Agent runs as departures: project = carrier, worktree = flight, worker state = boarding/delay/cancelled chips.",
+   "palette": [
+    "#050607",
+    "#0e0f11",
+    "#ffb000",
+    "#8a8f98"
+   ],
+   "materials": [
+    "split-flap figures",
+    "amber-on-black",
+    "state chips"
+   ],
+   "viewport": "Board rows with columns CARRIER · FLIGHT · STATE · COST; failed workers struck through, cancellations persist.",
+   "risk": "Metaphor can hide the money; cost column must stay first-class.",
+   "html": "mocks/decision/departure-board.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "split-flap",
+   "kind": "grounded",
+   "label": "Split-Flap Board",
+   "kicker": "DIRECTION 9 — MOTION",
+   "lineage": "mechanical split-flap departure board",
+   "thesis": "Departure-board structure where the signature is motion: every FSEvents update flips in letter-by-letter, 80ms per cell.",
+   "palette": [
+    "#0a0a0b",
+    "#151619",
+    "#f2b950",
+    "#9ca3af"
+   ],
+   "materials": [
+    "flip cells",
+    "mechanical tick",
+    "settling snap"
+   ],
+   "viewport": "Identical board skeleton to 8 — the sketch shows a value mid-flip; motion throttled to one flip per update batch.",
+   "risk": "Motion fatigue on heavy days; reduced-motion must collapse it to fade.",
+   "html": "mocks/decision/split-flap.html",
+   "htmlFrame": "800x560"
+  },
+  {
+   "id": "indigo-stillness",
+   "kind": "grounded",
+   "label": "Indigo Stillness",
+   "kicker": "THE CATEGORY STANDARD",
+   "lineage": "deep-indigo analytics products (inspo reference family)",
+   "thesis": "The polished SaaS-analytics plane played straight at its best: calm indigo ground, blue + amber data series, generous space.",
+   "palette": [
+    "#101623",
+    "#e8ecf4",
+    "#4d8dff",
+    "#fccc62"
+   ],
+   "materials": [
+    "soft elevation",
+    "rounded cards",
+    "duotone series"
+   ],
+   "viewport": "Airy hero cards, a soft area chart, relaxed table rows — zero terminal cues.",
+   "risk": "The safest card; recognizable from a mile away — its craft must beat the category, not match it.",
+   "html": "mocks/decision/indigo-stillness.html",
+   "htmlFrame": "800x560"
+  }
+ ],
+ "reroll": {
+  "registers": [
+   "plain",
+   "safer",
+   "bolder"
+  ],
+  "note": "Re-roll deals a fresh hand; safer adds conventional grounded candidates; bolder goes foreign forms only."
+ }
+}

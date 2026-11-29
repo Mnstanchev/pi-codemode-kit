@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset=utf-8><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel=stylesheet><style>
+*{margin:0;box-sizing:border-box}body{width:800px;height:560px;overflow:hidden;background:#050607;color:#c9cdd4;font:14px 'IBM Plex Mono',monospace}
+.bar{display:flex;gap:7px;padding:9px 14px}.dot{width:11px;height:11px;border-radius:50%}.r{background:#ff5f57}.y{background:#febc2e}.g{background:#28c840}
+.h{padding:0 34px 8px;display:flex;justify-content:space-between;align-items:baseline}.h b{font-family:Oswald;font-size:22px;letter-spacing:.14em;color:#f2b950}.h small{font-size:10px;color:#5b6068;letter-spacing:.16em}
+.board{margin:0 34px;border:1px solid #23252b;border-radius:6px;overflow:hidden}
+.brow{display:grid;grid-template-columns:150px 170px 110px 90px 1fr;gap:10px;padding:10px 14px;border-bottom:1px solid #16181b;background:#090a0c}
+.brow.head{background:#101114;font:600 9.5px Oswald;letter-spacing:.24em;color:#6b7078;padding:6px 14px}
+.brow:last-child{border-bottom:none}
+.carrier{font-family:Oswald;font-size:15px;letter-spacing:.06em;color:#e8eaee}.carrier small{display:block;font-size:9px;color:#5b6068;letter-spacing:.14em}
+.flt{color:#f2b950;font-weight:700}.st{font-size:10px;letter-spacing:.12em;padding:2px 0}
+.st.ready{color:#4ade80}.st.done{color:#9ca3af}.st.failed{color:#ff5f57;text-decoration:line-through}.st.idle{color:#6b7078}
+.cost{text-align:right;font-weight:700;font-size:15px;color:#e8eaee}.cost small{display:block;font-size:9px;color:#5b6068;font-weight:400}
+.tok{color:#8a8f98;font-size:11px;align-self:center}
+.foot{position:absolute;bottom:0;left:0;right:0;border-top:1px solid #16181b;padding:9px 34px;font-size:10.5px;color:#5b6068;display:flex;justify-content:space-between}
+</style></head><body><div class=bar><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+<div class=h><b>ORCADASH — DEPARTURES</b><small>TODAY · REALTIME (FSEVENTS)</small></div>
+<div class=board>
+<div class="brow head"><span>CARRIER</span><span>FLIGHT</span><span>STATE</span><span style="text-align:right">TODAY</span><span style="text-align:right">TOKENS ↑⚡↓</span></div>
+<div class=brow><div class=carrier>STANKOV.BG<small>4 PROJECT LEGS</small></div><div class=flt>MT4-CI-GREEN<small>+11 MORE</small></div><div class="st ready">● BOARDING</div><div class=cost>$14.44<small>1770 REQ</small></div><div class=tok>4.0M · 164M · 1.1M</div></div>
+<div class=brow><div class=carrier>PERSONAL<small>ROOT</small></div><div class=flt>01A227D4</div><div class="st idle">· IDLE</div><div class=cost>$7.35<small>1284 REQ</small></div><div class=tok>3.9M · 246M · 0.3M</div></div>
+<div class=brow><div class=carrier>BBIPHARMA.BG<small>VERIFY</small></div><div class=flt>BB-112</div><div class="st done">✓ ARRIVED</div><div class=cost>$0.18<small>79 REQ</small></div><div class=tok>0.1M · 4.3M · 0.0M</div></div>
+<div class=brow><div class=carrier>DIKRASIN.WH<small>WH-VERIFY</small></div><div class=flt>DK-404</div><div class="st failed">✗ CANCELLED 15:02</div><div class=cost>$0.12<small>30 REQ</small></div><div class=tok>0.0M · 0.1M · 0.0M</div></div>
+</div>
+<div class=foot><span>3163 REQUESTS · 2 MODELS · GLM FLEET</span><span>SAVED $80.54 · KEPT OUT 91.5% · LIFETIME $984.06</span></div></body></html>

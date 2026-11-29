@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset=utf-8><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel=stylesheet><style>
+*{margin:0;box-sizing:border-box}body{width:372px;height:600px;overflow:hidden;background:#050607;color:#c9cdd4;font:12px 'IBM Plex Mono',monospace}
+.head{display:flex;justify-content:space-between;padding:12px 14px 6px;font-family:Oswald;font-size:15px;letter-spacing:.16em;color:#f2b950}.head small{font-size:8.5px;color:#5b6068;letter-spacing:.16em;font-family:'IBM Plex Mono'}
+.board{margin:0 10px;border:1px solid #23252b;border-radius:6px;overflow:hidden}
+.br{display:grid;grid-template-columns:1fr 74px 66px;gap:8px;padding:8px 10px;border-bottom:1px solid #16181b;background:#090a0c}
+.br.hd{background:#101114;font:600 8px Oswald;letter-spacing:.22em;color:#6b7078;padding:4px 10px}
+.br:last-child{border-bottom:none}
+.car{font-family:Oswald;font-size:13px;letter-spacing:.05em;color:#e8eaee}.car small{display:block;font-size:8px;color:#5b6068;font-family:'IBM Plex Mono'}
+.st{font-size:9px;letter-spacing:.08em;padding:2px 0}.st.ready{color:#4ade80}.st.done{color:#9ca3af}.st.failed{color:#ff5f57;text-decoration:line-through}.st.idle{color:#6b7078}
+.cost{text-align:right;font-weight:700;color:#e8eaee}
+.foot{position:absolute;bottom:0;left:0;right:0;border-top:1px solid #16181b;padding:9px 14px;font-size:9px;color:#5b6068;display:flex;justify-content:space-between}
+</style></head><body>
+<div class=head><span>ORCADASH · DEPARTURES</span><small>TODAY · REALTIME</small></div>
+<div class=board>
+<div class="br hd"><span>CARRIER / FLIGHT</span><span>STATE</span><span style="text-align:right">COST</span></div>
+<div class=br><div class=car>STANKOV.BG<small>FLIGHT MT4-CI-GREEN · +11</small></div><div class="st ready">● BOARDING</div><div class=cost>$14.44</div></div>
+<div class=br><div class=car>PERSONAL<small>FLIGHT 01A227D4</small></div><div class="st idle">· IDLE</div><div class=cost>$7.35</div></div>
+<div class=br><div class=car>BBIPHARMA.BG<small>FLIGHT BB-112</small></div><div class="st done">✓ ARRIVED</div><div class=cost>$0.18</div></div>
+<div class=br><div class=car>DIKRASIN.WH<small>FLIGHT DK-404</small></div><div class="st failed">✗ CANCELLED</div><div class=cost>$0.12</div></div>
+</div>
+<div class=head style="font-size:13px"><span>MODELS</span><small>RATE BOARD</small></div>
+<div class=board>
+<div class=br><div class=car>GLM-5.3-FLASH<small>2788 REQUESTS</small></div><div class="st ready">ACTIVE</div><div class=cost>$12.15</div></div>
+<div class=br><div class=car>GLM-5.3-PRIME<small>375 REQUESTS</small></div><div class="st idle">· ACTIVE 82%</div><div class=cost>$9.95</div></div>
+</div>
+<div class=foot><span>SAVED $80.54 · KEPT OUT 91.5%</span><span>LIFETIME $984.06 — $17.94 LEFT</span></div></body></html>
