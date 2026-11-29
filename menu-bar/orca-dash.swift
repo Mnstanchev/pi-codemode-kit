@@ -1,4 +1,8 @@
-// orca-dash.swift — OrcaDash v9: agent spend & savings menu bar app.
+// orca-dash.swift — OrcaDash v10.2: agent spend & savings menu bar app.
+// v10.2: real 7-day history (spend+saved per day) · non-blocking network layer
+// (prices + lifetime usage fetched on background queue) · yesterday vs today ·
+// native red anomaly tint (no emoji) · Esc goes back · Copy Summary menu item ·
+// --selftest mode for verification.
 // REALTIME (FSEvents on both ledgers) · real OpenRouter prices (input_cache_read)
 // · projects vs worktrees (Orca layout) · per-model token split · Orca worker
 // feed · burn rate · hourly sparkline · drill-down details · collapsible
@@ -21,13 +25,15 @@ struct Stats {
     let burnPerHour: Double; let hourly: [Bucket]
     let cacheSaved: Double
     let keptPct: String; let keptChars: String
-    let cacheWriteTok: Int; let history: [DayRow]
+    let cacheWriteTok: Int; let history: [DayRow]; let yesterday: Double
+    let updatedAt: Date
     let lifetimeUsage: Double?; let counterfactual: (model: String, cost: Double)?
     var totalIn: Int { projects.reduce(0, { $0 + $1.use.inFresh }) }
     var totalCached: Int { projects.reduce(0) { $0 + $1.use.cached } }
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
     static let zero = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [],
                             cacheSaved: 0, keptPct: "0", keptChars: "0k", cacheWriteTok: 0, history: [],
+                            yesterday: 0, updatedAt: Date(timeIntervalSince1970: 0),
                             lifetimeUsage: nil, counterfactual: nil)
 }
 
@@ -47,30 +53,47 @@ func resolvePath(_ cwd: String) -> (project: String, worktree: String) {
 final class PriceBook {
     static var prices: [String: (inP: Double, inCache: Double, outP: Double)] = [:]
     static var fetched = Date.distantPast
+    static var onChange: (() -> Void)?  // called on main after a background fetch lands
+    private static var fetching = false
+    /// Non-blocking: returns cached prices, schedules a background refresh when stale.
     static func get() -> [String: (Double, Double, Double)] {
         if Date().timeIntervalSince(fetched) < 1800 && !prices.isEmpty { return prices }
-        guard let url = URL(string: "https://openrouter.ai/api/v1/models"),
-              let data = try? String(contentsOf: url, encoding: .utf8).data(using: .utf8),
-              let api = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = api["data"] as? [[String: Any]] else { return prices }
-        var p = prices
-        for x in list {
-            guard let id = x["id"] as? String, let pr = x["pricing"] as? [String: Any] else { continue }
-            let pin = Double(pr["prompt"] as? String ?? "") ?? 0
-            let pcr = Double(pr["input_cache_read"] as? String ?? "") ?? pin * 0.1
-            let pout = Double(pr["completion"] as? String ?? "") ?? pin * 3
-            p[id] = (pin, pcr, pout)
-            p[id.split(separator: "/").last.map(String.init) ?? id] = (pin, pcr, pout)
+        fetchInBackground()
+        return prices
+    }
+    static func fetchInBackground() {
+        guard !fetching else { return }
+        fetching = true
+        DispatchQueue.global(qos: .utility).async {
+            defer { DispatchQueue.main.async { PriceBook.fetching = false } }
+            guard let url = URL(string: "https://openrouter.ai/api/v1/models"),
+                  let data = try? String(contentsOf: url, encoding: .utf8).data(using: .utf8),
+                  let api = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let list = api["data"] as? [[String: Any]] else { return }
+            var p = prices
+            for x in list {
+                guard let id = x["id"] as? String, let pr = x["pricing"] as? [String: Any] else { continue }
+                let pin = Double(pr["prompt"] as? String ?? "") ?? 0
+                let pcr = Double(pr["input_cache_read"] as? String ?? "") ?? pin * 0.1
+                let pout = Double(pr["completion"] as? String ?? "") ?? pin * 3
+                p[id] = (pin, pcr, pout)
+                p[id.split(separator: "/").last.map(String.init) ?? id] = (pin, pcr, pout)
+            }
+            DispatchQueue.main.async {
+                prices = p; fetched = Date()
+                onChange?()
+            }
         }
-        prices = p; fetched = Date()
-        return p
     }
 }
 
 final class OpenRouterClient {
     static var key: String? = ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"]
     static var lifetime: Double? = nil
+    static var limit: Double? = nil  // total_credits on the account
     static var fetched = Date.distantPast
+    static var onChange: (() -> Void)?
+    private static var fetching = false
     static func discoverKey() -> String? {
         if key != nil { return key }
         let p = NSHomeDirectory() + "/.pi/agent/auth.json"
@@ -88,24 +111,28 @@ final class OpenRouterClient {
         }
         key = search(data); return key
     }
-    static func lifetimeUsage() -> Double? {
-        if Date().timeIntervalSince(fetched) < 600 { return lifetime }
-        defer { fetched = Date() }
-        guard let k = discoverKey() else { return nil }
+    /// Non-blocking cached read; refresh happens in background via refreshLifetime().
+    static func lifetimeUsage() -> Double? { return lifetime }
+    static func refreshLifetime() {
+        guard !fetching, Date().timeIntervalSince(fetched) > 600,
+              let k = discoverKey() else { return }
+        fetching = true
         var req = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/credits")!)
         req.setValue("Bearer " + k, forHTTPHeaderField: "Authorization")
         req.timeoutInterval = 15
-        var out: Double?
-        let sem = DispatchSemaphore(value: 0)
         URLSession.shared.dataTask(with: req) { d, _, _ in
-            defer { sem.signal() }
-            guard let j = try? JSONSerialization.jsonObject(with: d ?? Data()) as? [String: Any],
-                  let dd = j["data"] as? [String: Any] else { return }
-            out = dd["total_usage"] as? Double
+            var v: Double?; var lim: Double?
+            if let j = try? JSONSerialization.jsonObject(with: d ?? Data()) as? [String: Any],
+               let dd = j["data"] as? [String: Any] {
+                v = dd["total_usage"] as? Double
+                lim = dd["total_credits"] as? Double
+            }
+            DispatchQueue.main.async {
+                fetching = false
+                if let v = v { lifetime = v; fetched = Date(); onChange?() }
+                if let lim = lim { limit = lim }
+            }
         }.resume()
-        sem.wait()
-        if let u = out { lifetime = u }
-        return lifetime
     }
 }
 
@@ -136,15 +163,23 @@ final class WorkerFeed {
 
 func compute() -> Stats {
     let home = NSHomeDirectory()
-    let today = ISO8601DateFormatter().string(from: Date()).prefix(10)
+    let today = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
+    var daySet: Set<String> = [today]
+    for i in 1...6 { daySet.insert(String(ISO8601DateFormatter().string(from: Date().addingTimeInterval(Double(-i) * 86400)).prefix(10))) }
     let prices = PriceBook.get()
     var projects: [String: Use] = [:]
     var worktrees: [String: [String: Use]] = [:]
     var models: [String: Use] = [:]
     var buckets: [Bucket] = []
     var total = 0.0, reqs = 0, cacheTok = 0, cacheW = 0
+    var dayCost: [String: Double] = [:]
+    var dayReqs: [String: Int] = [:]
+    var dayCached: [String: [String: Int]] = [:]
     for line in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl").split(separator: "\n") {
-        guard line.contains(today), let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+        guard daySet.contains(where: { line.contains($0) }),
+              let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+        let day = String(((d["timestamp"] as? String) ?? "").prefix(10))
+        guard daySet.contains(day) else { continue }
         let cwd = (d["cwd"] as? String) ?? "?"
         let (proj, wt) = resolvePath(cwd)
         let t = d["tokens"] as? [String: Any] ?? [:]
@@ -153,17 +188,22 @@ func compute() -> Stats {
         let out = (t["output"] as? Int) ?? 0
         let cost = (d["costUsd"] as? Double) ?? 0
         let model = ((d["model"] as? String) ?? "?").split(separator: "/").last.map(String.init) ?? "?"
-        var u = projects[proj] ?? Use(); u.inFresh += inF; u.cached += cached; u.out += out
-        u.cost += cost; u.reqs += 1; u.models.insert(model); projects[proj] = u
-        var inner = worktrees[proj] ?? [:]
-        var w = inner[wt] ?? Use()
-        w.inFresh += inF; w.cached += cached; w.out += out; w.cost += cost; w.reqs += 1
-        w.models.insert(model); inner[wt] = w; worktrees[proj] = inner
-        var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
-        mu.cost += cost; mu.reqs += 1; models[model] = mu
-        total += cost; reqs += 1; cacheTok += cached; cacheW += (t["cacheWrite"] as? Int) ?? 0
-        if let ts = (d["timestamp"] as? String), let hh = Int(ts.dropFirst(11).prefix(2)) {
-            buckets.append(Bucket(hour: hh, cost: cost))
+        dayCost[day, default: 0] += cost
+        dayReqs[day, default: 0] += 1
+        if cached > 0 { dayCached[day, default: [:]][model, default: 0] += cached }
+        if day == today {
+            var u = projects[proj] ?? Use(); u.inFresh += inF; u.cached += cached; u.out += out
+            u.cost += cost; u.reqs += 1; u.models.insert(model); projects[proj] = u
+            var inner = worktrees[proj] ?? [:]
+            var w = inner[wt] ?? Use()
+            w.inFresh += inF; w.cached += cached; w.out += out; w.cost += cost; w.reqs += 1
+            w.models.insert(model); inner[wt] = w; worktrees[proj] = inner
+            var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
+            mu.cost += cost; mu.reqs += 1; models[model] = mu
+            total += cost; reqs += 1; cacheTok += cached; cacheW += (t["cacheWrite"] as? Int) ?? 0
+            if let hh = Int(((d["timestamp"] as? String) ?? "").dropFirst(11).prefix(2)) {
+                buckets.append(Bucket(hour: hh, cost: cost))
+            }
         }
     }
     var cacheSaved = 0.0
@@ -176,6 +216,15 @@ func compute() -> Stats {
         kept += (d["keptOutChars"] as? Int) ?? 0
         cc += (d["childChars"] as? Int) ?? 0
     }
+    let history: [DayRow] = daySet.sorted().compactMap { day in
+        guard let spend = dayCost[day] else { return nil }
+        var saved = 0.0
+        for (m, c) in dayCached[day] ?? [:] {
+            if let p = prices[m] { saved += Double(c) * max(p.0 - p.1, 0) }
+        }
+        return DayRow(date: day, spend: spend, saved: saved, reqs: dayReqs[day] ?? 0)
+    }
+    let yesterday = history.last { $0.date < today }?.spend ?? 0
     var merged: [Int: Double] = [:]
     for b in buckets { merged[b.hour, default: 0] += b.cost }
     let hourly = (0...23).map { h in Bucket(hour: h, cost: merged[h] ?? 0) }
@@ -202,7 +251,7 @@ func compute() -> Stats {
                  hourly: hourly, cacheSaved: cacheSaved,
                  keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
                  keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k",
-                 cacheWriteTok: cacheW, history: [],
+                 cacheWriteTok: cacheW, history: history, yesterday: yesterday, updatedAt: Date(),
                  lifetimeUsage: OpenRouterClient.lifetimeUsage(), counterfactual: counterfactual)
 }
 
@@ -398,7 +447,6 @@ final class PopoverVC: NSViewController {
     private let tokDetail = NSTextField(labelWithString: "")
     private let keptChip = NSTextField(labelWithString: "")
     private let counterLine = NSTextField(labelWithString: "")
-    private let counterSaved = NSTextField(labelWithString: "")
     private let burnText = NSTextField(labelWithString: "")
     private let deltaLine = NSTextField(labelWithString: "")
     private let bars = BarsView()
@@ -420,8 +468,6 @@ final class PopoverVC: NSViewController {
     private var heads: [SectionHead] = []
     private var sectionState: [String: Bool] = [:]
     private var expandedWorktrees: Set<String> = []
-    private let rowHandlers: [String: () -> Void] = [:]
-    private var clickHandlers: [() -> Void] = []
 
     override func loadView() {
         let effect = NSVisualEffectView()
@@ -435,6 +481,8 @@ final class PopoverVC: NSViewController {
         backBtn.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         backBtn.target = self; backBtn.action = #selector(goBack)
         backBtn.isHidden = true
+        backBtn.keyEquivalent = "\u{1b}"
+        backBtn.keyEquivalentModifierMask = []
         backBtn.setContentHuggingPriority(.init(400), for: .horizontal)
 
         heroSpend.attributedStringValue = money(0)
@@ -448,7 +496,7 @@ final class PopoverVC: NSViewController {
         let saveCol = NSStackView(views: [saveLbl, savedStack]); saveCol.orientation = .vertical; saveCol.spacing = 2; saveCol.alignment = .leading
         let hero = NSStackView(views: [spendCol, NSView(), saveCol])
         hero.spacing = 12
-        (hero.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        hero.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
 
         tokDetail.font = NSFont.systemFont(ofSize: 10.5); tokDetail.textColor = .tertiaryLabelColor
         keptChip.font = NSFont.systemFont(ofSize: 11, weight: .medium)
@@ -456,11 +504,9 @@ final class PopoverVC: NSViewController {
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
         counterLine.font = NSFont.systemFont(ofSize: 11); counterLine.textColor = .secondaryLabelColor
-        counterSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        counterSaved.textColor = .systemGreen
         let burnIcon = LucideView("flame", size: 12, color: .systemOrange)
         let burnRow = NSStackView(views: [burnIcon, burnText, NSView(), deltaLine]); burnRow.spacing = 5
-        (burnRow.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        burnRow.views[2].setContentHuggingPriority(.init(1), for: .horizontal)
         burnText.font = NSFont.systemFont(ofSize: 11); burnText.textColor = .secondaryLabelColor
         deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
         bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
@@ -477,7 +523,7 @@ final class PopoverVC: NSViewController {
                             target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.bezelStyle = .accessoryBarAction; quit.controlSize = .small
         let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quit]); footer.spacing = 8
-        (footer.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        footer.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
 
         bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
         bodyStack.edgeInsets = NSEdgeInsets(top: 2, left: 2, bottom: 14, right: 2)
@@ -498,7 +544,7 @@ final class PopoverVC: NSViewController {
         cardSpend.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
         cardSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold); cardSaved.textColor = .systemGreen
         let cardRow = NSStackView(views: [cardSpend, NSView(), cardSaved]); cardRow.spacing = 12
-        (cardRow.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        cardRow.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
         cardCaption.font = NSFont.systemFont(ofSize: 10); cardCaption.textColor = .tertiaryLabelColor
         card.addArrangedSubview(cardTitle); card.addArrangedSubview(cardRow); card.addArrangedSubview(cardCaption)
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -506,7 +552,7 @@ final class PopoverVC: NSViewController {
 
         let headerRow = NSStackView(views: [backBtn, NSView(), topTitle]); headerRow.spacing = 8
 
-        let outer = NSStackView(views: [headerRow, hero, tokDetail, keptChip, counterLine, counterSaved,
+        let outer = NSStackView(views: [headerRow, hero, tokDetail, keptChip, counterLine,
                                         divider1, burnRow, deltaLine, scroll, card, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
@@ -532,7 +578,7 @@ final class PopoverVC: NSViewController {
         let v = NSTextField(labelWithString: value)
         v.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium); v.textColor = color
         let row = NSStackView(views: [l, NSView(), v]); row.spacing = 8
-        (row.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+        row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
         row.widthAnchor.constraint(equalToConstant: 336).isActive = true
         return row
     }
@@ -562,7 +608,6 @@ final class PopoverVC: NSViewController {
         mode = .main; backBtn.isHidden = true
         topTitle.stringValue = "AGENT SPEND — TODAY"
         heads.removeAll(keepingCapacity: true)
-        clickHandlers.removeAll()
         bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         bodyStack.spacing = 8
 
@@ -576,13 +621,14 @@ final class PopoverVC: NSViewController {
         let workers = WorkerFeed.get()
         for p in stats.projects {
             let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
-            let picon = NSImageView(image: Lucide.image("folder", size: 13, color: .secondaryLabelColor))
-            let name = NSTextField(labelWithString: (anomalous ? "🔴 " : "") + p.name)
+            let picon = NSImageView(image: Lucide.image("folder", size: 13, color: anomalous ? .systemRed : .secondaryLabelColor))
+            let name = NSTextField(labelWithString: p.name)
             name.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+            if anomalous { name.textColor = .systemRed }
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", p.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
             let row = NSStackView(views: [picon, name, NSView(), cost]); row.spacing = 7
-            (row.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+            row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             let pn = p.name
             bodyStack.addArrangedSubview(clickable(row, { [weak self] in
@@ -602,7 +648,7 @@ final class PopoverVC: NSViewController {
                 let wc = NSTextField(labelWithString: "$" + String(format: "%.2f", w.use.cost))
                 wc.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular); wc.textColor = .secondaryLabelColor
                 let wr = NSStackView(views: [wn, NSView(), wc]); wr.spacing = 8
-                (wr.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+                wr.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
                 wr.widthAnchor.constraint(equalToConstant: 336).isActive = true
                 let wname = w.name
                 bodyStack.addArrangedSubview(clickable(wr, { [weak self] in
@@ -636,7 +682,7 @@ final class PopoverVC: NSViewController {
             let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", m.use.cost))
             cost.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
             let row = NSStackView(views: [micon, pct, name, NSView(), cost]); row.spacing = 7
-            (row.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+            row.views[2].setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             let mn = m.name
             bodyStack.addArrangedSubview(clickable(row, { [weak self] in
@@ -659,11 +705,16 @@ final class PopoverVC: NSViewController {
         topTitle.stringValue = detailTitleStr
         heads.removeAll(keepingCapacity: true)
         bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        func avgRow(_ u: Use) {
+            bodyStack.addArrangedSubview(statRow("avg / request",
+                "$" + String(format: "%.4f", u.cost / Double(max(u.reqs, 1))), .secondaryLabelColor))
+        }
         bodyStack.spacing = 10
 
         if detailKind == "project", let p = detailProject {
             bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", p.use.cost)))
             bodyStack.addArrangedSubview(statRow("requests", "\(p.use.reqs)"))
+            avgRow(p.use)
             let t = NSTextField(labelWithString: tokLine(p.use) + "  ·  models: \(p.use.models.sorted().joined(separator: ", "))")
             t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
             bodyStack.addArrangedSubview(t)
@@ -680,6 +731,7 @@ final class PopoverVC: NSViewController {
             bodyStack.addArrangedSubview(statRow("project", p.name, .secondaryLabelColor))
             bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", w.use.cost)))
             bodyStack.addArrangedSubview(statRow("requests", "\(w.use.reqs)"))
+            avgRow(w.use)
             let t = NSTextField(labelWithString: tokLine(w.use))
             t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
             bodyStack.addArrangedSubview(t)
@@ -696,6 +748,7 @@ final class PopoverVC: NSViewController {
         if detailKind == "model", let m = detailModel {
             bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", m.use.cost)))
             bodyStack.addArrangedSubview(statRow("requests", "\(m.use.reqs)"))
+            avgRow(m.use)
             let t = NSTextField(labelWithString: tokLine(m.use))
             t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
             bodyStack.addArrangedSubview(t)
@@ -720,7 +773,7 @@ final class PopoverVC: NSViewController {
         heroSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
         tokDetail.stringValue = tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))
         keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · ✎ cache writes \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok"
-        counterLine.stringValue = ""; counterSaved.stringValue = ""
+        counterLine.stringValue = ""
         cardSpend.stringValue = "$" + String(format: "%.2f", s.total)
         cardSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
         cardCaption.stringValue = "saved = cache discipline at YOUR models' real prices (openrouter input_cache_read)"
@@ -730,10 +783,13 @@ final class PopoverVC: NSViewController {
         burnText.stringValue = s.burnPerHour > 0.0001
             ? "burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)" : "burn rate — idle"
         if openTotal < 0 { openTotal = s.total }
-        deltaLine.stringValue = "▲ $\(String(format: "%.2f", s.total - openTotal)) since OrcaDash opened"
+        var delta = "▲ $\(String(format: "%.2f", s.total - openTotal)) since OrcaDash opened"
+        if s.yesterday > 0.0001 { delta += " · yesterday $\(String(format: "%.2f", s.yesterday))" }
+        deltaLine.stringValue = delta
         bars.buckets = s.hourly
         if mode == .main { renderMain() } else { renderDetail() }
-        footModels.stringValue = "\(s.reqs) requests today"
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        footModels.stringValue = "\(s.reqs) requests today · as of \(f.string(from: s.updatedAt))"
     }
 
     func animateLucide() {
@@ -768,8 +824,8 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         buildUI()
     }
 
-    private func hero(_ big: String, _ label: String, color: NSColor) -> NSView {
-        let v = NSTextField(labelWithString: big)
+    // updates the SHARED hero fields — never create display fields that reload() can't reach
+    private func hero(_ v: NSTextField, _ label: String, color: NSColor) -> NSView {
         v.font = NSFont.monospacedDigitSystemFont(ofSize: 28, weight: .bold); v.textColor = color
         let l = NSTextField(labelWithString: label)
         l.font = NSFont.systemFont(ofSize: 11, weight: .semibold); l.textColor = .secondaryLabelColor; l.alignment = .center
@@ -779,10 +835,10 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     private func buildUI() {
         guard let win = window, let content = win.contentView else { return }
-        let heroRow = NSStackView(views: [hero("$0.00", "TODAY", color: .labelColor),
-                                          hero("$0.00", "SAVED — CACHE", color: .systemGreen),
-                                          hero("0%", "KEPT OUT — ALL-TIME", color: .controlAccentColor),
-                                          hero("", "TOKENS ↑/⚡/↓", color: .labelColor)])
+        let heroRow = NSStackView(views: [hero(heroToday, "TODAY", color: .labelColor),
+                                          hero(heroSaved, "SAVED — CACHE", color: .systemGreen),
+                                          hero(heroKept, "KEPT OUT — ALL-TIME", color: .controlAccentColor),
+                                          hero(heroTok, "TOKENS ↑/⚡/↓", color: .labelColor)])
         heroRow.orientation = .horizontal; heroRow.distribution = .fillEqually
         heroRow.edgeInsets = NSEdgeInsets(top: 22, left: 16, bottom: 8, right: 16)
 
@@ -809,8 +865,8 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         }
         histTable.dataSource = self; histTable.delegate = self
         histTable.rowHeight = 26; histTable.style = .inset; histTable.usesAlternatingRowBackgroundColors = true
-        histTable.isHidden = true
         let histScroll = NSScrollView(); histScroll.documentView = histTable; histScroll.hasVerticalScroller = true
+        histScroll.isHidden = true
         histScroll.translatesAutoresizingMaskIntoConstraints = false
 
         footer.font = NSFont.systemFont(ofSize: 11); footer.textColor = .secondaryLabelColor
@@ -840,9 +896,28 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     @objc private func switchTab(_ s: NSSegmentedControl) {
         tab = Tab(rawValue: s.selectedSegment) ?? .projects
-        table.isHidden = tab != .projects
-        histTable.isHidden = tab != .history
+        // hide the enclosing scroll views — hiding the bare table leaves its
+        // scroll (and header) floating on top of the other tab's content
+        table.enclosingScrollView?.isHidden = tab != .projects
+        histTable.enclosingScrollView?.isHidden = tab != .history
         rebuildRows(); table.reloadData(); histTable.reloadData()
+        resetScroll(tableView: table)
+        resetScroll(tableView: histTable)
+    }
+
+    private func resetScroll(tableView: NSTableView) {
+        tableView.scrollRowToVisible(0)
+        tableView.scrollColumnToVisible(0)
+    }
+
+    /// --show test hook: preselect the History tab so automated screenshots
+    /// can verify it renders.
+    func showHistoryForTest() {
+        tab = .history
+        table.enclosingScrollView?.isHidden = true
+        histTable.enclosingScrollView?.isHidden = false
+        histTable.reloadData()
+        resetScroll(tableView: histTable)
     }
 
     private func rebuildRows() {
@@ -866,7 +941,10 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         heroTok.stringValue = "↑\(f(s.totalIn))  ⚡\(f(s.totalCached))  ↓\(f(s.totalOut))"
         rebuildRows(); table.reloadData(); histTable.reloadData()
         var foot = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
-        if let lu = s.lifetimeUsage { foot += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))" }
+        if let lu = s.lifetimeUsage {
+            foot += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))"
+            if let lim = OpenRouterClient.limit, lim > 0 { foot += " — $\(String(format: "%.2f", lim - lu)) left" }
+        }
         footer.stringValue = foot
     }
 
@@ -933,6 +1011,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController = popVC
         popVC.onOpenDashboard = { [weak self] in self?.openDashboard() }
         popVC.onRefresh = { [weak self] in self?.refresh(true) }
+        PriceBook.onChange = { [weak self] in self?.refresh(true) }
+        OpenRouterClient.onChange = { [weak self] in self?.refresh(false) }
         if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         buildRightMenu()
         refresh(false)
@@ -940,6 +1020,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startLedgerWatch()
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             if self?.popover.isShown == true { self?.popover.performClose(nil) }
+        }
+        if CommandLine.arguments.contains("--show") {  // test hook: open dashboard at launch
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                self?.openDashboard()
+                if CommandLine.arguments.contains("--history") { self?.dash?.showHistoryForTest() }
+            }
         }
     }
 
@@ -968,7 +1054,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let stream = FSEventStreamCreate(kCFAllocatorDefault, selfCB, &fseCtx, paths,
                                                FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.2,
                                                FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)) else { return }
-        FSEventStreamScheduleWithRunLoop(stream, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        FSEventStreamSetDispatchQueue(stream, DispatchQueue.main)
         FSEventStreamStart(stream)
     }
 
@@ -982,12 +1068,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let login = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.target = self; login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         let r = NSMenuItem(title: "Refresh now", action: #selector(refreshMenu), keyEquivalent: "r"); r.target = self
+        let cp = NSMenuItem(title: "Copy Summary", action: #selector(copySummary), keyEquivalent: ""); cp.target = self
         let rel = NSMenuItem(title: "Relaunch", action: #selector(relaunchApp), keyEquivalent: ""); rel.target = self
         let q = NSMenuItem(title: "Quit OrcaDash", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); q.target = NSApp
-        rightMenu.addItem(login); rightMenu.addItem(r); rightMenu.addItem(rel); rightMenu.addItem(q)
+        rightMenu.addItem(login); rightMenu.addItem(r); rightMenu.addItem(cp); rightMenu.addItem(rel); rightMenu.addItem(q)
     }
 
     @objc func refreshMenu() { refresh(true) }
+
+    @objc func copySummary() {
+        let s = stats
+        let day = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
+        let text = "OrcaDash \(day) — spend $\(String(format: "%.2f", s.total)), " +
+            "saved $\(String(format: "%.2f", s.cacheSaved)), \(s.reqs) reqs, " +
+            "\u{2191}\(s.totalIn) \u{26a1}\(s.totalCached) \u{2193}\(s.totalOut) tok"
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
 
     @objc func relaunchApp() {
         let task = Process()
@@ -999,6 +1096,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func refresh(_ rebuild: Bool) {
         stats = compute()
+        OpenRouterClient.refreshLifetime()
         popVC.reload(stats)
         if let d = dash, d.window?.isVisible == true { d.reload(stats) }
         if rebuild { buildRightMenu() }
@@ -1014,6 +1112,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown { popover.performClose(nil) }
         else if let b = item.button { popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY) }
     }
+}
+
+if CommandLine.arguments.contains("--selftest") {
+    let s = compute()
+    print("reqs=\(s.reqs) today=$\(String(format: "%.2f", s.total)) yesterday=$\(String(format: "%.2f", s.yesterday)) historyDays=\(s.history.count)")
+    for h in s.history { print("\(h.date)\t$\(String(format: "%.2f", h.spend))\t$\(String(format: "%.2f", h.saved))\t\(h.reqs)") }
+    exit(0)
 }
 
 let app = NSApplication.shared
