@@ -329,6 +329,8 @@ func secHead(_ text: String) -> NSTextField {
     return t
 }
 
+func shortId(_ id: String) -> String { id.count > 12 ? String(id.prefix(10)) + "…" : id }
+
 func tokLine(_ u: Use) -> String {
     return "\(tokF(u.inFresh)) in · \(tokF(u.cached)) cached · \(tokF(u.out)) out"
 }
@@ -441,6 +443,19 @@ final class LucideView: NSView {
     }
 }
 
+/// dotted leader between an LCD label and its value
+final class LeaderView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.setStrokeColor(NSColor.labelColor.withAlphaComponent(0.16).cgColor)
+        ctx.setLineWidth(1)
+        ctx.setLineDash(phase: 0, lengths: [1, 3])
+        ctx.move(to: CGPoint(x: 0, y: bounds.midY))
+        ctx.addLine(to: CGPoint(x: bounds.width, y: bounds.midY))
+        ctx.strokePath()
+    }
+}
+
 final class BarsView: NSView {
     var buckets: [Bucket] = [] { didSet { needsDisplay = true } }
     override func draw(_ dirtyRect: NSRect) {
@@ -539,10 +554,17 @@ final class PopoverVC: NSViewController {
     private var expandedWorktrees: Set<String> = []
 
     override func loadView() {
-        let effect = NSVisualEffectView()
-        effect.material = .hudWindow; effect.blendingMode = .behindWindow; effect.state = .active
-        effect.frame = NSRect(x: 0, y: 0, width: 372, height: 580)
-        view = effect
+        // matte board ground — the mockup's dark gradient, no vibrancy smear
+        let board = NSView()
+        board.wantsLayer = true
+        let g = CAGradientLayer()
+        g.colors = [NSColor(srgbRed: 0.094, green: 0.102, blue: 0.122, alpha: 1).cgColor,
+                    NSColor(srgbRed: 0.059, green: 0.063, blue: 0.078, alpha: 1).cgColor]
+        g.startPoint = CGPoint(x: 0.5, y: 0); g.endPoint = CGPoint(x: 0.5, y: 1)
+        g.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        board.layer = g
+        board.frame = NSRect(x: 0, y: 0, width: 372, height: 580)
+        view = board
 
         backBtn.isBordered = false
         backBtn.image = Lucide.image("chevronLeft", size: 13, color: .labelColor)
@@ -566,7 +588,11 @@ final class PopoverVC: NSViewController {
         func lcdRow(_ label: String, _ v: NSTextField) -> NSView {
             let l = NSTextField(labelWithString: ""); l.attributedStringValue = tracked(label, 9, .secondaryLabelColor)
             v.wantsLayer = true
-            let row = NSStackView(views: [l, NSView(), v]); row.spacing = 8
+            let lead = LeaderView()
+            let row = NSStackView(views: [l, lead, v]); row.spacing = 8
+            lead.heightAnchor.constraint(equalToConstant: 6).isActive = true
+            lead.widthAnchor.constraint(greaterThanOrEqualToConstant: 16).isActive = true
+            lead.centerYAnchor.constraint(equalTo: row.centerYAnchor, constant: -2).isActive = true
             row.views[1].setContentHuggingPriority(.init(1), for: .horizontal)
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             return row
@@ -624,12 +650,12 @@ final class PopoverVC: NSViewController {
         outer.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
         outer.setCustomSpacing(10, after: divider1)
         outer.translatesAutoresizingMaskIntoConstraints = false
-        effect.addSubview(outer)
+        board.addSubview(outer)
         NSLayoutConstraint.activate([
-            outer.topAnchor.constraint(equalTo: effect.topAnchor, constant: 12),
-            outer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 14),
-            outer.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -14),
-            effect.widthAnchor.constraint(equalToConstant: 372),
+            outer.topAnchor.constraint(equalTo: board.topAnchor, constant: 12),
+            outer.leadingAnchor.constraint(equalTo: board.leadingAnchor, constant: 14),
+            outer.trailingAnchor.constraint(equalTo: board.trailingAnchor, constant: -14),
+            board.widthAnchor.constraint(equalToConstant: 372),
             scroll.heightAnchor.constraint(equalToConstant: 320),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
@@ -745,7 +771,7 @@ final class PopoverVC: NSViewController {
                 if let wi = wi {
                     let (tag, col) = stateTag(wi.state)
                     let asv = NSMutableAttributedString(attributedString: wn.attributedStringValue)
-                    asv.append(NSAttributedString(string: "  \(wi.taskId) \(tag)",
+                    asv.append(NSAttributedString(string: "  \(shortId(wi.taskId)) \(tag)",
                         attributes: [.font: displayFont(9.5), .foregroundColor: col]))
                     wn.attributedStringValue = asv
                 }
@@ -768,7 +794,7 @@ final class PopoverVC: NSViewController {
                                     target: self, action: #selector(expandWorktrees(_:)))
                 more.isBordered = false
                 more.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-                more.contentTintColor = .controlAccentColor
+                more.contentTintColor = boardAmber
                 more.identifier = NSUserInterfaceItemIdentifier(pn)
                 bodyStack.addArrangedSubview(more)
             }
@@ -845,7 +871,7 @@ final class PopoverVC: NSViewController {
             if let wi = wi {
                 let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
                 bodyStack.addArrangedSubview(secHead("worker record"))
-                bodyStack.addArrangedSubview(statRow("task", wi.taskId, .secondaryLabelColor))
+                bodyStack.addArrangedSubview(statRow("task", shortId(wi.taskId), .secondaryLabelColor))
                 bodyStack.addArrangedSubview(statRow("state", workerTag(wi.state),
                     wi.state == "ready" ? .systemGreen : wi.state == "failed" ? .systemRed : .secondaryLabelColor))
             }
