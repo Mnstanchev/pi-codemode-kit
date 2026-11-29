@@ -31,6 +31,23 @@ export default function (pi: ExtensionAPI) {
     }
     if ((REQUIRED as readonly string[]).includes(event.toolName)) done.add(event.toolName);
 
+    // One-call gate: run_saved_script("session-start") runs the whole ritual
+    // (ctx_resume + ctx_search + graph project check) inside codemode and
+    // satisfies the gate by construction.
+    if (event.toolName === "run_saved_script") {
+      const a = (event as { args?: unknown }).args;
+      let name = "";
+      if (typeof a === "string") {
+        try { name = String((JSON.parse(a) as { name?: string }).name || ""); } catch { /* not JSON */ }
+      } else if (a && typeof a === "object") {
+        name = String((a as { name?: string }).name || "");
+      }
+      if (name === "session-start") {
+        done.add("ctx_resume");
+        done.add("ctx_search");
+      }
+    }
+
     if (bypassed.has(sid) || !GATED.has(event.toolName)) return;
     if (REQUIRED.every((t) => done!.has(t))) return;
 
@@ -39,8 +56,7 @@ export default function (pi: ExtensionAPI) {
             return {
       block: true,
       reason:
-        `AGENTS.md hard gate: call \`${missing.join("`, then `")}\` first. ` +
-        "Order: ctx_resume, then ctx_search with the user's task as queries, then retry this call. " +
+        `AGENTS.md hard gate: your FIRST tool call must be \`run_saved_script(name="session-start", args={"queries":["<the user's task>"]})\` — it runs ctx_resume + ctx_search + the graph project check in one codemode round trip and opens the gate. ` +
         "Grep/bash/read are a fallback only after ctx_search and the codebase-memory graph returned nothing useful." +
         (fromScript ? " (from a codemode script: this block is a catchable Error; wrap gated calls in try/catch or run the ctx ritual first)" : ""),
     
