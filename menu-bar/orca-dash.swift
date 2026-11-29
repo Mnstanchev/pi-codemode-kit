@@ -512,7 +512,6 @@ final class PopoverVC: NSViewController {
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
         outer.setCustomSpacing(12, after: tokDetail)
         outer.setCustomSpacing(10, after: divider1)
-        outer.setCustomSpacing(10, after: divider2)
         outer.translatesAutoresizingMaskIntoConstraints = false
         effect.addSubview(outer)
         NSLayoutConstraint.activate([
