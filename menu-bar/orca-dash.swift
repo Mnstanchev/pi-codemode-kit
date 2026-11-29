@@ -1,9 +1,10 @@
-// orca-dash.swift — OrcaDash v5: agent spend & savings menu bar app.
-// v5: scrollable popover body, collapsible sections (click headers), tighter
-// native styling, start-at-login (SMAppService), realtime FSEvents refresh.
-// Data: OpenRouter usage ledger + codemode savings ledger; real prices
-// (input_cache_read, 30-min book). Design: impeccable — native materials,
-// semantic color, monospaced digits, one job per surface.
+// orca-dash.swift — OrcaDash v9: agent spend & savings menu bar app.
+// REALTIME (FSEvents on both ledgers) · real OpenRouter prices (input_cache_read)
+// · projects vs worktrees (Orca layout) · per-model token split · Orca worker
+// feed · burn rate · hourly sparkline · drill-down details · collapsible
+// sections · expandable worktree lists · manual refresh + full dashboard modal.
+// Design (impeccable): native hudWindow material, semantic color (green=saved),
+// monospaced digits for money, uppercase section headers, generous spacing.
 import AppKit
 import ServiceManagement
 
@@ -22,7 +23,7 @@ struct Stats {
     let keptPct: String; let keptChars: String
     let cacheWriteTok: Int; let history: [DayRow]
     let lifetimeUsage: Double?; let counterfactual: (model: String, cost: Double)?
-    var totalIn: Int { projects.reduce(0) { $0 + $1.use.inFresh } }
+    var totalIn: Int { projects.reduce(0, { $0 + $1.use.inFresh }) }
     var totalCached: Int { projects.reduce(0) { $0 + $1.use.cached } }
     var totalOut: Int { projects.reduce(0) { $0 + $1.use.out } }
     static let zero = Stats(projects: [], models: [], total: 0, reqs: 0, burnPerHour: 0, hourly: [],
@@ -39,8 +40,31 @@ func resolvePath(_ cwd: String) -> (project: String, worktree: String) {
     let parts = cwd.split(separator: "/").map(String.init)
     if let i = parts.firstIndex(of: "workspaces"), i + 2 < parts.count { return (parts[i + 1], parts[i + 2]) }
     if let i = parts.firstIndex(of: "projects"), i + 1 < parts.count { return (parts[i + 1], "root · master") }
-    if cwd == NSHomeDirectory() { return ("personal — ~", "home") }
-    return (parts.last ?? "?", "·")
+    if cwd == NSHomeDirectory() { return ("personal", "home") }
+    return (parts.last ?? "?", "(root)")
+}
+
+final class PriceBook {
+    static var prices: [String: (inP: Double, inCache: Double, outP: Double)] = [:]
+    static var fetched = Date.distantPast
+    static func get() -> [String: (Double, Double, Double)] {
+        if Date().timeIntervalSince(fetched) < 1800 && !prices.isEmpty { return prices }
+        guard let url = URL(string: "https://openrouter.ai/api/v1/models"),
+              let data = try? String(contentsOf: url, encoding: .utf8).data(using: .utf8),
+              let api = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = api["data"] as? [[String: Any]] else { return prices }
+        var p = prices
+        for x in list {
+            guard let id = x["id"] as? String, let pr = x["pricing"] as? [String: Any] else { continue }
+            let pin = Double(pr["prompt"] as? String ?? "") ?? 0
+            let pcr = Double(pr["input_cache_read"] as? String ?? "") ?? pin * 0.1
+            let pout = Double(pr["completion"] as? String ?? "") ?? pin * 3
+            p[id] = (pin, pcr, pout)
+            p[id.split(separator: "/").last.map(String.init) ?? id] = (pin, pcr, pout)
+        }
+        prices = p; fetched = Date()
+        return p
+    }
 }
 
 final class OpenRouterClient {
@@ -71,143 +95,18 @@ final class OpenRouterClient {
         var req = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/credits")!)
         req.setValue("Bearer " + k, forHTTPHeaderField: "Authorization")
         req.timeoutInterval = 15
-        guard let data = try? URLSession.shared.dataSynchronously(req),
-              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let d = j["data"] as? [String: Any],
-              let u = d["total_usage"] as? Double else { return lifetime }
-        lifetime = u; return u
-    }
-}
-
-extension URLSession {
-    func dataSynchronously(_ req: URLRequest) -> Data? {
-        var out: Data?
+        var out: Double?
         let sem = DispatchSemaphore(value: 0)
-        dataTask(with: req) { d, _, _ in out = d; sem.signal() }.resume()
+        URLSession.shared.dataTask(with: req) { d, _, _ in
+            defer { sem.signal() }
+            guard let j = try? JSONSerialization.jsonObject(with: d ?? Data()) as? [String: Any],
+                  let dd = j["data"] as? [String: Any] else { return }
+            out = dd["total_usage"] as? Double
+        }.resume()
         sem.wait()
-        return out
+        if let u = out { lifetime = u }
+        return lifetime
     }
-}
-
-final class PriceBook {
-    static var prices: [String: (Double, Double, Double)] = [:]
-    static var fetched = Date.distantPast
-    static func get() -> [String: (Double, Double, Double)] {
-        if Date().timeIntervalSince(fetched) < 1800 && !prices.isEmpty { return prices }
-        guard let url = URL(string: "https://openrouter.ai/api/v1/models"),
-              let data = try? String(contentsOf: url, encoding: .utf8).data(using: .utf8),
-              let api = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = api["data"] as? [[String: Any]] else { return prices }
-        var p = prices
-        for x in list {
-            guard let id = x["id"] as? String, let pr = x["pricing"] as? [String: Any] else { continue }
-            let pin = Double(pr["prompt"] as? String ?? "") ?? 0
-            let pcr = Double(pr["input_cache_read"] as? String ?? "") ?? pin * 0.1
-            let pout = Double(pr["completion"] as? String ?? "") ?? pin * 3
-            p[id] = (pin, pcr, pout); p[id.split(separator: "/").last.map(String.init) ?? id] = (pin, pcr, pout)
-        }
-        prices = p; fetched = Date()
-        return p
-    }
-}
-
-func compute() -> Stats {
-    let home = NSHomeDirectory()
-    let today = ISO8601DateFormatter().string(from: Date()).prefix(10)
-    let prices = PriceBook.get()
-    var projects: [String: Use] = [:]
-    var worktrees: [String: [String: Use]] = [:]
-    var models: [String: Use] = [:]
-    var buckets: [Bucket] = []
-    var total = 0.0, reqs = 0, cacheTok = 0, cacheW = 0
-    for line in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl").split(separator: "\n") {
-        guard line.contains(today), let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
-        let cwd = (d["cwd"] as? String) ?? "?"
-        let (proj, wt) = resolvePath(cwd)
-        let t = d["tokens"] as? [String: Any] ?? [:]
-        let inF = (t["input"] as? Int) ?? 0
-        let cached = (t["cacheRead"] as? Int) ?? 0
-        let out = (t["output"] as? Int) ?? 0
-        let cw = (t["cacheWrite"] as? Int) ?? 0; cacheW += cw
-        let cost = (d["costUsd"] as? Double) ?? 0
-        let model = ((d["model"] as? String) ?? "?").split(separator: "/").last.map(String.init) ?? "?"
-        var u = projects[proj] ?? Use(); u.inFresh += inF; u.cached += cached; u.out += out
-        u.cost += cost; u.reqs += 1; u.models.insert(model); projects[proj] = u
-        var inner = worktrees[proj] ?? [:]
-        var w = inner[wt] ?? Use()
-        w.inFresh += inF; w.cached += cached; w.out += out; w.cost += cost; w.reqs += 1
-        w.models.insert(model); inner[wt] = w; worktrees[proj] = inner
-        var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
-        mu.cost += cost; mu.reqs += 1; models[model] = mu
-        total += cost; reqs += 1; cacheTok += cached
-        if let ts = (d["timestamp"] as? String), let hh = Int(ts.dropFirst(11).prefix(2)) {
-            buckets.append(Bucket(hour: hh, cost: cost))
-        }
-    }
-    var cacheSaved = 0.0
-    for (m, u) in models {
-        if let p = prices[m] { cacheSaved += Double(u.cached) * max(p.0 - p.1, 0) }
-    }
-    var kept = 0, cc = 0
-    for line in readTail(home + "/.pi/codemode-savings/savings.jsonl", bytes: 8_000_000).split(separator: "\n") {
-        guard let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
-        kept += (d["keptOutChars"] as? Int) ?? 0
-        cc += (d["childChars"] as? Int) ?? 0
-    }
-    let totalInAll = projects.values.reduce(0, { $0 + $1.inFresh })
-    let totalCachedAll = projects.values.reduce(0, { $0 + $1.cached })
-    let totalOutAll = projects.values.reduce(0, { $0 + $1.out })
-    var merged: [Int: Double] = [:]
-    for b in buckets { merged[b.hour, default: 0] += b.cost }
-    let hourly = (0...23).map { h in Bucket(hour: h, cost: merged[h] ?? 0) }
-    let hourNow = Calendar.current.component(.hour, from: Date())
-    let burn = (merged[hourNow] ?? 0) / max(Double(Calendar.current.component(.minute, from: Date())), 1) * 60
-    let plist = worktrees.keys.sorted().map { proj -> Project in
-        let wts = (worktrees[proj] ?? [:]).map { Worktree(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
-        return Project(name: proj, use: projects[proj] ?? Use(), worktrees: wts)
-    }.sorted { $0.use.cost > $1.use.cost }
-    let mlist = models.map { ModelUse(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
-    // counterfactual: same tokens on a premium model at REAL OpenRouter prices
-    var counterfactual: (String, Double)? = nil
-    for ref in ["openai/gpt-5.6-terra", "openai/gpt-5.2", "anthropic/claude-4.5-sonnet"] {
-        if let p = prices[ref] {
-            let c = Double(totalInAll) * p.0 + Double(totalCachedAll) * p.0 + Double(totalOutAll) * p.2
-            counterfactual = (ref.split(separator: "/").last.map(String.init) ?? ref, c); break
-        }
-    }
-    // 7-day history (spend + cache savings per day) — full scan, cached 120s
-    struct HistCache { static var at = Date.distantPast; static var rows: [DayRow] = [] }
-    let hist: [DayRow]
-    if Date().timeIntervalSince(HistCache.at) < 120 {
-        hist = HistCache.rows
-    } else {
-        var byDay: [String: (spend: Double, cache: Int, reqs: Int)] = [:]
-        for l in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl", bytes: 60_000_000).split(separator: "\n") {
-            guard let d = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any],
-                  let ts = d["timestamp"] as? String, ts.hasPrefix("2026-11-2") else { continue }
-            let day = String(ts.prefix(10))
-            var e = byDay[day] ?? (0, 0, 0)
-            e.spend += (d["costUsd"] as? Double) ?? 0
-            e.cache += ((d["tokens"] as? [String: Any])?["cacheRead"] as? Int) ?? 0
-            e.reqs += 1; byDay[day] = e
-        }
-        hist = byDay.keys.sorted().suffix(7).map { day in
-            let e = byDay[day]!
-            var sv = 0.0
-            for (m, p) in prices {
-                sv += Double(e.cache) * max(p.0 - p.1, 0) * 0.34 / max(Double(byDay.values.reduce(0) { $0 + $1.cache }), 1)
-            }
-            // per-day per-model split is too heavy for the scan; approximate with today's mix
-            return DayRow(date: day, spend: e.spend, saved: sv, reqs: e.reqs)
-        }
-        HistCache.at = Date(); HistCache.rows = hist
-    }
-    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, burnPerHour: burn,
-                 hourly: hourly, cacheSaved: cacheSaved,
-                 keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
-                 keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k",
-                 cacheWriteTok: cacheW, history: hist,
-                 lifetimeUsage: OpenRouterClient.lifetimeUsage(), counterfactual: counterfactual)
 }
 
 final class WorkerFeed {
@@ -235,6 +134,78 @@ final class WorkerFeed {
     }
 }
 
+func compute() -> Stats {
+    let home = NSHomeDirectory()
+    let today = ISO8601DateFormatter().string(from: Date()).prefix(10)
+    let prices = PriceBook.get()
+    var projects: [String: Use] = [:]
+    var worktrees: [String: [String: Use]] = [:]
+    var models: [String: Use] = [:]
+    var buckets: [Bucket] = []
+    var total = 0.0, reqs = 0, cacheTok = 0, cacheW = 0
+    for line in readTail(home + "/.pi/openrouter-workspace-cost/usage.jsonl").split(separator: "\n") {
+        guard line.contains(today), let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+        let cwd = (d["cwd"] as? String) ?? "?"
+        let (proj, wt) = resolvePath(cwd)
+        let t = d["tokens"] as? [String: Any] ?? [:]
+        let inF = (t["input"] as? Int) ?? 0
+        let cached = (t["cacheRead"] as? Int) ?? 0
+        let out = (t["output"] as? Int) ?? 0
+        let cost = (d["costUsd"] as? Double) ?? 0
+        let model = ((d["model"] as? String) ?? "?").split(separator: "/").last.map(String.init) ?? "?"
+        var u = projects[proj] ?? Use(); u.inFresh += inF; u.cached += cached; u.out += out
+        u.cost += cost; u.reqs += 1; u.models.insert(model); projects[proj] = u
+        var inner = worktrees[proj] ?? [:]
+        var w = inner[wt] ?? Use()
+        w.inFresh += inF; w.cached += cached; w.out += out; w.cost += cost; w.reqs += 1
+        w.models.insert(model); inner[wt] = w; worktrees[proj] = inner
+        var mu = models[model] ?? Use(); mu.inFresh += inF; mu.cached += cached; mu.out += out
+        mu.cost += cost; mu.reqs += 1; models[model] = mu
+        total += cost; reqs += 1; cacheTok += cached; cacheW += (t["cacheWrite"] as? Int) ?? 0
+        if let ts = (d["timestamp"] as? String), let hh = Int(ts.dropFirst(11).prefix(2)) {
+            buckets.append(Bucket(hour: hh, cost: cost))
+        }
+    }
+    var cacheSaved = 0.0
+    for (m, u) in models {
+        if let p = prices[m] { cacheSaved += Double(u.cached) * max(p.0 - p.1, 0) }
+    }
+    var kept = 0, cc = 0
+    for line in readTail(home + "/.pi/codemode-savings/savings.jsonl", bytes: 8_000_000).split(separator: "\n") {
+        guard let d = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { continue }
+        kept += (d["keptOutChars"] as? Int) ?? 0
+        cc += (d["childChars"] as? Int) ?? 0
+    }
+    var merged: [Int: Double] = [:]
+    for b in buckets { merged[b.hour, default: 0] += b.cost }
+    let hourly = (0...23).map { h in Bucket(hour: h, cost: merged[h] ?? 0) }
+    let hourNow = Calendar.current.component(.hour, from: Date())
+    let burn = (merged[hourNow] ?? 0) / max(Double(Calendar.current.component(.minute, from: Date())), 1) * 60
+    // counterfactual: same tokens on a premium model at REAL OpenRouter prices
+    let tIn = projects.values.reduce(0, { $0 + $1.inFresh })
+    let tCa = projects.values.reduce(0, { $0 + $1.cached })
+    let tOut = projects.values.reduce(0, { $0 + $1.out })
+    var counterfactual: (String, Double)? = nil
+    for ref in ["openai/gpt-5.6-terra", "openai/gpt-5.2", "anthropic/claude-4.5-sonnet"] {
+        if let p = prices[ref] {
+            counterfactual = (ref.split(separator: "/").last.map(String.init) ?? ref,
+                              Double(tIn) * p.0 + Double(tCa) * p.0 + Double(tOut) * p.2)
+            break
+        }
+    }
+    let plist = worktrees.keys.sorted().map { proj -> Project in
+        let wts = (worktrees[proj] ?? [:]).map { Worktree(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
+        return Project(name: proj, use: projects[proj] ?? Use(), worktrees: wts)
+    }.sorted { $0.use.cost > $1.use.cost }
+    let mlist = models.map { ModelUse(name: $0.key, use: $0.value) }.sorted { $0.use.cost > $1.use.cost }
+    return Stats(projects: plist, models: mlist, total: total, reqs: reqs, burnPerHour: burn,
+                 hourly: hourly, cacheSaved: cacheSaved,
+                 keptPct: cc > 0 ? String(format: "%.1f", Double(kept) * 100 / Double(cc)) : "0",
+                 keptChars: cc > 1_000_000 ? String(format: "%.1fM", Double(cc) / 1e6) : "\(cc / 1000)k",
+                 cacheWriteTok: cacheW, history: [],
+                 lifetimeUsage: OpenRouterClient.lifetimeUsage(), counterfactual: counterfactual)
+}
+
 func sym(_ name: String) -> NSImage {
     NSImage(systemSymbolName: name, accessibilityDescription: nil)
         ?? NSImage(systemSymbolName: "circle.dotted", accessibilityDescription: nil) ?? NSImage()
@@ -246,16 +217,7 @@ func money(_ v: Double) -> NSAttributedString {
                                     .foregroundColor: NSColor.labelColor])
 }
 
-func workerTag(_ state: String) -> String {
-    switch state {
-    case "ready": return "● live"
-    case "succeeded": return "✓ done"
-    case "failed": return "✗ failed"
-    default: return "· \(state)"
-    }
-}
-
-func sectionHeader(_ text: String) -> NSTextField {
+func secHead(_ text: String) -> NSTextField {
     let t = NSTextField(labelWithString: text.uppercased())
     t.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
     t.textColor = .secondaryLabelColor
@@ -267,19 +229,68 @@ func tokLine(_ u: Use) -> String {
     return "↑\(f(u.inFresh)) in · ⚡\(f(u.cached)) cached · ↓\(f(u.out)) out"
 }
 
+func workerTag(_ state: String) -> String {
+    switch state {
+    case "ready": return "● live"
+    case "succeeded": return "✓ done"
+    case "failed": return "✗ failed"
+    default: return "· \(state)"
+    }
+}
+
+// Lucide icons (https://lucide.dev) — polygon + generated-arc paths
+func arcPoints(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ fromDeg: CGFloat, _ toDeg: CGFloat, steps: Int = 24) -> [(CGFloat, CGFloat)] {
+    return (0...steps).map { i in
+        let a = (fromDeg + (toDeg - fromDeg) * CGFloat(i) / CGFloat(steps)) * .pi / 180
+        return (cx + r * cos(a), cy + r * sin(a))
+    }
+}
+
+enum Lucide {
+    static func polys(_ name: String) -> [[(CGFloat, CGFloat)]] {
+        switch name {
+        case "zap": return [[(13,2),(4,14),(11,14),(10,22),(20,10),(13,10),(13,2)]]
+        case "trendingDown": return [[(22,17),(13.5,8.5),(8.5,13.5),(2,7)],[(15,17),(21,17),(21,11)]]
+        case "flame": return [[(12,2),(12,8),(15,5),(17,9),(19,13),(17,20),(7,20),(5,13),(8,9),(10,6),(12,2)]]
+        case "power": return [[(12,2),(12,12)], arcPoints(12, 13, 9.5, -40, 220)]
+        case "refresh": return [[(21,3),(21,9),(15,9)], arcPoints(12, 12, 9, 0, 300)]
+        case "dashboard": return [[(3,3),(13,3),(13,13),(3,13)],[(17,3),(21,3),(21,10),(17,10)],
+                                  [(17,14),(21,14),(21,21),(17,21)],[(3,17),(13,17),(13,21),(3,21)]]
+        case "chevronDown": return [[(6,9),(12,15),(18,9)]]
+        case "chevronRight": return [[(9,6),(15,12),(9,18)]]
+        case "chevronLeft": return [[(15,18),(9,12),(15,6)]]
+        default: return [[(12,12),(12.01,12)]]
+        }
+    }
+    static func image(_ name: String, size: CGFloat = 14, color: NSColor = .labelColor, template: Bool = false) -> NSImage {
+        let img = NSImage(size: NSSize(width: size, height: size))
+        img.lockFocus()
+        let scale = size / 24
+        color.setStroke()
+        for poly in polys(name) {
+            let path = NSBezierPath()
+            path.move(to: NSPoint(x: poly[0].0 * scale, y: size - poly[0].1 * scale))
+            for pt in poly.dropFirst() { path.line(to: NSPoint(x: pt.0 * scale, y: size - pt.1 * scale)) }
+            path.close()
+            path.lineWidth = 1.9
+            path.lineCapStyle = .round; path.lineJoinStyle = .round
+            path.stroke()
+        }
+        img.unlockFocus()
+        img.isTemplate = template
+        return img
+    }
+}
+
 final class LucideView: NSView {
-    // lucide "zap" polygon; stroke-drawn with an animated strokeEnd (like lucide-animated)
-    static let zap: [(CGFloat, CGFloat)] = [(13,2),(4,14),(11,14),(10,22),(20,10),(13,10),(13,2)]
-    static let down: [(CGFloat, CGFloat)] = [(22,17),(13.5,8.5),(8.5,13.5),(2,7)]
     private var polys: [[(CGFloat, CGFloat)]]; private var color: NSColor
     init(_ kind: String, size: CGFloat = 18, color: NSColor = .controlAccentColor) {
-        polys = kind == "zap" ? [LucideView.zap] : [LucideView.down, [(15,17),(21,17),(21,11)]]
+        polys = Lucide.polys(kind)
         self.color = color
         super.init(frame: NSRect(x: 0, y: 0, width: size, height: size))
         wantsLayer = true
     }
     required init?(coder: NSCoder) { fatalError() }
-    override var intrinsicContentSize: NSSize { NSSize(width: bounds.width, height: bounds.height) }
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let scale = min(bounds.width / 24, bounds.height / 24)
@@ -302,44 +313,20 @@ final class LucideView: NSView {
         let mask = CAShapeLayer()
         let path = CGMutablePath()
         let scale = min(bounds.width / 24, bounds.height / 24)
-        for (i, poly) in polys.enumerated() {
+        for poly in polys {
             let p = CGMutablePath()
             p.move(to: CGPoint(x: poly[0].0 * scale, y: bounds.height - poly[0].1 * scale))
             for pt in poly.dropFirst() { p.addLine(to: CGPoint(x: pt.0 * scale, y: bounds.height - pt.1 * scale)) }
             p.closeSubpath()
-            if i == 0 { path.addPath(p) } else { path.addPath(p) }
+            path.addPath(p)
         }
-        mask.path = path; mask.fillMode = .removed
-        mask.lineWidth = 2.2; mask.strokeColor = .black; mask.fillColor = nil
+        mask.path = path; mask.fillColor = nil; mask.strokeColor = .black
+        mask.lineWidth = 2.4; mask.fillMode = .removed
         l.mask = mask
         let a = CABasicAnimation(keyPath: "strokeEnd")
-        a.fromValue = 0; a.toValue = 1; a.duration = 0.7; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        a.fromValue = 0; a.toValue = 1; a.duration = 0.7
+        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         mask.add(a, forKey: "draw")
-    }
-}
-
-// collapsible section header
-final class SectionHead: NSView {
-    let chevron = NSImageView(image: sym("chevron.down"))
-    var onToggle: ((Bool) -> Void)?
-    private(set) var expanded = true
-    init(_ text: String) {
-        super.init(frame: .zero)
-        let btn = NSButton(title: text.uppercased() + " ", target: self, action: #selector(toggle))
-        btn.isBordered = false; btn.imagePosition = .imageLeading
-        btn.image = sym("chevron.down"); btn.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
-        btn.contentTintColor = .secondaryLabelColor
-        btn.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(btn)
-        NSLayoutConstraint.activate([btn.leadingAnchor.constraint(equalTo: leadingAnchor),
-                                     btn.topAnchor.constraint(equalTo: topAnchor),
-                                     btn.bottomAnchor.constraint(equalTo: bottomAnchor)])
-    }
-    required init?(coder: NSCoder) { fatalError() }
-    @objc private func toggle() {
-        expanded.toggle()
-        chevron.image = sym(expanded ? "chevron.down" : "chevron.right")
-        onToggle?(expanded)
     }
 }
 
@@ -360,94 +347,138 @@ final class BarsView: NSView {
     }
 }
 
+// collapsible section header (NSButton — reliable across realtime reloads)
+final class SectionHead: NSView {
+    let chevron = NSImageView(image: Lucide.image("chevronDown", size: 11, color: .tertiaryLabelColor))
+    var onToggle: ((Bool) -> Void)?
+    var expanded = true
+    init(_ text: String) {
+        super.init(frame: .zero)
+        let btn = NSButton(title: text.uppercased(), target: self, action: #selector(toggle))
+        btn.isBordered = false; btn.imagePosition = .imageLeading
+        btn.image = Lucide.image("chevronDown", size: 11, color: .tertiaryLabelColor)
+        btn.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        btn.contentTintColor = .secondaryLabelColor
+        btn.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(btn)
+        NSLayoutConstraint.activate([btn.leadingAnchor.constraint(equalTo: leadingAnchor),
+                                     btn.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+                                     btn.bottomAnchor.constraint(equalTo: bottomAnchor)])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func toggle() {
+        expanded.toggle()
+        chevron.image = Lucide.image(expanded ? "chevronDown" : "chevronRight", size: 11, color: .tertiaryLabelColor)
+        onToggle?(expanded)
+    }
+}
+
+final class RowClick: NSClickGestureRecognizer {
+    let handler: () -> Void
+    init(handler: @escaping () -> Void, target: AnyObject) {
+        self.handler = handler
+        super.init(target: target, action: #selector(PopoverVC.rowClicked(_:)))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 // ---------- popover ----------
 final class PopoverVC: NSViewController {
     var stats: Stats = .zero
     var onOpenDashboard: (() -> Void)?
     var onRefresh: (() -> Void)?
+    // fixed header
     private let heroSpend = NSTextField(labelWithString: "$0.00")
     private let heroSaved = NSTextField(labelWithString: "$0.00")
+    private let tokDetail = NSTextField(labelWithString: "")
     private let keptChip = NSTextField(labelWithString: "")
-    private let burnLine = NSTextField(labelWithString: "")
-    private let deltaLine = NSTextField(labelWithString: "")
     private let counterLine = NSTextField(labelWithString: "")
+    private let counterSaved = NSTextField(labelWithString: "")
+    private let burnText = NSTextField(labelWithString: "")
+    private let deltaLine = NSTextField(labelWithString: "")
     private let bars = BarsView()
-    private let rowsStack = NSStackView()
-    private let modelsStack = NSStackView()
-    private let moreRow = NSTextField(labelWithString: "")
     private let footModels = NSTextField(labelWithString: "")
     private var openTotal = -1.0
-    private var sections: [(head: SectionHead, views: [NSView])] = []
+    // drill-down
+    private enum Mode { case main; case detail }
+    private var mode: Mode = .main
+    private var detailTitleStr = ""; private var detailKind = ""
+    private var detailProject: Project?; private var detailWorktree: Worktree?; private var detailModel: ModelUse?
+    // body
+    private let bodyStack = NSStackView()
+    private let scroll = NSScrollView()
+    private let backBtn = NSButton(title: "Back", target: nil, action: nil)
+    private let topTitle = NSTextField(labelWithString: "AGENT SPEND — TODAY")
+    private var heads: [SectionHead] = []
+    private var sectionState: [String: Bool] = [:]
+    private var expandedWorktrees: Set<String> = []
+    private let rowHandlers: [String: () -> Void] = [:]
+    private var clickHandlers: [() -> Void] = []
 
     override func loadView() {
         let effect = NSVisualEffectView()
         effect.material = .hudWindow; effect.blendingMode = .behindWindow; effect.state = .active
-        effect.frame = NSRect(x: 0, y: 0, width: 372, height: 560)
+        effect.frame = NSRect(x: 0, y: 0, width: 372, height: 580)
         view = effect
 
-        let lucide = LucideView("zap", size: 20); lucide.translatesAutoresizingMaskIntoConstraints = false
-        lucide.widthAnchor.constraint(equalToConstant: 20).isActive = true
-        lucide.heightAnchor.constraint(equalToConstant: 20).isActive = true
-        let title = NSTextField(labelWithString: "AGENT SPEND — TODAY")
-        title.font = NSFont.systemFont(ofSize: 10.5, weight: .semibold); title.textColor = .secondaryLabelColor
+        backBtn.isBordered = false
+        backBtn.image = Lucide.image("chevronLeft", size: 13, color: .labelColor)
+        backBtn.imagePosition = .imageLeading
+        backBtn.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        backBtn.target = self; backBtn.action = #selector(goBack)
+        backBtn.isHidden = true
+        backBtn.setContentHuggingPriority(.init(400), for: .horizontal)
 
         heroSpend.attributedStringValue = money(0)
-        let savedIcon = LucideView("down", size: 16, color: .systemGreen)
-        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold); heroSaved.textColor = .systemGreen
-        let hero = NSStackView(views: [heroSpend, NSView(), NSStackView(views: [savedIcon, heroSaved])]
-                                .map { $0 }); hero.spacing = 12
+        let savedIcon = LucideView("trendingDown", size: 16, color: .systemGreen)
+        heroSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 19, weight: .semibold)
+        heroSaved.textColor = .systemGreen
+        let hero = NSStackView(views: [heroSpend, NSView(), NSStackView(views: [savedIcon, heroSaved])])
+        hero.spacing = 12
         (hero.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
 
+        tokDetail.font = NSFont.systemFont(ofSize: 10.5); tokDetail.textColor = .tertiaryLabelColor
         keptChip.font = NSFont.systemFont(ofSize: 11, weight: .medium)
         keptChip.textColor = .secondaryLabelColor; keptChip.wantsLayer = true
         keptChip.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
         keptChip.layer?.cornerRadius = 9
         counterLine.font = NSFont.systemFont(ofSize: 11); counterLine.textColor = .secondaryLabelColor
-        burnLine.font = NSFont.systemFont(ofSize: 11); burnLine.textColor = .secondaryLabelColor
+        counterSaved.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        counterSaved.textColor = .systemGreen
+        let burnIcon = LucideView("flame", size: 12, color: .systemOrange)
+        let burnRow = NSStackView(views: [burnIcon, burnText]); burnRow.spacing = 5
         deltaLine.font = NSFont.systemFont(ofSize: 11); deltaLine.textColor = .secondaryLabelColor
         bars.heightAnchor.constraint(equalToConstant: 26).isActive = true
         bars.widthAnchor.constraint(equalToConstant: 336).isActive = true
 
-        // collapsible sections
-        let sparkHead = SectionHead("spend by hour"); sparkHead.onToggle = { [weak self] on in
-            self?.bars.isHidden = !on
-        }
-        let projHead = SectionHead("projects & worktrees"); projHead.onToggle = { [weak self] on in
-            self?.rowsStack.isHidden = !on; self?.moreRow.isHidden = !on
-        }
-        let modelHead = SectionHead("models"); modelHead.onToggle = { [weak self] on in
-            self?.modelsStack.isHidden = !on
-        }
-        sections = [(sparkHead, [bars]), (projHead, [rowsStack, moreRow]), (modelHead, [modelsStack])]
-
-        rowsStack.orientation = .vertical; rowsStack.spacing = 4; rowsStack.alignment = .leading
-        modelsStack.orientation = .vertical; modelsStack.spacing = 3; modelsStack.alignment = .leading
-
+        footModels.font = NSFont.systemFont(ofSize: 10); footModels.textColor = .tertiaryLabelColor
         let dashBtn = NSButton(title: "Full Dashboard", target: self, action: #selector(openDash))
         dashBtn.bezelStyle = .rounded; dashBtn.controlSize = .small; dashBtn.keyEquivalent = "\r"
-        let refresh = NSButton(image: sym("arrow.clockwise"), target: self, action: #selector(doRefresh))
-        refresh.bezelStyle = .accessoryBarAction; refresh.controlSize = .small
-        let quit = NSButton(image: sym("power"), target: NSApp, action: #selector(NSApplication.terminate(_:)))
+        dashBtn.image = Lucide.image("dashboard", size: 12, color: .labelColor); dashBtn.imagePosition = .imageLeading
+        let refreshBtn = NSButton(title: "Refresh", target: self, action: #selector(doRefresh))
+        refreshBtn.bezelStyle = .rounded; refreshBtn.controlSize = .small
+        refreshBtn.image = Lucide.image("refresh", size: 12, color: .labelColor); refreshBtn.imagePosition = .imageLeading
+        let quit = NSButton(image: Lucide.image("power", size: 13, color: .secondaryLabelColor),
+                            target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.bezelStyle = .accessoryBarAction; quit.controlSize = .small
-        footModels.font = NSFont.systemFont(ofSize: 10); footModels.textColor = .tertiaryLabelColor
-        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refresh, quit]); footer.spacing = 8
+        let footer = NSStackView(views: [footModels, NSView(), dashBtn, refreshBtn, quit]); footer.spacing = 8
         (footer.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
 
-        // scrollable body
-        let body = NSStackView(views: [sparkHead, bars, projHead, rowsStack, moreRow, modelHead, modelsStack])
-        body.orientation = .vertical; body.alignment = .leading; body.spacing = 8
-        body.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 6, right: 4)
-        body.translatesAutoresizingMaskIntoConstraints = false
-        let scroll = NSScrollView(); scroll.documentView = body; scroll.hasVerticalScroller = true
+        bodyStack.orientation = .vertical; bodyStack.alignment = .leading; bodyStack.spacing = 8
+        bodyStack.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = bodyStack; scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         let divider1 = NSBox(); divider1.boxType = .separator
         let divider2 = NSBox(); divider2.boxType = .separator
 
-        let outer = NSStackView(views: [title, hero, keptChip, counterLine, divider1, burnLine, deltaLine, scroll, divider2, footer])
+        let headerRow = NSStackView(views: [backBtn, NSView(), topTitle]); headerRow.spacing = 8
+
+        let outer = NSStackView(views: [headerRow, hero, tokDetail, keptChip, counterLine, counterSaved,
+                                        divider1, burnRow, deltaLine, scroll, divider2, footer])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 9
         outer.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
-        outer.setCustomSpacing(12, after: keptChip)
+        outer.setCustomSpacing(12, after: tokDetail)
         outer.setCustomSpacing(10, after: divider1)
         outer.setCustomSpacing(10, after: divider2)
         outer.translatesAutoresizingMaskIntoConstraints = false
@@ -457,88 +488,216 @@ final class PopoverVC: NSViewController {
             outer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 14),
             outer.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -14),
             effect.widthAnchor.constraint(equalToConstant: 372),
-            scroll.heightAnchor.constraint(equalToConstant: 380),
+            scroll.heightAnchor.constraint(equalToConstant: 400),
             scroll.leadingAnchor.constraint(equalTo: outer.leadingAnchor, constant: -2),
             scroll.trailingAnchor.constraint(equalTo: outer.trailingAnchor, constant: 2),
         ])
+        renderMain()
     }
 
-    private func projectRows(_ p: Project) -> [NSView] {
-        var views: [NSView] = []
-        let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
-        let name = NSTextField(labelWithString: (anomalous ? "🔴 " : "") + p.name)
-        name.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", p.use.cost))
-        cost.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-        let row = NSStackView(views: [name, NSView(), cost]); row.spacing = 8
+    private func statRow(_ label: String, _ value: String, _ color: NSColor = .labelColor) -> NSView {
+        let l = NSTextField(labelWithString: label)
+        l.font = NSFont.systemFont(ofSize: 12); l.textColor = .secondaryLabelColor
+        let v = NSTextField(labelWithString: value)
+        v.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium); v.textColor = color
+        let row = NSStackView(views: [l, NSView(), v]); row.spacing = 8
         (row.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.widthAnchor.constraint(equalToConstant: 336).isActive = true
-        views.append(row)
-        let toks = NSTextField(labelWithString: "   " + tokLine(p.use))
-        toks.font = NSFont.systemFont(ofSize: 10); toks.textColor = .tertiaryLabelColor
-        views.append(toks)
-        let workers = WorkerFeed.get()
-        for w in p.worktrees.prefix(4) {
-            let wi = workers.first { $0.wsKey == p.name + "/" + w.name }
-            let state = wi.map { workerTag($0.state) } ?? ""
-            let wn = NSTextField(labelWithString: "    ↳ \(w.name)\(wi != nil ? "  \(wi!.taskId) \(state)" : "")")
-            wn.font = NSFont.systemFont(ofSize: 11); wn.textColor = .secondaryLabelColor
-            let wc = NSTextField(labelWithString: "$" + String(format: "%.2f", w.use.cost))
-            wc.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular); wc.textColor = .secondaryLabelColor
-            let wr = NSStackView(views: [wn, NSView(), wc]); wr.spacing = 8
-            (wr.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
-            wr.widthAnchor.constraint(equalToConstant: 336).isActive = true
-            views.append(wr)
-        }
-        if p.worktrees.count > 4 {
-            let more = NSTextField(labelWithString: "    +\(p.worktrees.count - 4) more worktrees")
-            more.font = NSFont.systemFont(ofSize: 10); more.textColor = .tertiaryLabelColor
-            views.append(more)
-        }
-        return views
-    }
-
-    private func modelRow(_ m: ModelUse) -> NSView {
-        let share = m.use.cost / max(stats.models.first?.use.cost ?? 1, 0.0001)
-        let name = NSTextField(labelWithString: m.name)
-        name.font = NSFont.systemFont(ofSize: 12)
-        let pct = NSTextField(labelWithString: String(format: "%.0f%%", share * 100))
-        pct.font = NSFont.systemFont(ofSize: 11, weight: .medium); pct.textColor = .controlAccentColor
-        let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", m.use.cost))
-        cost.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        let row = NSStackView(views: [pct, name, NSView(), cost]); row.spacing = 8
-        (row.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
         row.widthAnchor.constraint(equalToConstant: 336).isActive = true
         return row
     }
 
+    private func makeHead(_ text: String, target: NSView?) -> SectionHead {
+        let h = SectionHead(text)
+        let on = sectionState[text] ?? true
+        h.expanded = on
+        h.chevron.image = Lucide.image(on ? "chevronDown" : "chevronRight", size: 11, color: .tertiaryLabelColor)
+        h.onToggle = { [weak self, weak target] on in
+            self?.sectionState[text] = on
+            target?.isHidden = !on
+        }
+        target?.isHidden = !on
+        heads.append(h)
+        return h
+    }
+
+    private func clickable(_ view: NSView, _ handler: @escaping () -> Void) -> NSView {
+        view.addGestureRecognizer(RowClick(handler: handler, target: self))
+        return view
+    }
+    @objc func rowClicked(_ g: RowClick) { g.handler() }
+
+    // ---------- main ----------
+    private func renderMain() {
+        mode = .main; backBtn.isHidden = true
+        topTitle.stringValue = "AGENT SPEND — TODAY"
+        heads.removeAll(keepingCapacity: true)
+        clickHandlers.removeAll()
+        bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        bodyStack.spacing = 8
+
+        let sparkHead = makeHead("spend by hour", target: bars)
+        bodyStack.addArrangedSubview(sparkHead)
+        bodyStack.addArrangedSubview(bars)
+        bodyStack.addArrangedSubview(deltaLine)
+        bodyStack.setCustomSpacing(16, after: deltaLine)
+
+        bodyStack.addArrangedSubview(makeHead("projects & worktrees", target: nil))
+        let workers = WorkerFeed.get()
+        for p in stats.projects {
+            let anomalous = p.use.cost > 1.0 || p.use.reqs > 300
+            let name = NSTextField(labelWithString: (anomalous ? "🔴 " : "") + p.name)
+            name.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+            let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", p.use.cost))
+            cost.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+            let row = NSStackView(views: [name, NSView(), cost]); row.spacing = 8
+            (row.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+            row.widthAnchor.constraint(equalToConstant: 336).isActive = true
+            let pn = p.name
+            bodyStack.addArrangedSubview(clickable(row, { [weak self] in
+                self?.detailProject = self?.stats.projects.first { $0.name == pn }
+                self?.detailWorktree = nil; self?.detailModel = nil
+                self?.detailKind = "project"; self?.detailTitleStr = pn; self?.renderDetail()
+            }))
+            let toks = NSTextField(labelWithString: "   " + tokLine(p.use))
+            toks.font = NSFont.systemFont(ofSize: 10); toks.textColor = .tertiaryLabelColor
+            bodyStack.addArrangedSubview(toks)
+            let shown = expandedWorktrees.contains(pn) ? p.worktrees : Array(p.worktrees.prefix(6))
+            for w in shown {
+                let wi = workers.first { $0.wsKey == pn + "/" + w.name }
+                let tag = wi.map { w in "  \(w.taskId) \(workerTag(w.state))" } ?? ""
+                let wn = NSTextField(labelWithString: "    ↳ \(w.name)\(tag)")
+                wn.font = NSFont.systemFont(ofSize: 11); wn.textColor = .secondaryLabelColor
+                let wc = NSTextField(labelWithString: "$" + String(format: "%.2f", w.use.cost))
+                wc.font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular); wc.textColor = .secondaryLabelColor
+                let wr = NSStackView(views: [wn, NSView(), wc]); wr.spacing = 8
+                (wr.views[1] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+                wr.widthAnchor.constraint(equalToConstant: 336).isActive = true
+                let wname = w.name
+                bodyStack.addArrangedSubview(clickable(wr, { [weak self] in
+                    guard let self = self else { return }
+                    self.detailProject = self.stats.projects.first { $0.name == pn }
+                    self.detailWorktree = self.detailProject?.worktrees.first { $0.name == wname }
+                    self.detailModel = nil; self.detailKind = "worktree"
+                    self.detailTitleStr = pn + "/" + wname; self.renderDetail()
+                }))
+            }
+            if p.worktrees.count > 6 && !expandedWorktrees.contains(pn) {
+                let more = NSButton(title: "+\(p.worktrees.count - 6) more worktrees — click to expand",
+                                    target: self, action: #selector(expandWorktrees(_:)))
+                more.isBordered = false
+                more.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+                more.contentTintColor = .controlAccentColor
+                more.identifier = NSUserInterfaceItemIdentifier(pn)
+                bodyStack.addArrangedSubview(more)
+            }
+            bodyStack.setCustomSpacing(14, after: toks)
+        }
+
+        bodyStack.addArrangedSubview(makeHead("models", target: nil))
+        for m in stats.models {
+            let share = m.use.cost / max(stats.models.first?.use.cost ?? 1, 0.0001)
+            let name = NSTextField(labelWithString: m.name)
+            name.font = NSFont.systemFont(ofSize: 12)
+            let pct = NSTextField(labelWithString: String(format: "%.0f%%", share * 100))
+            pct.font = NSFont.systemFont(ofSize: 11, weight: .medium); pct.textColor = .controlAccentColor
+            let cost = NSTextField(labelWithString: "$" + String(format: "%.2f", m.use.cost))
+            cost.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            let row = NSStackView(views: [pct, name, NSView(), cost]); row.spacing = 8
+            (row.views[2] as? NSView)?.setContentHuggingPriority(.init(1), for: .horizontal)
+            row.widthAnchor.constraint(equalToConstant: 336).isActive = true
+            let mn = m.name
+            bodyStack.addArrangedSubview(clickable(row, { [weak self] in
+                guard let self = self else { return }
+                self.detailModel = self.stats.models.first { $0.name == mn }
+                self.detailProject = nil; self.detailWorktree = nil
+                self.detailKind = "model"; self.detailTitleStr = mn; self.renderDetail()
+            }))
+        }
+        footModels.stringValue = "\(stats.reqs) requests today · click any row for full data"
+    }
+
+    @objc private func expandWorktrees(_ sender: NSButton) {
+        if let pn = sender.identifier?.rawValue { expandedWorktrees.insert(pn); renderMain() }
+    }
+
+    // ---------- detail ----------
+    private func renderDetail() {
+        mode = .detail; backBtn.isHidden = false
+        topTitle.stringValue = detailTitleStr
+        heads.removeAll(keepingCapacity: true)
+        bodyStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        bodyStack.spacing = 10
+
+        if detailKind == "project", let p = detailProject {
+            bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", p.use.cost)))
+            bodyStack.addArrangedSubview(statRow("requests", "\(p.use.reqs)"))
+            let t = NSTextField(labelWithString: tokLine(p.use) + "  ·  models: \(p.use.models.sorted().joined(separator: ", "))")
+            t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
+            bodyStack.addArrangedSubview(t)
+            let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
+            bodyStack.addArrangedSubview(secHead("all worktrees (\(p.worktrees.count))"))
+            for w in p.worktrees {
+                bodyStack.addArrangedSubview(statRow("↳ " + w.name, "$" + String(format: "%.2f", w.use.cost), .secondaryLabelColor))
+                let tt = NSTextField(labelWithString: "      \(tokLine(w.use))")
+                tt.font = NSFont.systemFont(ofSize: 10); tt.textColor = .tertiaryLabelColor
+                bodyStack.addArrangedSubview(tt)
+            }
+        }
+        if detailKind == "worktree", let w = detailWorktree, let p = detailProject {
+            bodyStack.addArrangedSubview(statRow("project", p.name, .secondaryLabelColor))
+            bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", w.use.cost)))
+            bodyStack.addArrangedSubview(statRow("requests", "\(w.use.reqs)"))
+            let t = NSTextField(labelWithString: tokLine(w.use))
+            t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
+            bodyStack.addArrangedSubview(t)
+            bodyStack.addArrangedSubview(statRow("models", w.use.models.sorted().joined(separator: ", "), .secondaryLabelColor))
+            let wi = WorkerFeed.get().first { $0.wsKey == p.name + "/" + w.name }
+            if let wi = wi {
+                let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
+                bodyStack.addArrangedSubview(secHead("orca worker"))
+                bodyStack.addArrangedSubview(statRow("task", wi.taskId, .secondaryLabelColor))
+                bodyStack.addArrangedSubview(statRow("state", workerTag(wi.state),
+                    wi.state == "ready" ? .systemGreen : wi.state == "failed" ? .systemRed : .secondaryLabelColor))
+            }
+        }
+        if detailKind == "model", let m = detailModel {
+            bodyStack.addArrangedSubview(statRow("cost today", "$" + String(format: "%.2f", m.use.cost)))
+            bodyStack.addArrangedSubview(statRow("requests", "\(m.use.reqs)"))
+            let t = NSTextField(labelWithString: tokLine(m.use))
+            t.font = NSFont.systemFont(ofSize: 11); t.textColor = .secondaryLabelColor
+            bodyStack.addArrangedSubview(t)
+            let d1 = NSBox(); d1.boxType = .separator; bodyStack.addArrangedSubview(d1)
+            bodyStack.addArrangedSubview(secHead("openrouter real prices (per mtok)"))
+            if let p = PriceBook.get()[m.name] {
+                bodyStack.addArrangedSubview(statRow("input", "$" + String(format: "%.4f", p.0)))
+                bodyStack.addArrangedSubview(statRow("cached read", "$" + String(format: "%.4f", p.1), .systemGreen))
+                bodyStack.addArrangedSubview(statRow("output", "$" + String(format: "%.4f", p.2)))
+            } else {
+                bodyStack.addArrangedSubview(statRow("(price not in book)", "—", .tertiaryLabelColor))
+            }
+        }
+        bodyStack.scroll(.init(x: 0, y: 0))
+    }
+
+    @objc private func goBack() { renderMain() }
+
     func reload(_ s: Stats) {
         stats = s
-        for (head, views) in sections {
-            for v in views { v.isHidden = !head.expanded }
-        }
         heroSpend.attributedStringValue = money(s.total)
         heroSaved.stringValue = "$" + String(format: "%.2f", s.cacheSaved)
-        keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · \(tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))) "
-        if s.cacheWriteTok > 0 {
-            keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out\n✎ cache writes: \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok — context growth tax"
-        }
+        tokDetail.stringValue = tokLine(Use(inFresh: s.totalIn, cached: s.totalCached, out: s.totalOut))
+        keptChip.stringValue = " ⚡ \(s.keptPct)% of payload kept out · ✎ cache writes \(String(format: "%.1fM", Double(s.cacheWriteTok) / 1e6)) tok"
+        counterLine.stringValue = ""; counterSaved.stringValue = ""
         if let cf = s.counterfactual {
-            counterLine.stringValue = "on \(cf.model), the same tokens: $\(String(format: "%.2f", cf.cost)) — tier policy saved $\(String(format: "%.2f", max(cf.cost - s.total, 0)))"
-            counterLine.textColor = .secondaryLabelColor
-        } else { counterLine.stringValue = "" }
-        burnLine.stringValue = s.burnPerHour > 0.0001
-            ? "🔥 burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)"
-            : "🔥 burn rate — idle"
+            counterLine.stringValue = "same tokens on \(cf.model): $" + String(format: "%.2f", cf.cost)
+            counterSaved.stringValue = "tier policy saved $" + String(format: "%.2f", max(cf.cost - s.total, 0))
+        }
+        burnText.stringValue = s.burnPerHour > 0.0001
+            ? "burn rate ≈ $\(String(format: "%.2f", s.burnPerHour))/h (current hour)" : "burn rate — idle"
         if openTotal < 0 { openTotal = s.total }
         deltaLine.stringValue = "▲ $\(String(format: "%.2f", s.total - openTotal)) since OrcaDash opened"
         bars.buckets = s.hourly
-        rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for p in s.projects.prefix(4) { projectRows(p).forEach { rowsStack.addArrangedSubview($0) } }
-        moreRow.stringValue = s.projects.count > 4 ? "+\(s.projects.count - 4) more projects — expand in Full Dashboard" : ""
-        moreRow.font = NSFont.systemFont(ofSize: 10); moreRow.textColor = .tertiaryLabelColor
-        modelsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for m in s.models.prefix(4) { modelsStack.addArrangedSubview(modelRow(m)) }
+        if mode == .main { renderMain() } else { renderDetail() }
         footModels.stringValue = "\(s.reqs) requests today"
     }
 
@@ -550,12 +709,12 @@ final class PopoverVC: NSViewController {
     @objc func doRefresh() { onRefresh?() }
 }
 
-// ---------- dashboard window ----------
+// ---------- dashboard window (the detail modal) ----------
 final class DashWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     enum Tab: Int { case projects = 0, models = 1, history = 2 }
-    private let histTable = NSTableView()
     let table = NSTableView()
-    private var tab = Tab.projects
+    let histTable = NSTableView()
+    private var tab: Tab = .projects
     var stats: Stats = .zero
     private var rows: [(label: String, indent: Bool, use: Use, bold: Bool)] = []
     private let heroToday = NSTextField(labelWithString: "$0.00")
@@ -565,7 +724,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
     private let footer = NSTextField(labelWithString: "")
 
     convenience init() {
-        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 560),
                            styleMask: [.titled, .closable, .resizable, .miniaturizable],
                            backing: .buffered, defer: false)
         win.title = "OrcaDash — Agent Spend & Savings"
@@ -588,21 +747,10 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let heroRow = NSStackView(views: [hero("$0.00", "TODAY", color: .labelColor),
                                           hero("$0.00", "SAVED — CACHE", color: .systemGreen),
                                           hero("0%", "KEPT OUT — ALL-TIME", color: .controlAccentColor),
-                                          hero("", "TOKENS ↑IN/⚡CACHE/↓OUT", color: .labelColor)])
+                                          hero("", "TOKENS ↑/⚡/↓", color: .labelColor)])
         heroRow.orientation = .horizontal; heroRow.distribution = .fillEqually
         heroRow.edgeInsets = NSEdgeInsets(top: 22, left: 16, bottom: 8, right: 16)
 
-        for id in ["day", "spend", "saved", "reqs"] {
-            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
-            col.title = id == "day" ? "Day" : id == "spend" ? "Spent" : id == "saved" ? "Saved (cache)" : "Reqs"
-            col.width = id == "day" ? 140 : 110
-            histTable.addTableColumn(col)
-        }
-        histTable.dataSource = self; histTable.delegate = self
-        histTable.rowHeight = 26; histTable.style = .inset; histTable.usesAlternatingRowBackgroundColors = true
-        histTable.isHidden = true
-        let histScroll = NSScrollView(); histScroll.documentView = histTable; histScroll.hasVerticalScroller = true
-        histScroll.translatesAutoresizingMaskIntoConstraints = false
         let seg = NSSegmentedControl(labels: ["Projects & worktrees", "Models", "History (7d)"],
                                      trackingMode: .momentary, target: self, action: #selector(switchTab(_:)))
         seg.selectedSegment = 0; seg.translatesAutoresizingMaskIntoConstraints = false
@@ -617,10 +765,24 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         table.rowHeight = 26; table.style = .inset; table.usesAlternatingRowBackgroundColors = true
         let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        for id in ["day", "spend", "saved", "reqs"] {
+            let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
+            col.title = id == "day" ? "Day" : id == "spend" ? "Spent" : id == "saved" ? "Saved (cache)" : "Reqs"
+            col.width = id == "day" ? 160 : 120
+            histTable.addTableColumn(col)
+        }
+        histTable.dataSource = self; histTable.delegate = self
+        histTable.rowHeight = 26; histTable.style = .inset; histTable.usesAlternatingRowBackgroundColors = true
+        histTable.isHidden = true
+        let histScroll = NSScrollView(); histScroll.documentView = histTable; histScroll.hasVerticalScroller = true
+        histScroll.translatesAutoresizingMaskIntoConstraints = false
+
         footer.font = NSFont.systemFont(ofSize: 11); footer.textColor = .secondaryLabelColor
         footer.translatesAutoresizingMaskIntoConstraints = false
 
-        content.addSubview(heroRow); content.addSubview(seg); content.addSubview(scroll); content.addSubview(histScroll); content.addSubview(footer)
+        content.addSubview(heroRow); content.addSubview(seg)
+        content.addSubview(scroll); content.addSubview(histScroll); content.addSubview(footer)
         NSLayoutConstraint.activate([
             heroRow.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
             heroRow.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -655,7 +817,9 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
                 rows.append((p.name, false, p.use, true))
                 for w in p.worktrees { rows.append(("    ↳ " + w.name, true, w.use, false)) }
             }
-        } else { for m in stats.models { rows.append((m.name, false, m.use, true)) } }
+        } else if tab == .models {
+            for m in stats.models { rows.append((m.name, false, m.use, true)) }
+        }
     }
 
     func reload(_ s: Stats) {
@@ -666,21 +830,23 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         func f(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : "\(n / 1000)k" }
         heroTok.stringValue = "↑\(f(s.totalIn))  ⚡\(f(s.totalCached))  ↓\(f(s.totalOut))"
         rebuildRows(); table.reloadData(); histTable.reloadData()
-        footer.stringValue = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
-        if let lu = s.lifetimeUsage {
-            footer.stringValue += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))"
-        }
+        var foot = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
+        if let lu = s.lifetimeUsage { foot += " · lifetime billed on OpenRouter: $\(String(format: "%.2f", lu))" }
+        footer.stringValue = foot
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { tableView === histTable ? stats.history.count : rows.count }
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        tableView === histTable ? stats.history.count : rows.count
+    }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let cell = NSTableCellView()
+        let tf = NSTextField(labelWithString: "")
+        tf.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+        tf.lineBreakMode = .byTruncatingTail
         if tableView === histTable {
             guard row < stats.history.count, let col = tableColumn?.identifier.rawValue else { return nil }
             let d = stats.history[row]
-            let cell = NSTableCellView()
-            let tf = NSTextField(labelWithString: "")
-            tf.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
             switch col {
             case "day": tf.stringValue = d.date
             case "spend": tf.stringValue = "$" + String(format: "%.2f", d.spend); tf.alignment = .right
@@ -688,29 +854,21 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             case "reqs": tf.stringValue = "\(d.reqs)"; tf.alignment = .right
             default: break
             }
-            cell.addSubview(tf); tf.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([tf.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
-                                         tf.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
-                                         tf.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
-            return cell
-        }
-        guard row < rows.count, let col = tableColumn?.identifier.rawValue else { return nil }
-        let r = rows[row]; let u = r.use
-        let cell = NSTableCellView()
-        let tf = NSTextField(labelWithString: "")
-        tf.font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: r.bold ? .semibold : .regular)
-        tf.lineBreakMode = .byTruncatingTail
-        switch col {
-        case "name": tf.stringValue = r.label; tf.textColor = r.bold ? .labelColor : .secondaryLabelColor
-        case "cost": tf.stringValue = "$" + String(format: "%.2f", u.cost); tf.alignment = .right
-        case "reqs": tf.stringValue = "\(u.reqs)"; tf.alignment = .right
-        case "in": tf.stringValue = tok(u.inFresh); tf.alignment = .right; tf.textColor = .secondaryLabelColor
-        case "cached": tf.stringValue = tok(u.cached); tf.alignment = .right; tf.textColor = .controlAccentColor
-        case "out": tf.stringValue = tok(u.out); tf.alignment = .right; tf.textColor = .secondaryLabelColor
-        default: break
+        } else {
+            guard row < rows.count, let col = tableColumn?.identifier.rawValue else { return nil }
+            let r = rows[row]; let u = r.use
+            switch col {
+            case "name": tf.stringValue = r.label; tf.textColor = r.bold ? .labelColor : .secondaryLabelColor
+            case "cost": tf.stringValue = "$" + String(format: "%.2f", u.cost); tf.alignment = .right
+            case "reqs": tf.stringValue = "\(u.reqs)"; tf.alignment = .right
+            case "in": tf.stringValue = tok(u.inFresh); tf.alignment = .right; tf.textColor = .secondaryLabelColor
+            case "cached": tf.stringValue = tok(u.cached); tf.alignment = .right; tf.textColor = .controlAccentColor
+            case "out": tf.stringValue = tok(u.out); tf.alignment = .right; tf.textColor = .secondaryLabelColor
+            default: break
+            }
         }
         cell.addSubview(tf); tf.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([tf.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: r.indent ? 10 : 4),
+        NSLayoutConstraint.activate([tf.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
                                      tf.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
                                      tf.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
         return cell
@@ -734,24 +892,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let rightMenu = NSMenu()
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        if let b = item.button {
-            b.image = sym("bolt.fill"); b.image?.size = NSSize(width: 16, height: 16)
-        }
-        popover.behavior = .transient          // click outside closes it — native behavior
-        popover.contentSize = NSSize(width: 372, height: 560)
+        if let b = item.button { b.image = Lucide.image("zap", size: 16, template: true) }
+        popover.behavior = .transient
+        popover.contentSize = NSSize(width: 372, height: 580)
         popover.contentViewController = popVC
         popVC.onOpenDashboard = { [weak self] in self?.openDashboard() }
-        NotificationCenter.default.addObserver(forName: NSPopover.didShowNotification, object: self.popover, queue: .main) { [weak self] _ in
-            self?.popVC.view.subviews.first?.subviews.forEach { ($0 as? LucideView)?.animate() }
-            // lucide views live deeper in the stack; animate all of them
-            self?.popVC.animateLucide()
-        }
         popVC.onRefresh = { [weak self] in self?.refresh(true) }
-        if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }   // start on laptop login
+        if SMAppService.mainApp.status != .enabled { try? SMAppService.mainApp.register() }
         buildRightMenu()
         refresh(false)
-        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh(false) } // fallback
-        startLedgerWatch()                      // realtime (FSEvents)
+        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh(false) }
+        startLedgerWatch()
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             if self?.popover.isShown == true { self?.popover.performClose(nil) }
         }
