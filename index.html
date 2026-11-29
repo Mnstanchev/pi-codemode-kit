@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>pi-codemode-kit — Code Mode, ready to measure</title>
-<meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem: 427 tool schemas → 0 in prompt, 85–91% of tool payloads kept out of context, measured per script. MIT, install in 2 minutes.">
+<meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem: 427 tool schemas → 0 in prompt, 85–91% of tool payloads kept out of context, measured per script — 90.8% kept out in daily use. MIT, install in 2 minutes.">
 <meta name="keywords" content="code mode, codemode, programmatic tool calling, mcp context window, mcp tools limit, too many mcp tools, context rot, context engineering, agent tool calling, token cost, coding agent, pi agent, mcp gateway">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="pi-codemode-kit — Code Mode, ready to measure">
@@ -275,6 +275,7 @@ Returned to model       <span class="grn">190 chars</span>
       <div class="math">
         <div>
           <p class="statement"><mark>Per bulk step, 85–91%</mark> of tool payload never enters the context window — real, measured, per run.</p>
+          <p class="meta" style="margin-top:.6em">Daily use, not the bench: 493 script runs · 6,905 nested tool calls · <mark>90.8% of 5.8M chars of tool payload kept out of context</mark> · 98.2% of billed tokens served from cache (live ledgers, 2026-11-29)</p>
           <p>End to end, about <strong>half the cost</strong> banks on agent-heavy sessions, because not every task is bulk.</p>
           <p>The "99%" you've seen elsewhere is a modeled per-step number; one team behind it publicly rewrote its own post to say so. This kit measures both numbers on <em>your</em> workspace, from the first install.</p>
         </div>
