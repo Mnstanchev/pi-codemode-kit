@@ -10,7 +10,7 @@
 <!--/LIVE-HERO-->
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
-<img src="assets/context.svg" alt="Code Mode vs MCP tool calling, measured in daily use: 5.8M chars of tool payload vs 537k returned — 90.8% kept out of context window across 6,905 nested calls; 427 tool schemas down to 0" width="880"/>
+<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 5.8M chars of tool payload vs 537k returned — 90.8% kept out of context window across 6,905 nested calls; 427 tool schemas down to 0" width="880"/>
 
 </div>
 
@@ -49,7 +49,7 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 
 Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Reproduce: `bench/bench-run.sh 3`.
 
-**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-11-29): **493 script runs** chaining **6,905 nested tool calls** — **5.8M characters of raw tool payload went into scripts, 537k characters reached the model: 90.8% kept out of context** (median run 57%, p75 97%). The cost ledger for the trailing 7 days: **23,000 requests across 460 sessions**, **98.2% of billed tokens served from prompt cache**, **94% of requests on the cheapest capable tier** — and the discipline guards recording 10 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
+**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-11-29): **493 script runs** chaining **6,905 nested tool calls** — **5.8M characters of raw tool payload went into scripts, 537k characters reached the model: 90.8% kept out of context** (median run 57%, p75 97%). The cost ledger for the trailing 7 days: **23,000 requests across 460 sessions**, **98.2% of billed tokens served from prompt cache**, **94% of requests on the cheapest capable tier** — and the discipline guards recording 11 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
 
 **Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): **493 agent-written script runs to date**, median output 369 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
