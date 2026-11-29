@@ -800,6 +800,31 @@ final class PopoverVC: NSViewController {
     @objc func doRefresh() { onRefresh?() }
 }
 
+// 7-day spend chart — one accent bar per day, day-of-month labels
+final class DayBarsView: NSView {
+    var rows: [DayRow] = [] { didSet { needsDisplay = true } }
+    override func draw(_ dirtyRect: NSRect) {
+        guard !rows.isEmpty else { return }
+        let maxC = max(rows.map(\.spend).max() ?? 1, 0.0001)
+        let n = CGFloat(rows.count)
+        let slot = bounds.width / n
+        let barW = min(slot - 14, 34)
+        let today = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
+        let lblAttr: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 9, weight: .medium),
+                                                      .foregroundColor: NSColor.secondaryLabelColor]
+        for (i, r) in rows.enumerated() {
+            let x = slot * CGFloat(i) + (slot - barW) / 2
+            let h = max(CGFloat(r.spend / maxC) * (bounds.height - 18), 2)
+            (r.date == today ? NSColor.controlAccentColor
+                             : NSColor.controlAccentColor.withAlphaComponent(0.28)).setFill()
+            NSBezierPath(roundedRect: NSRect(x: x, y: 0, width: barW, height: h), xRadius: 3, yRadius: 3).fill()
+            NSAttributedString(string: String(r.date.suffix(2)), attributes: lblAttr)
+                .draw(at: NSPoint(x: x + (barW - NSAttributedString(string: String(r.date.suffix(2))).size().width) / 2,
+                                  y: bounds.height - 13))
+        }
+    }
+}
+
 // ---------- dashboard window (the detail modal) ----------
 final class DashWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
     enum Tab: Int { case projects = 0, models = 1, history = 2 }
@@ -813,12 +838,18 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
     private let heroKept = NSTextField(labelWithString: "0%")
     private let heroTok = NSTextField(labelWithString: "")
     private let footer = NSTextField(labelWithString: "")
+    private let dayChart = DayBarsView()
 
     convenience init() {
         let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 560),
                            styleMask: [.titled, .closable, .resizable, .miniaturizable],
                            backing: .buffered, defer: false)
         win.title = "OrcaDash — Agent Spend & Savings"
+        win.titlebarAppearsTransparent = true
+        win.titleVisibility = .hidden
+        win.styleMask.insert(.fullSizeContentView)
+        win.minSize = NSSize(width: 720, height: 480)
+        win.backgroundColor = .clear
         win.isReleasedWhenClosed = false
         self.init(window: win)
         buildUI()
@@ -826,21 +857,24 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     // updates the SHARED hero fields — never create display fields that reload() can't reach
     private func hero(_ v: NSTextField, _ label: String, color: NSColor) -> NSView {
-        v.font = NSFont.monospacedDigitSystemFont(ofSize: 28, weight: .bold); v.textColor = color
+        v.font = NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .bold); v.textColor = color
         let l = NSTextField(labelWithString: label)
-        l.font = NSFont.systemFont(ofSize: 11, weight: .semibold); l.textColor = .secondaryLabelColor; l.alignment = .center
-        let s = NSStackView(views: [v, l]); s.orientation = .vertical; s.alignment = .centerX
+        l.font = NSFont.systemFont(ofSize: 10, weight: .semibold); l.textColor = .secondaryLabelColor; l.alignment = .center
+        let s = NSStackView(views: [v, l]); s.orientation = .vertical; s.alignment = .centerX; s.spacing = 3
         return s
     }
 
     private func buildUI() {
         guard let win = window, let content = win.contentView else { return }
-        let heroRow = NSStackView(views: [hero(heroToday, "TODAY", color: .labelColor),
-                                          hero(heroSaved, "SAVED — CACHE", color: .systemGreen),
-                                          hero(heroKept, "KEPT OUT — ALL-TIME", color: .controlAccentColor),
+        heroTok.font = NSFont.monospacedDigitSystemFont(ofSize: 17, weight: .bold)
+        // quiet stat strip: green stays reserved for savings, everything else neutral
+        func sep() -> NSBox { let b = NSBox(); b.boxType = .separator; return b }
+        let heroRow = NSStackView(views: [hero(heroToday, "TODAY", color: .labelColor), sep(),
+                                          hero(heroSaved, "SAVED — CACHE", color: .systemGreen), sep(),
+                                          hero(heroKept, "KEPT OUT — ALL-TIME", color: .labelColor), sep(),
                                           hero(heroTok, "TOKENS ↑/⚡/↓", color: .labelColor)])
         heroRow.orientation = .horizontal; heroRow.distribution = .fillEqually
-        heroRow.edgeInsets = NSEdgeInsets(top: 22, left: 16, bottom: 8, right: 16)
+        heroRow.edgeInsets = NSEdgeInsets(top: 16, left: 20, bottom: 8, right: 20)
 
         let seg = NSSegmentedControl(labels: ["Projects & worktrees", "Models", "History (7d)"],
                                      trackingMode: .momentary, target: self, action: #selector(switchTab(_:)))
@@ -853,7 +887,9 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             table.addTableColumn(col)
         }
         table.dataSource = self; table.delegate = self
-        table.rowHeight = 26; table.style = .inset; table.usesAlternatingRowBackgroundColors = true
+        table.rowHeight = 30; table.style = .inset
+        table.usesAlternatingRowBackgroundColors = false
+        table.backgroundColor = .clear
         let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
@@ -864,32 +900,53 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             histTable.addTableColumn(col)
         }
         histTable.dataSource = self; histTable.delegate = self
-        histTable.rowHeight = 26; histTable.style = .inset; histTable.usesAlternatingRowBackgroundColors = true
+        histTable.rowHeight = 30; histTable.style = .inset
+        histTable.usesAlternatingRowBackgroundColors = false
+        histTable.backgroundColor = .clear
         let histScroll = NSScrollView(); histScroll.documentView = histTable; histScroll.hasVerticalScroller = true
         histScroll.isHidden = true
         histScroll.translatesAutoresizingMaskIntoConstraints = false
 
+        let footSep = NSBox(); footSep.boxType = .separator
+        footSep.translatesAutoresizingMaskIntoConstraints = false
         footer.font = NSFont.systemFont(ofSize: 11); footer.textColor = .secondaryLabelColor
         footer.translatesAutoresizingMaskIntoConstraints = false
+        dayChart.translatesAutoresizingMaskIntoConstraints = false
+        dayChart.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        let chartCard = NSStackView(views: [dayChart]); chartCard.edgeInsets = NSEdgeInsets(top: 6, left: 24, bottom: 2, right: 24)
+        chartCard.translatesAutoresizingMaskIntoConstraints = false
 
+        let vibro = NSVisualEffectView()
+        vibro.material = .hudWindow; vibro.blendingMode = .behindWindow; vibro.state = .active
+        vibro.frame = content.bounds
+        vibro.autoresizingMask = [.width, .height]
+        content.addSubview(vibro, positioned: .below, relativeTo: nil)
         content.addSubview(heroRow); content.addSubview(seg)
-        content.addSubview(scroll); content.addSubview(histScroll); content.addSubview(footer)
+        content.addSubview(chartCard)
+        content.addSubview(scroll); content.addSubview(histScroll)
+        content.addSubview(footSep); content.addSubview(footer)
         NSLayoutConstraint.activate([
             heroRow.topAnchor.constraint(equalTo: content.safeAreaLayoutGuide.topAnchor),
             heroRow.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             heroRow.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            seg.topAnchor.constraint(equalTo: heroRow.bottomAnchor, constant: 10),
+            seg.topAnchor.constraint(equalTo: heroRow.bottomAnchor, constant: 12),
             seg.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            scroll.topAnchor.constraint(equalTo: seg.bottomAnchor, constant: 10),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
-            scroll.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -10),
-            histScroll.topAnchor.constraint(equalTo: seg.bottomAnchor, constant: 10),
-            histScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            histScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
-            histScroll.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -10),
-            footer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            footer.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            chartCard.topAnchor.constraint(equalTo: seg.bottomAnchor, constant: 12),
+            chartCard.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+            chartCard.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            scroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            scroll.bottomAnchor.constraint(equalTo: footSep.topAnchor, constant: -10),
+            histScroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8),
+            histScroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            histScroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            histScroll.bottomAnchor.constraint(equalTo: footSep.topAnchor, constant: -10),
+            footSep.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            footSep.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            footSep.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -8),
+            footer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            footer.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             footer.bottomAnchor.constraint(equalTo: content.safeAreaLayoutGuide.bottomAnchor, constant: -12),
         ])
     }
@@ -939,6 +996,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         heroKept.stringValue = s.keptPct + "%"
         func f(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : "\(n / 1000)k" }
         heroTok.stringValue = "↑\(f(s.totalIn))  ⚡\(f(s.totalCached))  ↓\(f(s.totalOut))"
+        dayChart.rows = s.history
         rebuildRows(); table.reloadData(); histTable.reloadData()
         var foot = "\(s.reqs) requests · \(s.projects.count) projects · \(s.models.count) models · realtime (FSEvents)"
         if let lu = s.lifetimeUsage {
