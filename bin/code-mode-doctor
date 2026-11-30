@@ -28,6 +28,32 @@ echo "$sv saved scripts in code-mode-saved library"
 [ -f "$HOME/.pi/agent/extensions/saved-runner.ts" ] && echo "OK saved-runner extension present ($(ls "$HOME/.pi/agent/skills/code-mode-saved/scripts/" 2>/dev/null | grep -c '.js$') runnable scripts)" || echo "FAIL saved-runner missing — recurring scripts cost authoring tokens"
 [ -f "$HOME/.pi/agent/extensions/secret-guard.ts" ] && echo "OK secret-guard extension present" || echo "FAIL secret-guard missing — credential files readable by tools/scripts"
 
+# saved-script sandbox compatibility (2026-11-30 ruling: bare `process` killed a run —
+# "process is not defined" in the QuickJS sandbox) + syntax smoke-parse like saved-runner does
+node - <<'JSEOF'
+const fs = require("fs"), os = require("os"), path = require("path");
+const dir = path.join(os.homedir(), ".pi/agent/skills/code-mode-saved/scripts");
+let badGlobal = 0, badParse = 0, n = 0;
+for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) {
+  n++;
+  const src = fs.readFileSync(path.join(dir, f), "utf8");
+  const code = src
+    .replace(/\b(https?|file):\/\/\S*/g, "") // protect URLs from comment-strip
+    .replace(/(^|\s)(\/\/[^\n]*)/g, "") // comments excluded (historical notes mention process)
+    .replace(/globalThis\.(process|require|Buffer)/g, "")
+    .replace(/typeof\s+(process|require|Buffer)/g, ""); // safe guarded forms don't count
+  if (/\b(process|require|Buffer|__dirname|__filename)\b/.test(code)) {
+    console.log(`SANDOX-RISK ${f}: references Node-only global (process/require/Buffer/__) — dies in QuickJS child-run context`);
+    badGlobal++;
+  }
+  try { new Function("ARGS", `(async()=>{\n${src}\n})()`); } catch (e) {
+    console.log(`SYNTAX-BAD ${f}: ${String(e.message).slice(0, 80)}`);
+    badParse++;
+  }
+}
+if (!badGlobal && !badParse) console.log(`OK ${n} saved scripts: no Node-only globals, all parse clean (ARGS in scope)`);
+JSEOF
+
 echo "== cost trajectory (input tokens, non-cached) =="
 python3 - "$LEDGER" <<'PYEOF'
 import json, datetime, collections, os, sys
@@ -216,12 +242,24 @@ for m, (t, ok) in sorted(by_model.items(), key=lambda x: -x[1][0]):
 # dedup / promotion proposals
 hashes = collections.Counter(r.get("scriptHash") for r in rows if r.get("scriptHash"))
 repeats = {h: n for h, n in hashes.items() if n >= 3}
+prop = os.path.expanduser("~/.pi/codemode-savings/promote.md")
+# preserve hand-written resolutions below a '## Resolved' marker; never overwrite them
+resolved_text = ""
+resolved_hashes = set()
+if os.path.exists(prop):
+    txt = open(prop).read()
+    if "## Resolved" in txt:
+        resolved_text = txt.split("## Resolved", 1)[1].rstrip() + "\n"
+        resolved_hashes = {w for w in resolved_text.split() if len(w) == 12 and all(c in "0123456789abcdef" for c in w)}
+repeats = {h: n for h, n in repeats.items() if h not in resolved_hashes}
 if repeats:
     lines = [f"- scriptHash {h}: written {n}× — promote to a saved script (measured kept-out: "
              f"{sum(r.get('keptOutChars',0) for r in rows if r.get('scriptHash')==h):,} chars)" for h, n in repeats.items()]
-    prop = os.path.expanduser("~/.pi/codemode-savings/promote.md")
-    open(prop, "w").write("# Script promotion proposals\n\n" + "\n".join(lines) + "\n")
+    body = "# Script promotion proposals\n\n" + "\n".join(lines) + "\n"
+    if resolved_text:
+        body += "\n## Resolved\n\n" + resolved_text
+    open(prop, "w").write(body)
     print(f"dedup: {len(repeats)} script shapes re-authored ≥3× — proposals in {prop}")
 else:
-    print("dedup: no script shape re-authored ≥3× yet")
+    print("dedup: no script shape re-authored ≥3× yet" if not hashes else "dedup: all repeat shapes already resolved (promote.md)")
 PYEOF
