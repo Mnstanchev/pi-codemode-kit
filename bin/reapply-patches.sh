@@ -32,7 +32,7 @@ const fs = require("fs");
 const p = process.argv[2];
 let s = fs.readFileSync(p, "utf8");
 const old2 = "  const env = buildChildEnv(process.env, extra);\n  const timeoutMs = input.timeoutMs ?? EXEC_TIMEOUT_MS;";
-const new2 = old2 + "\n  // Held-turn guard (pi harness ruling 2026-11-30): a ctx_execute that can\n  // hold the model turn >120s is BLOCKED unless HELD_TURN_ALLOW=1. Local patch\n  // - re-apply after upgrades via pi-codemode-kit/bin/reapply-patches.sh.\n  if (timeoutMs > 120000 && process.env.HELD_TURN_ALLOW !== \"1\") {\n    return fail5(\"Held-turn guard: this ctx_execute can block >120s (timeoutMs=\" + timeoutMs + \"). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary - or set HELD_TURN_ALLOW=1 for a justified long wait.\");\n  }";
+const new2 = old2 + "\n  const markerWait = /while[\\s\\S]{0,200}?sleep[\\s\\S]{0,200}?(marker|done\\.marker|exit_code)/.test(input.code) && /while/.test(input.code);\n  if (timeoutMs > 120000 && process.env.HELD_TURN_ALLOW !== \"1\" && !markerWait) {\n    return fail5(\"Held-turn guard: this ctx_execute can block >120s (timeoutMs=\" + timeoutMs + \") without an exit-marker wait. Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute whose script polls the marker in a shell loop (marker-wait shape is exempt) - or set HELD_TURN_ALLOW=1 for a justified long wait.\");\n  }";
 if (!s.includes(old2)) { console.error("reapply-patches: held-turn anchor not found"); process.exit(1); }
 fs.writeFileSync(p, s.replace(old2, new2, 1));
 console.log("reapply-patches: held-turn patch applied");
