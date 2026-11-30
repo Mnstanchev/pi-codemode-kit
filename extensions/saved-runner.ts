@@ -164,8 +164,12 @@ export default function savedRunner(pi: ExtensionAPI): void {
         if (!existsSync(file)) {
           return { content: [{ type: "text", text: `No saved script "${params.name}". Available: ${listScripts().map(s => s.name).join(", ") || "none"}` }], details: {}, isError: true };
         }
-        // strip the codemode @options line — the runner manages its own budget
-        let src = readFileSync(file, "utf8").replace(/^\/\/\s*@options:.*\n/m, "");
+        // strip the codemode @options line — but capture it first: item 39 lets
+        // scripts extend the runner budget via @options timeout_ms (cap 600s).
+        const rawSrc = readFileSync(file, "utf8");
+        const optRaw = rawSrc.match(/@options:?\s*(\{[^}]*\})/);
+        const scriptBudgetMs = (() => { try { return Math.min(Math.max(Number(JSON.parse(optRaw?.[1] ?? "{}").timeout_ms) || 0, 0), 600_000); } catch { return 0; } })();
+        let src = rawSrc.replace(/^\/\/\s*@options:.*\n/m, "");
         // typed params: "// @param name (required|optional): description"
         const paramRe = /^\/\/\s*@param\s+([\w]+)\s+\((required|optional)\)\s*:\s*(.+)$/gm;
         const declParams: { name: string; req: boolean; desc: string }[] = [];
@@ -190,6 +194,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 
         let childCalls = 0, childChars = 0, redactions = 0;
+        const callCache = new Map<string, { content: unknown }>();
         const maxCalls = (() => { const m = src.match(/^\/\/\s*@maxcalls\s+(\d+)\s*$/m); return m ? Number(m[1]) : DEFAULT_TOOL_BUDGET; })();
         // permission manifest: declared -> enforced; undeclared -> audit (allowed, flagged)
         const manifest = parseManifest(src);
@@ -288,7 +293,24 @@ export default function savedRunner(pi: ExtensionAPI): void {
               throw new Error(`injection canary (taint): arguments for "${toolName}" carry text tainted by an injected instruction — refusing the call.`);
             }
             childCalls += 1;
+            // 2026-11-29 ruling (mt2 ×17 identical denials, Dashorca ×4 blind edit
+            // retries): identical idempotent calls inside a script replay the
+            // cached result instead of re-billing. Only provably read-shaped tools
+            // are cached — bash/edit/write never are (side effects). Cache lives
+            // per script run; a cache hit is visible in the result header.
+            const IDEMPOTENT = /^(read|ctx_search|search_graph|search_code|trace_path|query_graph|get_code_snippet|get_architecture|check_index_coverage|list_projects|index_status|detect_changes)$/.test(toolName) || /^mcp__codebase_memory_mcp/.test(toolName);
+            const dedupeKey = IDEMPOTENT ? `${toolName}:${JSON.stringify(args ?? {}).slice(0, 400)}` : "";
+            if (dedupeKey && callCache.has(dedupeKey)) {
+              childCalls -= 1; // replayed, not a fresh call
+              const hit = callCache.get(dedupeKey)!;
+              return { cached: true, ...hit };
+            }
             const res = await ctx.executeTool(toolName, args, { signal });
+            if (dedupeKey) {
+              const innerCache = (res as { result?: { content?: unknown } })?.result ?? res;
+              const asStr = JSON.stringify(innerCache ?? "");
+              if (!res?.isError && asStr.length < 50_000) callCache.set(dedupeKey, { content: innerCache?.content ?? "" });
+            }
             // executeTool wraps: {toolCall, result: {content, structuredContent, isError}, isError, durationMs}
             const inner = (res as { result?: { content?: unknown; structuredContent?: unknown; isError?: boolean } })?.result ?? res;
             const scrubbed = scrubSecrets(inner?.content ?? "");
@@ -363,9 +385,13 @@ export default function savedRunner(pi: ExtensionAPI): void {
           console: { log: (...a: unknown[]) => logs.push(a.map(String).join(" ")) },
           image: () => { throw new Error("image() not supported in run_saved_script — use codemode for image returns"); },
         });
+        // Item 39: verifier-on-verifier spawns a grading session (60-180s) —
+        // scripts may extend the budget via `// @options: {"timeout_ms": N}`
+        // (cap 600s; hard cap stays for runaway protection).
+        const budget = scriptBudgetMs || 120_000;
         const result = await Promise.race([
-          vm.runInContext(`(async () => {\n${src}\n})()`, sandbox, { timeout: 120_000 }),
-          new Promise((_, rej) => setTimeout(() => rej(new Error("saved script timeout (120s)")), 120_000)),
+          vm.runInContext(`(async () => {\n${src}\n})()`, sandbox, { timeout: budget }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error(`saved script timeout (${Math.round(budget / 1000)}s)`)), budget)),
         ]);
         const outputChars = JSON.stringify(result ?? "").length;
         try {

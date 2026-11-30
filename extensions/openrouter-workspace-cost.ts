@@ -1,6 +1,8 @@
 // Global OpenRouter workspace-cost attribution for Pi.
 // Records only completed OpenRouter model responses; no prompts, credentials, or tool data.
 import { appendFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { recordDecision } from "./decision-store.ts";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -46,7 +48,8 @@ const UNATTENDED_THRESHOLDS = [
 // almost certainly mis-selected the model tier. In unattended sessions the
 // guard ACTS: switches the session to the flash tier on OpenRouter (pi.setModel)
 // and steers the model. OpenRouter ids: z-ai/glm-5.3-flash (default cheap tier).
-const PRIME_COST_WARN = 1.0;
+// PRIME_GUARD_WARN_USD overrides the threshold — acceptance tests only.
+const PRIME_COST_WARN = Number(process.env.PRIME_GUARD_WARN_USD) || 1.0;
 const PRIME_MODELS = /prime|opus|claude-4-1|gpt-5/;
 const FLASH_MODEL = { provider: "openrouter", id: "z-ai/glm-5.3-flash" };
 // Model-aware marathon caps: flash can run long (cheap), premium tiers stop
@@ -66,15 +69,33 @@ const HANDOFF_INSTRUCTION =
   "`orca orchestration worker_done --outcome <succeeded|failed> --taskId <id> --dispatchId <id>` " +
   "and stop. A fresh session will resume from the artifacts.";
 
-// Inject a steering message the model sees on its next turn (unattended sessions
-// cannot see toasts). Falls back silently if the session is shutting down.
-function injectSteering(ctx: { sendUserMessage?: (msg: string, opts?: unknown) => void }): void {
+// Inject a steering message the model sees on its next turn. Falls back
+// silently if the session is shutting down. Every steer is recorded in the
+// hash-chained decision store so a later turn cannot honestly claim it was
+// never told (2026-11-29 item 18; survives compaction).
+function injectSteering(
+  ctx: { sendUserMessage?: (msg: string, opts?: unknown) => void; sessionManager?: { getSessionId?: () => string } },
+  text?: string,
+): void {
+  const msg = text ?? HANDOFF_INSTRUCTION;
   try {
-    ctx.sendUserMessage?.(HANDOFF_INSTRUCTION, { deliverAs: "steer" });
+    const sid = (() => { try { return ctx.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
+    if (sid) recordDecision(sid, "guard-steer", msg.slice(0, 200));
+  } catch { /* decision store must never block the steer */ }
+  try {
+    ctx.sendUserMessage?.(msg, { deliverAs: "steer" });
   } catch {
     /* session may be terminating; ledger marker still records the fire */
   }
 }
+const LADDER_STEER =
+  "GUARD STEER (discovery ladder, again): you keep stacking raw bash/read/grep calls. " +
+  "Batch the lookups into ONE ctx_execute/ctx_batch script (Promise.allSettled, filtered output, <20 lines returned) " +
+  "or go through the codebase-memory graph first. Continue the task — but no more raw-call streaks.";
+const SLEEP_STEER =
+  "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
+  "Launch the job detached or end the turn, then use ONE ctx_execute that waits for the exit markers " +
+  "INSIDE the script and prints only the final summary.";
 const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number> }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
@@ -87,6 +108,26 @@ const RAW_TOOLS = new Set(["bash", "read", "find", "grep", "ls", "cat", "rg", "g
 const COMPLIANT_TOOLS = new Set(["codemode", "ctx_execute", "ctx_batch", "ctx_index", "search_graph", "search_code", "trace_path", "query_graph", "get_code_snippet", "run_saved_script", "edit", "write", "index_repository"]);
 const MCP_RAW_RE = /^mcp(?!__codebase_memory_mcp)/; // sequential MCP probes = raw; codebase-memory graph = compliant
 const ladderState = new Map<string, { streak: number; warned: boolean; firedSinceLastRow: boolean }>();
+
+// Repeat-call dedupe (2026-11-29 item 3): mt2 paid 17 identical secret-guard
+// denials and Dashorca retried blind edits 4x — identical (tool,args) repeats
+// burn full context price to re-learn the same refusal. Count repeats per
+// session; from the 4th identical call, steer ONCE per offending hash.
+const repeatCalls = new Map<string, { count: number; steered: boolean }>();
+// Verification-split (item 13): a long session whose recent calls are all
+// test/build-shaped is the LangWatch pattern — split into a fresh verification
+// session instead of compaction-recovery.
+const verifyStreak = new Map<string, number>();
+// Claim-checker (item 15): "tests pass / CI green" with no recent evidence
+// tool (bash/ctx_execute in the last 120s) is flagged in the ledger.
+const lastEvidence = new Map<string, number>();
+// Stale-state (item 10, Fowler's "the world moves on while you wait"):
+// HEAD at boot vs now; checked at most every 90s, costs one git rev-parse.
+const headAtBoot = new Map<string, string>();
+const lastHeadCheck = new Map<string, number>();
+const failureStreak = new Map<string, Map<string, number>>();
+const pendingNudge = new Map<string, string>(); // toolResult nudge -> surfaced on the next assistant ledger row
+const VERIFY_RE = /\b(npm (run )?test|pytest|cargo test|go test|vitest|jest|playwright|tsc |--check|build|lint)\b/i;
 
 export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
   // OpenRouter's Activity dashboard uses this application title. It makes each
@@ -104,7 +145,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     if (!sid) return;
     const isGraphCall = name.startsWith("mcp__codebase_memory_mcp") || COMPLIANT_TOOLS.has(name);
     const isMcpProbe = /^mcp/.test(name) && !isGraphCall; // sequential MCP probes = raw fan-out
-    const l = ladderState.get(sid) ?? { streak: 0, warned: false, firedSinceLastRow: false, polls: 0 };
+    const l = ladderState.get(sid) ?? { streak: 0, warned: false, firedSinceLastRow: false, polls: 0, fires: 0 };
     if (isGraphCall) {
       l.streak = 0;
       l.warned = false;
@@ -116,16 +157,48 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     // ctx_execute calls reset the streak, so this is counted separately and
     // never reset by compliant calls within the session.
     const bashCmd = name === "bash" ? String((event as { input?: { command?: string } }).input?.command ?? "") : "";
+    // Held-turn guard (2026-11-30 ruling, caught live): `sleep N` detection
+    // missed the other shape — LONG TIMEOUTS + poll loops (timeout 590, while
+    // ! marker; sleep). Any bash/ctx_execute call that can hold the turn
+    // >120s gets the same warning as sleep-poll: launch detached + exit-marker
+    // wait inside ONE ctx script, or end the turn.
+    if (name === "bash" || name === "ctx_execute") {
+      const longHold =
+        /\btimeout\s+(?:[2-9]\d\d|\d{4,})\b/.test(bashCmd) || // timeout >= 200s
+        /while[^\n]{0,40}(sleep|marker|done)/.test(bashCmd) ||
+        (name === "ctx_execute" && Number((event as { input?: { timeoutMs?: number } }).input?.timeoutMs ?? 0) > 120_000);
+      if (longHold) {
+        // 2026-11-30 final ruling: warnings don't hold. The violation is now
+        // BLOCKED at the boundary — HELD_TURN_ALLOW=1 is the only override
+        // (legit long CI waits), logged when used.
+        if (process.env.HELD_TURN_ALLOW === "1") {
+          try { appendFileSync(join(homedir(), ".pi", "agent", "held-turn-allow.log"), `${new Date().toISOString()} ${name}: ${bashCmd.slice(0, 80)}\n`); } catch {}
+        } else if (name === "ctx_execute") {
+          return { block: true, reason: "Held-turn guard: this ctx_execute can block >120s (timeoutMs > 120000). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
+        } else {
+          l.firedSinceLastRow = true;
+          ctx.ui.notify(`Held turn detected: bash with timeout/poll can block >120s. Detach the job, end the turn, check the marker once later.`, "warning");
+        }
+      }
+    }
     if (/\bsleep\s+\d/.test(bashCmd)) {
       l.polls += 1;
-      if (l.polls >= 2 && !l.warned) {
-        l.warned = true;
+      // 2026-11-29 ruling (12:35 orca-watcher autopsy): the one-time warning did
+      // not stop the poller — it kept holding the turn for 3+ minutes. Warn on
+      // the 2nd poll, then RE-STEER on every 3rd poll after that so a persistent
+      // poller cannot tune the warning out.
+      const firstFire = l.polls >= 2 && !l.warned;
+      const repeatEscalation = l.warned && l.polls % 3 === 0;
+      if (firstFire || repeatEscalation) {
+        if (firstFire) l.warned = true;
         l.firedSinceLastRow = true;
-        ctx.ui.notify(
-          `Sleep-poll detected (${l.polls} sleep-waits in bash). Never hold a model turn while a background job runs — one ctx_execute waits for the job's exit markers INSIDE the script and prints only the final summary.`,
-          "warning",
-        );
-        if (isUnattended()) injectSteering(ctx);
+        const msg = firstFire
+          ? `Sleep-poll detected (${l.polls} sleep-waits in bash). Never hold a model turn while a background job runs — one ctx_execute waits for the job's exit markers INSIDE the script and prints only the final summary.`
+          : `Sleep-poll AGAIN (${l.polls} sleep-waits total this session, warning already issued). You ignored the rule. Stop the polling turn NOW: start the job, then use ONE ctx_execute that waits for the exit markers inside the script and prints only the final summary.`;
+        ctx.ui.notify(msg, "warning");
+        // 2026-11-29 evidence: the 12:35 INTERACTIVE session got 4 toasts and kept
+        // polling until 15:03 — toasts don't stop pollers. Steer every session.
+        injectSteering(ctx, isUnattended() ? undefined : SLEEP_STEER);
       }
       ladderState.set(sid, l);
       return;
@@ -139,8 +212,12 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         name === "bash" && /\b(git (commit|push|merge|tag)|cp |mv |install\b)/.test(bashCmd);
       if (mutating) { ladderState.set(sid, l); return; }
       l.streak += 1;
-      if (l.streak >= RAW_CALL_LIMIT && !l.warned) {
+      // 2026-11-29 test evidence: warn-once-per-streak let a 12-echo streak fire
+      // only ONCE — toasts re-arm only via compliant calls, which a raw grind
+      // never produces. Re-fire every RAW_CALL_LIMIT raw calls in the streak.
+      if (l.streak >= RAW_CALL_LIMIT && (l.streak % RAW_CALL_LIMIT === 0 || !l.warned)) {
         l.warned = true;
+        l.fires = (l.fires ?? 0) + 1;
         l.firedSinceLastRow = true; // consumed by the next ASSISTANT message_end → ledger row
         ctx.ui.notify(
           `Discovery ladder: ${l.streak} raw calls in a row. Per the Code Mode rubric: structural lookups go through the codebase-memory graph first; bulk fan-outs go in ONE codemode/ctx script (Promise.allSettled, filtered output, <20 lines returned).`,
@@ -148,13 +225,80 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         );
         if (isUnattended()) {
           injectSteering(ctx); // the model must SEE the rule, not just a toast
+        } else if (l.fires >= 2) {
+          // 2026-11-29 evidence: interactive sessions fire the ladder toast 13–28x
+          // (bbipharma/impeccable/Dashorca) and keep laddering — the 2nd fire steers.
+          injectSteering(ctx, LADDER_STEER);
         }
       }
       ladderState.set(sid, l);
     }
+    // --- Repeat-call dedupe (item 3) ---
+    try {
+      const rkey = `${name}:${JSON.stringify((event as { input?: unknown }).input ?? {}).slice(0, 300)}`;
+      const r = repeatCalls.get(rkey) ?? { count: 0, steered: false };
+      r.count += 1;
+      repeatCalls.set(rkey, r);
+      if (r.count >= 4 && !r.steered) {
+        r.steered = true;
+        repeatCalls.set(rkey, r);
+        const msg = `Repeated identical call (${r.count}x: ${name}). The same (tool,arguments) pair keeps returning the same result — stop retrying blind. Read the actual refusal/error, change the approach, or record the blocker.`;
+        ctx.ui.notify(`Repeat-call loop: ${r.count}x ${name}`, "warning");
+        injectSteering(ctx, isUnattended() ? undefined : msg);
+      }
+    } catch { /* dedupe must never break the call */ }
+    // --- Verification-split (item 13) + evidence tracking (item 15) ---
+    if (name === "bash" || name === "ctx_execute") {
+      lastEvidence.set(sid, Date.now());
+      const v = (verifyStreak.get(sid) ?? 0) + 1;
+      verifyStreak.set(sid, (VERIFY_RE.test(bashCmd) || name === "ctx_execute") ? v : 0);
+    } else {
+      verifyStreak.set(sid, 0);
+    }
+    if ((verifyStreak.get(sid) ?? 0) >= 10 && (sessionGuard.get(sid)?.requests ?? 0) > 50) {
+      verifyStreak.set(sid, 0); // once per crossing
+      ctx.ui.notify("Verification streak: 10 test/build calls in a long session. Split verification into a fresh short session (handoff + ctx_search resume) — compaction recovery costs ~55 degraded steps.", "warning");
+      injectSteering(ctx, isUnattended() ? undefined : "GUARD STEER (verification split): write the handoff, end this session, and run the remaining verification in a fresh short session resuming via ctx_search.");
+    }
+    // --- Stale-state / world-moved-on (item 10) ---
+    try {
+      const now = Date.now();
+      if (now - (lastHeadCheck.get(sid) ?? 0) > 90_000) {
+        lastHeadCheck.set(sid, now);
+        let head = "";
+        try { head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ctx.cwd, timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { /* not a repo */ }
+        if (head) {
+          const boot = headAtBoot.get(sid);
+          if (!boot) headAtBoot.set(sid, head);
+          else if (boot !== head) {
+            headAtBoot.set(sid, head);
+            ctx.ui.notify(`Worktree HEAD changed since session start (${boot.slice(0, 7)} → ${head.slice(0, 7)}) — the world moved on mid-session. Re-verify assumptions before acting on earlier reads.`, "warning");
+          }
+        }
+      }
+    } catch { /* stale-state must never break the call */ }
   });
 
   pi.on("message_end", async (event, ctx) => {
+    // Failed-streak nudge (item: retrieval nudge) runs on toolResult rows —
+    // BEFORE the assistant gate below (which returns for non-assistant rows).
+    if (event.message?.role === "toolResult") {
+      try { appendFileSync("/tmp/mr-debug.log", `${event.message.role} err=${event.message.isError} name=${event.message.toolName}\n`); } catch {}
+      try {
+        const sid3 = ctx.sessionManager.getSessionId();
+        const name3 = event.message.toolName ?? "?";
+        const streak = (failureStreak.get(sid3) ?? new Map());
+        const n = event.message.isError ? ((streak.get(name3) ?? 0) + 1) : 0;
+        streak.set(name3, n);
+        failureStreak.set(sid3, streak);
+        if (n === 3) {
+          pendingNudge.set(sid3, name3);
+          ctx.ui.notify(`3 consecutive failures on ${name3} — STOP iterating blind. One ctx_search (or orca search) over the indexed sessions first: the working form is likely in a previous session. Then persist it in hints/.`, "warning");
+          injectSteering(ctx, isUnattended() ? undefined : `GUARD STEER (failed streak): you have failed ${name3} three times in a row with different inputs — blind iteration is the most expensive loop there is. Run ONE ctx_search over indexed sessions for the working form (previous sessions solved this exact class), apply it, and record the pattern in skills/code-mode-saved/hints/. Only then continue.`);
+        }
+      } catch { /* nudge must never break the result */ }
+      return; // toolResult rows produce no ledger rows
+    }
     if (event.message?.role !== "assistant" || ctx.model?.provider !== "openrouter") return;
     // 2026-11-29 root cause (ladder-debug.log evidence): message_end fires for
     // user/assistant/toolResult messages, but rows are written only for
@@ -163,6 +307,12 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     // before append — the marker never reached any row. Consume it here, only
     // when a row is actually about to be written.
     let ladderFired = false;
+    let costAtFire: number | undefined;
+    let primeCostAtFire: number | undefined;
+    let unverifiedClaim = false;
+    let failureNudged = false;
+    let nudgedTool: string | undefined;
+    let churnSteered = false;
     const lState = ladderState.get(ctx.sessionManager.getSessionId());
     if (lState?.firedSinceLastRow) {
       ladderFired = true;
@@ -171,10 +321,24 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     let guardFired: number | undefined;
     if (event.message?.role === "assistant") {
       const sid = ctx.sessionManager.getSessionId();
-      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<number>() };
+      // Claim-checker (item 15): success claims need a recent evidence tool.
+      const now = Date.now();
+      const textParts = Array.isArray(event.message.content) ? event.message.content.filter((p: { type?: string }) => p.type === "text") : [];
+      const claim = textParts.some((p: { text?: string }) => /\b(all )?(tests?|checks?|suite) (pass|passed|green|passing)|\bCI is green\b|\bverified working\b/i.test(p.text ?? ""));
+      if (claim && now - (lastEvidence.get(sid) ?? 0) > 120_000) {
+        ctx.ui.notify("Success claim without recent evidence: the text asserts tests/CI pass but no bash/ctx_execute ran in the last 120s. Record the exact command and output, or drop the claim (agent-discipline rule 4).", "warning");
+        unverifiedClaim = true;
+      }
+      if (textParts.length) {
+        const sawEvidence = textParts.some((p: { text?: string }) => /exit 0|passed|OK|✓|green/i.test(p.text ?? ""));
+        if (sawEvidence) lastEvidence.set(sid, now);
+      }
+      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<number>(), costAtFirstFire: 0, churnSteered: false };
+      nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;
       sessionGuard.set(sid, g);
+      if (nudgedTool) pendingNudge.delete(sid);
       const premium = PRIME_MODELS.test(ctx.model?.id ?? "");
       const thresholds = isUnattended()
         ? (premium ? PREMIUM_UNATTENDED_THRESHOLDS : UNATTENDED_THRESHOLDS)
@@ -184,6 +348,8 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (g.requests >= t.requests || g.costUsd >= t.costUsd) {
           g.fired.add(i);
           guardFired = g.requests;
+          costAtFire = g.costUsd; // guard-effectiveness metric: spend AFTER this is churn
+          if (i === 0 && !g.costAtFirstFire) g.costAtFirstFire = g.costUsd;
           ctx.ui.notify(
             `Marathon session: ${g.requests} requests, $${g.costUsd.toFixed(2)} spent. ` +
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
@@ -192,6 +358,18 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           if (isUnattended()) injectSteering(ctx); // toast is invisible to an unattended session
         }
       });
+      // Churn detector (item 9): spend AFTER the first marathon fire is churn the
+      // guard failed to prevent — mt4 crossed $1 at fire and ended at $4.17.
+      if (g.fired.size > 0 && g.fired.has(0)) {
+        const afterFire = g.costUsd - (g.costAtFirstFire ?? g.costUsd);
+        if (afterFire > 0.75 && !g.churnSteered) {
+          g.churnSteered = true;
+          churnSteered = true;
+          const msg = `CHURN: $${afterFire.toFixed(2)} spent since the marathon guard fired. Do not keep working in this session: compact NOW, or write HANDOFF.md (state + evidence + next steps), commit it, and stop. A fresh session resumes from the artifacts.`;
+          ctx.ui.notify(`Churn detected: $${afterFire.toFixed(2)} spent after guard fire`, "warning");
+          injectSteering(ctx, isUnattended() ? undefined : msg);
+        }
+      }
       // Prime-tier cost guard: expensive model on a long session = mis-selected tier.
       if (
         PRIME_MODELS.test(ctx.model?.id ?? "") &&
@@ -200,6 +378,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       ) {
         g.fired.add("prime");
         guardFired = g.requests;
+        primeCostAtFire = g.costUsd;
         ctx.ui.notify(
           `Prime model cost: $${g.costUsd.toFixed(2)} on ${ctx.model.id}. Prime is 11x flash — ` +
           `this task should be on flash unless flash already failed. Finish the current step, then report.`,
@@ -212,8 +391,10 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
             try {
               await pi.setModel(flash);
               ctx.ui.notify(`Auto-switched to ${FLASH_MODEL.id} (OpenRouter flash tier).`, "info");
-            } catch {
-              /* auth missing — steering below still tells the model */
+            } catch (error) {
+              // Item 19: silent guard failures are how broken guards survive for
+              // weeks. Log one zero-token ledger row; ledger_audit excludes these.
+              append({ schema: 1, guardError: `setModel failed: ${(error as Error).message.slice(0, 120)}`, timestamp: new Date().toISOString(), workspace: projectName(ctx.cwd), sessionId: ctx.sessionManager.getSessionId(), model: ctx.model.id, costUsd: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
             }
           }
           ctx.sendUserMessage?.(
@@ -230,6 +411,11 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     append({
       schema: 1,
       ...(guardFired !== undefined ? { guardFired } : {}),
+      ...(costAtFire !== undefined ? { costAtFire: Math.round(costAtFire * 1000) / 1000 } : {}),
+      ...(primeCostAtFire !== undefined ? { primeCostAtFire: Math.round(primeCostAtFire * 1000) / 1000 } : {}),
+      ...(unverifiedClaim ? { unverifiedClaim: true } : {}),
+      ...(nudgedTool ? { failureNudged: true, failureNudgeTool: nudgedTool } : {}),
+      ...(churnSteered ? { churnSteered: true } : {}),
       ...(ladderFired ? { ladderFired: true } : {}),
       timestamp: new Date().toISOString(),
       workspace: projectName(ctx.cwd),
