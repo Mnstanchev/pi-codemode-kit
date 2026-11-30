@@ -546,6 +546,7 @@ final class PopoverVC: NSViewController {
     var stats: Stats = .zero
     var onOpenDashboard: (() -> Void)?
     var onRefresh: (() -> Void)?
+    var onOpenEntity: ((String, String?) -> Void)?  // (project, worktree?) → dashboard modal focused on that entity
     // fixed header
     private let heroSpend = NSTextField(labelWithString: "$0.00")
     private let heroSaved = NSTextField(labelWithString: "$0.00")
@@ -830,9 +831,7 @@ final class PopoverVC: NSViewController {
             row.widthAnchor.constraint(equalToConstant: 336).isActive = true
             let pn = p.name
             bodyStack.addArrangedSubview(clickable(row, { [weak self] in
-                self?.detailProject = self?.stats.projects.first { $0.name == pn }
-                self?.detailWorktree = nil; self?.detailModel = nil
-                self?.detailKind = "project"; self?.detailTitleStr = pn; self?.renderDetail()
+                self?.onOpenEntity?(pn, nil)
             }))
             let toks = NSTextField(labelWithString: "        " + tokLine(p.use))
             toks.font = NSFont.systemFont(ofSize: 10); toks.textColor = .tertiaryLabelColor
@@ -864,11 +863,7 @@ final class PopoverVC: NSViewController {
                 wr.widthAnchor.constraint(equalToConstant: 336).isActive = true
                 let wname = w.name
                 bodyStack.addArrangedSubview(clickable(wr, { [weak self] in
-                    guard let self = self else { return }
-                    self.detailProject = self.stats.projects.first { $0.name == pn }
-                    self.detailWorktree = self.detailProject?.worktrees.first { $0.name == wname }
-                    self.detailModel = nil; self.detailKind = "worktree"
-                    self.detailTitleStr = pn + "/" + wname; self.renderDetail()
+                    self?.onOpenEntity?(pn, wname)
                 }))
             }
             if p.worktrees.count > 6 && !expandedWorktrees.contains(pn) {
@@ -1066,6 +1061,21 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
     private let footer = NSTextField(labelWithString: "")
     private let dayChart = DayBarsView()
     private let dashClock = NSTextField(labelWithString: "")
+    // focused-entity mode: clicking a project/worktree in the popover opens this modal
+    // scoped to that entity instead of the global main stats
+    var focus: (project: String, worktree: String?)? = nil
+    private let focusBack = NSTextField(labelWithString: "")
+    private let focusTitle = NSTextField(labelWithString: "")
+    private let focusSub = NSTextField(labelWithString: "")
+    private let focusModels = NSTextField(labelWithString: "")
+    private var focusStackView: NSStackView?
+    private var heroRowView: NSStackView?
+    private var tabBarView: NSStackView?
+    private var tabRuleView: NSBox?
+    private var chartCardView: NSStackView?
+    private var scrollTopGlobal: NSLayoutConstraint?
+    private var scrollTopFocus: NSLayoutConstraint?
+    private var scrollViewChild: NSScrollView?
 
     func updateClock() {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
@@ -1180,8 +1190,28 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
         let chartCard = NSStackView(views: [dayChart]); chartCard.edgeInsets = NSEdgeInsets(top: 4, left: 24, bottom: 0, right: 24)
         chartCard.translatesAutoresizingMaskIntoConstraints = false
 
+        // focus-mode header — replaces hero + tabs while a project/worktree is focused
+        focusBack.attributedStringValue = tracked("← ALL PROJECTS", 10.5, boardAmber)
+        focusBack.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(clearFocus(_:))))
+        focusBack.isHidden = true
+        focusTitle.font = NSFont.monospacedDigitSystemFont(ofSize: 20, weight: .bold)
+        focusTitle.textColor = .labelColor
+        focusSub.font = NSFont.systemFont(ofSize: 12); focusSub.textColor = .secondaryLabelColor
+        focusModels.font = NSFont.systemFont(ofSize: 11); focusModels.textColor = .tertiaryLabelColor
+        let focusStack = NSStackView(views: [focusBack, focusTitle, focusSub, focusModels])
+        focusStack.orientation = .vertical; focusStack.alignment = .leading; focusStack.spacing = 4
+        focusStack.edgeInsets = NSEdgeInsets(top: 8, left: 20, bottom: 6, right: 20)
+        focusStack.translatesAutoresizingMaskIntoConstraints = false
+        focusStack.isHidden = true
+        focusStackView = focusStack
+        heroRowView = heroRow; tabBarView = tabBar; tabRuleView = tabRule; chartCardView = chartCard
+        scrollViewChild = scroll
+        let scTopG = scroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8)
+        scrollTopGlobal = scTopG
+
         content.addSubview(headerBand); content.addSubview(heroRow); content.addSubview(tabBar)
         content.addSubview(tabRule); content.addSubview(chartCard)
+        content.addSubview(focusStack)
         content.addSubview(scroll); content.addSubview(histScroll)
         content.addSubview(footSep); content.addSubview(footer)
         NSLayoutConstraint.activate([
@@ -1200,7 +1230,11 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
             chartCard.topAnchor.constraint(equalTo: tabRule.bottomAnchor, constant: 14),
             chartCard.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
             chartCard.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
-            scroll.topAnchor.constraint(equalTo: chartCard.bottomAnchor, constant: 8),
+            focusStack.topAnchor.constraint(equalTo: headerBand.bottomAnchor, constant: 4),
+            focusStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 10),
+            focusStack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
+            focusStack.bottomAnchor.constraint(lessThanOrEqualTo: footSep.topAnchor, constant: -10),
+            scTopG,
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             scroll.bottomAnchor.constraint(equalTo: footSep.topAnchor, constant: -10),
@@ -1219,6 +1253,38 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     private var tabButtons: [NSButton] = []
     private var tabUnderlines: [CALayer] = []
+
+    @objc private func clearFocus(_ sender: Any) {
+        focus = nil
+        applyFocusMode(); rebuildRows(); table.reloadData()
+    }
+
+    private func applyFocusMode() {
+        let focused = focus != nil
+        heroRowView?.isHidden = focused
+        tabBarView?.isHidden = focused
+        tabRuleView?.isHidden = focused
+        chartCardView?.isHidden = focused
+        focusStackView?.isHidden = !focused
+        focusBack.isHidden = !focused
+        histTable.enclosingScrollView?.isHidden = focused || tab != .history
+        guard focused, let f = focus, let p = stats.projects.first(where: { $0.name == f.project }) else {
+            scrollTopGlobal?.isActive = true; scrollTopFocus?.isActive = false
+            return
+        }
+        scrollTopGlobal?.isActive = false
+        scrollTopFocus = scrollTopFocus ?? scrollViewChild!.topAnchor.constraint(equalTo: focusStackView!.bottomAnchor, constant: 10)
+        scrollTopFocus?.isActive = true
+        let u: Use = f.worktree.flatMap { wn in p.worktrees.first { $0.name == wn }?.use } ?? p.use
+        let title = f.worktree.map { f.project + " ↳ " + $0 } ?? f.project
+        let wf = WorkerFeed.get().first { $0.wsKey == p.name + "/" + (f.worktree ?? "") }
+        focusTitle.attributedStringValue = tracked(title, 19, .labelColor, .bold)
+        func fs(_ n: Int) -> String { n > 1_000_000 ? String(format: "%.1fM", Double(n) / 1e6) : n > 1000 ? String(format: "%.0fk", Double(n) / 1000) : "\(n)" }
+        var sub = "today $\(String(format: "%.2f", u.cost)) · \(u.reqs) requests · avg $\(String(format: "%.4f", u.reqs > 0 ? u.cost / Double(u.reqs) : 0))/req · \(tokLine(u))"
+        if let wf = wf { sub += " · worker: \(wf.state)" }
+        focusSub.attributedStringValue = tracked(sub, 11.5, .secondaryLabelColor, .regular)
+        focusModels.attributedStringValue = tracked("models: " + u.models.sorted().joined(separator: ", "), 11, .tertiaryLabelColor, .regular)
+    }
 
     @objc private func switchTabBtn(_ b: NSButton) { switchTab(index: Int(b.identifier?.rawValue ?? "0") ?? 0) }
 
@@ -1265,6 +1331,21 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     private func rebuildRows() {
         rows = []
+        // focused entity: only that project (or single worktree) is listed
+        if let f = focus, let p = stats.projects.first(where: { $0.name == f.project }) {
+            let workers = WorkerFeed.get()
+            if let wn = f.worktree, let w = p.worktrees.first(where: { $0.name == wn }) {
+                let st = workers.first { $0.wsKey == p.name + "/" + w.name }.map { stateTag($0.state).0 } ?? ""
+                rows.append(("    ↳ " + w.name, true, w.use, false, st, nil))
+            } else {
+                rows.append((p.name, false, p.use, true, "", nil))
+                for w in p.worktrees.sorted(by: { $0.use.cost > $1.use.cost }) {
+                    let st = workers.first { $0.wsKey == p.name + "/" + w.name }.map { stateTag($0.state).0 } ?? ""
+                    rows.append(("    ↳ " + w.name, true, w.use, false, st, nil))
+                }
+            }
+            return
+        }
         let prices = PriceBook.get()
         if tab == .projects {
             let workers = WorkerFeed.get()
@@ -1296,6 +1377,7 @@ final class DashWindowController: NSWindowController, NSTableViewDataSource, NST
 
     func reload(_ s: Stats) {
         stats = s
+        applyFocusMode()
         flap(heroToday, to: money(s.total))
         flap(heroSaved, to: NSAttributedString(string: "$" + String(format: "%.2f", s.cacheSaved),
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold), .foregroundColor: NSColor.systemGreen]))
@@ -1393,6 +1475,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentSize = NSSize(width: 372, height: 580)
         popover.contentViewController = popVC
         popVC.onOpenDashboard = { [weak self] in self?.openDashboard() }
+        popVC.onOpenEntity = { [weak self] p, w in self?.openDashboard(p, worktree: w) }
         popVC.onRefresh = { [weak self] in self?.refresh(true) }
         PriceBook.onChange = { [weak self] in self?.refresh(true) }
         OpenRouterClient.onChange = { [weak self] in self?.refresh(false) }
@@ -1412,7 +1495,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if CommandLine.arguments.contains("--show") {  // test hook: open dashboard at launch
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                self?.openDashboard()
+                // optional first positional arg = project name to focus ("OrcaDash --show stankov.bg")
+                let proj = CommandLine.arguments.first { !$0.hasPrefix("-") && $0 != CommandLine.arguments[0] }
+                self?.openDashboard(proj)
                 if let t = CommandLine.arguments.first(where: { $0.hasPrefix("--tab=") }).flatMap({ Int($0.dropFirst(6)) }) {
                     self?.dash?.showTabForTest(t)
                 }
@@ -1474,8 +1559,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         FSEventStreamStart(stream)
     }
 
-    @objc func openDashboard() {
+    @objc func openDashboard(_ project: String? = nil, worktree: String? = nil) {
         if dash == nil { dash = DashWindowController() }
+        dash?.focus = project.map { ($0, worktree) }
         dash?.reload(stats); dash?.show(); popover.performClose(nil)
     }
 
@@ -1528,6 +1614,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown { popover.performClose(nil) }
         else if let b = item.button { popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY) }
     }
+}
+
+if CommandLine.arguments.contains("--stdout") {  // headless check: print what compute() sees
+    let s = compute()
+    print("today=\(String(ISO8601DateFormatter().string(from: Date()).prefix(10)))")
+    print("cost=$\(String(format: "%.4f", s.total)) reqs=\(s.reqs)")
+    print("tokensIn=\(s.totalIn) tokensCached=\(s.totalCached) tokensOut=\(s.totalOut)")
+    print("savedCache=$\(String(format: "%.4f", s.cacheSaved)) keptPct=\(s.keptPct)")
+    _ = PriceBook.get()  // trigger background fetch
+    for _ in 0..<100 where PriceBook.prices.isEmpty { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    let s2 = compute()
+    print("after price fetch: savedCache=$\(String(format: "%.4f", s2.cacheSaved)) priceCount=\(PriceBook.prices.count)")
+    for mu in s2.models {
+        let p = PriceBook.prices[mu.name]
+        print("  model \(mu.name): cached=\(mu.use.cached) priceHit=\(p != nil)")
+    }
+    exit(0)
 }
 
 if CommandLine.arguments.contains("--selftest") {
