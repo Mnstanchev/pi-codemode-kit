@@ -5,7 +5,7 @@
 // @requires bash
 // ARGS: { days?: number (default 7), path?: string (override ledger path) }
 
-const path = ARGS.path || "~/.pi/openrouter-workspace-cost/usage.jsonl";
+const path = ARGS.path || process.env.HOME + "/.pi/openrouter-workspace-cost/usage.jsonl"; // tilde is NOT expanded inside python3 open()
 const days = ARGS.days || 7;
 const D = String(days);
 
