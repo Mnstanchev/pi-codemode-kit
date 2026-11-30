@@ -85,3 +85,22 @@ return {
   search_hits: search.status === "fulfilled" ? cut(search.value, 2500) : errOf(search),
   wall_ms: Date.now() - t0,
 };
+
+// Item 45: guard-exception expiry sweep — exceptions must not quietly become
+// permanent. Reads ~/.pi/agent/guard-exceptions.yml; expired entries surface
+// in the session-start return as renewal prompts.
+let expired = [];
+try {
+  // codemode sandbox has no fs — read via ctx_execute
+  const regRaw = await tools.ctx_execute({ language: "shell", code: `cat ~/.pi/agent/guard-exceptions.yml 2>/dev/null || true`, timeoutMs: 10000 });
+  const reg = String(regRaw);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const m of reg.matchAll(/- id: (\S+)[\s\S]*?expires: (\S+)/g)) {
+    if (m[2] < today) expired.push(`${m[1]} (expired ${m[2]})`);
+  }
+} catch {}
+if (expired.length) {
+  store("expired_exceptions", expired);
+  result.expired_exceptions = expired;
+  result.note = "guard exceptions expired — renew or drop via ruling before relying on them";
+}

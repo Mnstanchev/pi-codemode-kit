@@ -6,6 +6,12 @@
 // Tier 2 (ask): repo-level secrets (.env, *.pem, *.key) — user confirms in the UI.
 import { homedir } from "node:os";
 import { recordDecision, hasDecision, verifyChain } from "./decision-store.ts";
+
+// 2026-11-29 ruling (mt2-wh-chain autopsy): 17 identical denials in one worker
+// session — the deny text reaches the model but it kept retrying .env reads.
+// Track denials per session; from the 2nd on, additionally steer the model so
+// the lesson is delivered as an instruction, not just another error row.
+const denialCounts = new Map<string, number>();
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const BLOCK = [
@@ -50,10 +56,21 @@ export default function secretGuard(pi: ExtensionAPI): void {
         process.env.ORCA_DISPATCH_ID
       );
       if (fromScript || unattended) {
-        return {
-          block: true,
-          reason: "secret-guard: denied — repo secret files (.env/.pem/.key) are not readable in unattended sessions. Sanctioned pattern: the test suites use --env-file-if-exists=.env and tolerate a missing .env; for live-stack runs generate your own .env via event-bus/scripts/dev-setup.sh with COMPOSE_PROJECT=<isolated-name> on the Kiri docker context, with test env vars passed explicitly on the command line. Never read the live stack's .env.",
-        };
+        const sid2 = (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
+        const n = (denialCounts.get(sid2) ?? 0) + 1;
+        denialCounts.set(sid2, n);
+        const reason =
+          "secret-guard: denied — repo secret files (.env/.pem/.key) are not readable in unattended sessions. Sanctioned pattern: the test suites use --env-file-if-exists=.env and tolerate a missing .env; for live-stack runs generate your own .env via event-bus/scripts/dev-setup.sh with COMPOSE_PROJECT=<isolated-name> on the Kiri docker context, with test env vars passed explicitly on the command line. Never read the live stack's .env." +
+          (n >= 2 ? ` This is denial #${n} in this session. STOP attempting secret-file reads; switch to the sanctioned pattern immediately.` : "");
+        if (n >= 2 && unattended) {
+          try {
+            (ctx as { sendUserMessage?: (msg: string, opts?: unknown) => void }).sendUserMessage?.(
+              `GUARD STEER (secret-guard): you have now attempted a secret-file read ${n} times and every attempt is denied. Do NOT try .env/.pem/.key again. Use --env-file-if-exists=.env for test suites, or pass test env vars explicitly on the command line. Continue the task without secret reads.`,
+              { deliverAs: "steer" },
+            );
+          } catch { /* session may be shutting down */ }
+        }
+        return { block: true, reason };
       }
       // compaction-proofing: a decision made once in this session is durable
       // (hash-chained on disk) — never trust only what survives in model context.

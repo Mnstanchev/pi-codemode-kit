@@ -45,6 +45,19 @@ function savingsLedgerTotals(): { kept: number; cc: number } {
   return { kept, cc };
 }
 
+// oss-web health (2026-11-29): web_search/web_fetch now depend on two Kiri
+// loopback containers; show their state BEFORE a session needs them.
+async function webHealth(): Promise<string> {
+  let ok = 0;
+  for (const u of ["http://127.0.0.1:8080", "http://127.0.0.1:3002"]) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(600) });
+      if (r.status < 500) ok++;
+    } catch { /* down */ }
+  }
+  return `${ok}/2`;
+}
+
 async function buildLine(cwd: string): Promise<string> {
   const ws = wsKey(cwd);
   const rows = todayRows();
@@ -69,7 +82,8 @@ async function buildLine(cwd: string): Promise<string> {
   const models = mine ? [...mine.models].slice(0, 1).join(",") : "";
   const wtNote = wts > 1 ? ` · ${wts} worktrees` : "";
   const modelNote = models ? ` · ${models}` : "";
-  return `⚡ ${ws}${wtNote}${modelNote} · today $${total.toFixed(2)} · saved ≈$${savedCache.toFixed(2)} cache · ${keptPct}% ctx kept out`;
+  const web = await webHealth();
+  return `⚡ ${ws}${wtNote}${modelNote} · today $${total.toFixed(2)} · saved ≈$${savedCache.toFixed(2)} cache · ${keptPct}% ctx kept out · web ${web}`;
 }
 
 export default function orcaDashboardStatus(pi: ExtensionAPI): void {
