@@ -397,6 +397,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         try {
           appendFileSync(LEDGER, `${JSON.stringify({
             ts: new Date().toISOString(), runner: params.name,
+            sessionId, // join key for code-mode-doctor billed-cost attribution
             scriptChars: src.length, childCalls, childChars, outputChars,
             keptOutChars: Math.max(childChars - outputChars, 0), isError: false,
             redactions,
