@@ -5,20 +5,21 @@
 // @requires bash
 // ARGS: { days?: number (default 7), path?: string (override ledger path) }
 
-const path = ARGS.path || process.env.HOME + "/.pi/openrouter-workspace-cost/usage.jsonl"; // tilde is NOT expanded inside python3 open()
+// QuickJS-safe: no bare `process` (undefined in the sandbox); python expanduser anchors the tilde instead
+const path = ARGS.path || "~/.pi/openrouter-workspace-cost/usage.jsonl";
 const days = ARGS.days || 7;
 const D = String(days);
 
 const py = [
-  "import json, collections, datetime",
-  "rows=[json.loads(l) for l in open('" + path + "') if l.strip()]",
+  "import json, collections, datetime, os",
+  "rows=[json.loads(l) for l in open(os.path.expanduser('" + path + "')) if l.strip()]",
   "cut=datetime.datetime.utcnow()-datetime.timedelta(days=" + D + ")",
   "win=[r for r in rows if datetime.datetime.fromisoformat(r['timestamp'].replace('Z','+00:00')).replace(tzinfo=None)>=cut]",
   "synthetic=[r for r in win if sum(r.get('tokens',{}).values())==0]",
   "win=[r for r in win if sum(r.get('tokens',{}).values())>0]",
   "if synthetic: print('EXCLUDED synthetic rows (zero tokens): %d' % len(synthetic))",
   "if not win:",
-  "    print('NO DATA for last " + D + " days'); raise SystemExit",
+  "    print('NO DATA for last " + D + " days at '+os.path.expanduser('" + path + "')); raise SystemExit",
   "total=sum(r['costUsd'] for r in win)",
   "byday=collections.defaultdict(float)",
   "for r in win: byday[r['timestamp'][:10]]+=r['costUsd']",
