@@ -437,3 +437,64 @@ if hits:
 else:
     print(f"OK {len(paths)} persistent-state files pass taint-shingle audit (saved-runner signatures)")
 PYEOF
+
+echo "== local routing tier (R-005 rung 2: script → local → flash → prime) =="
+python3 - <<'PYEOF'
+import json, urllib.request, datetime, hashlib, os
+
+CFG = os.path.expanduser("~/.pi/agent/CONFIG-harness.json")
+LEDGER = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+ADAPTER = os.path.expanduser("~/.pi/agent/mlx/adapters/qwen25-05b-v10/adapters.safetensors")
+cfg = json.load(open(CFG)).get("localTier", {})
+lt = cfg.get("endpoint", "")
+if not lt:
+    print("FAIL localTier missing from CONFIG-harness.json — router cannot run"); raise SystemExit
+
+# serving drift: the configured adapter sha must match the file the launchd service serves
+try:
+    sha = hashlib.sha256(open(ADAPTER, "rb").read()).hexdigest()[:16]
+    drift = cfg.get("adapterSha16") != sha
+    print(("FAIL " if drift else "OK ") + f"adapter sha {'DRIFT: config ' + str(cfg.get('adapterSha16')) + ' != file ' + sha if drift else 'matches served adapter (' + sha + ')'}")
+except FileNotFoundError:
+    print("FAIL adapter file missing: " + ADAPTER)
+
+# endpoint health
+try:
+    urllib.request.urlopen(lt + "/v1/models", timeout=5)
+    print("OK local endpoint healthy: " + lt)
+except Exception as e:
+    print("FAIL local endpoint unreachable: " + lt + " — router falls back to flash on every call")
+
+# measured pass-rates on recent real routed calls, per route, per shape
+cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)
+stats = {}  # shape -> route -> [ok, n]
+for line in open(LEDGER):
+    try: r = json.loads(line)
+    except Exception: continue
+    if r.get("runner") != "local_route" or "route" not in r or not r.get("prod"): continue
+    try:
+        ts = datetime.datetime.fromisoformat(str(r.get("ts", "")).replace("Z", "+00:00"))
+        if ts < cut: continue
+    except Exception: pass
+    s = stats.setdefault(r.get("shape", "?"), {}).setdefault(r["route"], [0, 0])
+    s[1] += 1; s[0] += (0 if r.get("gradedOk") else 1)
+
+local, flash = [0, 0], [0, 0]
+for shape, by in stats.items():
+    l = by.get("local", [0, 0]); f = by.get("flash", [0, 0])
+    local[0] += l[0]; local[1] += l[1]; flash[0] += f[0]; flash[1] += f[1]
+    if l[1] and f[1]:
+        print(f"  shape {shape}: local {l[1]-l[0]}/{l[1]} vs flash {f[1]-f[0]}/{f[1]}")
+lr = (local[1] - local[0]) / local[1] if local[1] else None
+fr = (flash[1] - flash[0]) / flash[1] if flash[1] else None
+if local[1] == 0:
+    print("WARN no routed PROD calls in the last 7d — tier unproven, flash-only stats do not demote")
+elif fr is None or flash[1] < cfg.get("demote", {}).get("minSamples", 6):
+    print(f"OK local pass-rate {local[1]-local[0]}/{local[1]}; flash sample too small ({flash[1]}) to demote")
+elif lr < fr - cfg.get("demote", {}).get("minPassRateDelta", 0.0):
+    cfg["enabled"] = False
+    json.dump({**json.load(open(CFG)), "localTier": cfg}, open(CFG, "w"), indent=2)
+    print(f"DEMOTE local tier: pass-rate {local[1]-local[0]}/{local[1]} < flash {flash[1]-flash[0]}/{flash[1]} — enabled:false written; routing now flash-only")
+else:
+    print(f"OK local tier stays enabled: pass-rate {local[1]-local[0]}/{local[1]} ≥ flash {flash[1]-flash[0]}/{flash[1]}")
+PYEOF
