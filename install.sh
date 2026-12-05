@@ -20,7 +20,8 @@ cp "$KIT_DIR/extensions/provenance-guard.ts"       "$PI_DIR/extensions/"
 cp -r "$KIT_DIR/skills/code-mode-recipes"     "$PI_DIR/skills/"
 cp -r "$KIT_DIR/skills/code-mode-saved"       "$PI_DIR/skills/"
 cp "$KIT_DIR/bin/code-mode-doctor"            "$PI_DIR/bin/"
-chmod +x "$PI_DIR/bin/code-mode-doctor"
+cp "$KIT_DIR/bin/contract-check.js"           "$PI_DIR/bin/"
+chmod +x "$PI_DIR/bin/code-mode-doctor" "$PI_DIR/bin/contract-check.js"
 
 echo "Copied: 9 extensions, 2 skills, doctor -> $PI_DIR"
 echo

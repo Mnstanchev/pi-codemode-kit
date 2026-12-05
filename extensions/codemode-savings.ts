@@ -38,6 +38,7 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
     sessionId?: string;
     toolCallId?: string;
     hash?: string;
+    startedAt?: number;
   };
   const scripts = new Map<string, Pending>();
 
@@ -59,6 +60,7 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
           try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.(); } catch { return undefined; }
         })(),
         toolCallId: String(id),
+        startedAt: Date.now(),
         hash: scriptHash(input.code ?? e.input),
       });
     } catch { /* never block */ }
@@ -77,13 +79,14 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
       const name = e.toolName;
       if (name !== "codemode") return;
       const id = String(e.toolCallId ?? "");
-      const s = scripts.get(id);
+    const s = scripts.get(id);
       scripts.delete(id);
       if (!s) return;
       const outputChars = JSON.stringify(e.content ?? "").length;
       const keptOutChars = Math.max(s.childChars - outputChars, 0);
       safeAppend({
         ts: new Date().toISOString(),
+        wallMs: s.startedAt ? Date.now() - s.startedAt : undefined,
         scriptChars: s.scriptChars,
         childCalls: s.childCalls,
         childChars: s.childChars,

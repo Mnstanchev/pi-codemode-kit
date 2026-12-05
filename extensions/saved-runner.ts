@@ -169,6 +169,13 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const rawSrc = readFileSync(file, "utf8");
         const optRaw = rawSrc.match(/@options:?\s*(\{[^}]*\})/);
         const scriptBudgetMs = (() => { try { return Math.min(Math.max(Number(JSON.parse(optRaw?.[1] ?? "{}").timeout_ms) || 0, 0), 600_000); } catch { return 0; } })();
+        // P3.5 out-of-band held-turn enforcement: the in-band guard (openrouter-workspace-cost)
+        // can be absent (headless, extensions disabled). The RUNNER owns the wall
+        // clock — a script that would hold the turn >120s without HELD_TURN_ALLOW is
+        // denied here, no matter what the model turn believes.
+        if (scriptBudgetMs > 120_000 && process.env.HELD_TURN_ALLOW !== "1") {
+          return { content: [{ type: "text", text: `Runner-held-turn deny (P3.5): "${params.name}" declares timeout_ms=${scriptBudgetMs} (>120s). Launch the job detached (nohup + marker file), END the turn, then ONE saved script polls the marker — or set HELD_TURN_ALLOW=1 for a justified long wait.` }], details: {}, isError: true };
+        }
         let src = rawSrc.replace(/^\/\/\s*@options:.*\n/m, "");
         // typed params: "// @param name (required|optional): description"
         const paramRe = /^\/\/\s*@param\s+([\w]+)\s+\((required|optional)\)\s*:\s*(.+)$/gm;

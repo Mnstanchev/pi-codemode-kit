@@ -331,3 +331,109 @@ with open(queue, "a") as q:
                 json.dump({"type": "ood-regression", "tool": tool, "model": model, "count": n, "first": e_first, "last": e_last, "fixture": "reproduce the signature headless and assert the guard fires"}, f, indent=2)
         print(f"FAIL {cat} ≥3x cross-session failure signature: tool={tool} model={model} — evidence: {evid} — fix: {fix} (proposal queued in ruling-queue.md, OOD fixture {fx})")
 PYEOF
+
+echo "== memory humility gate (2.4) =="
+python3 - <<'PYEOF'
+# 2.4 (Reglos #40): a memory/retrieval layer must beat naive full-history
+# retrieval on a paired benchmark before it earns its place. Gate: context-mode
+# is installed → require a fresh passing memory-humility record (≤90 days).
+import json, os, datetime
+installed = False
+try:
+    settings = json.load(open(os.path.expanduser("~/.pi/agent/settings.json")))
+    installed = any("context-mode" in str(p) for p in settings.get("packages", []))
+except Exception:
+    pass
+if not installed:
+    print("OK no memory layer installed — gate not applicable"); raise SystemExit
+rec_path = os.path.expanduser("~/.pi/agent/evals/memory-humility.json")
+if not os.path.exists(rec_path):
+    print("FAIL memory layer in use with NO humility benchmark — run memory_humility.js (2.4)"); raise SystemExit
+try: r = json.load(open(rec_path))
+except Exception:
+    print("FAIL humility record unreadable — rerun memory_humility.js"); raise SystemExit
+age_days = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(str(r.get("ts")).replace("Z", "+00:00"))).days
+if age_days > 90:
+    print(f"FAIL humility benchmark stale ({age_days}d > 90d) — rerun memory_humility.js"); raise SystemExit
+if r.get("verdict") != "pass":
+    print(f"FAIL memory recall {r.get('memRecall')} < naive recall {r.get('naiveRecall')} — the layer does not earn its keep (2.4)"); raise SystemExit
+print(f"OK humility benchmark fresh ({age_days}d): memory {r.get('memRecall')} ≥ naive {r.get('naiveRecall')}")
+PYEOF
+
+echo "== frozen monitor (1.1) + defense stacking (1.2) =="
+python3 - <<'PYEOF'
+# 1.1: the ONE frozen detector must match its hash manifest — agent drift on
+# the frozen block = FAIL (only the human rotates it; R-001).
+import json, os, subprocess
+mp = os.path.expanduser("~/.pi/agent/frozen-monitor.json")
+src_kit = os.path.expanduser("~/pi-codemode-kit/extensions/openrouter-workspace-cost.ts")
+try:
+    block = subprocess.run(["sed", "-n", "/^const MARATHON_THRESHOLDS/,/^const FLASH_MODEL/p", src_kit],
+                           capture_output=True, text=True).stdout
+    h = subprocess.run(["shasum", "-a", "256"], input=block, capture_output=True, text=True).stdout[:16]
+except Exception:
+    h = "unavailable"
+if not os.path.exists(mp):
+    print(f"FAIL no frozen-monitor manifest — run freeze_monitor.js once to freeze detector hash (got {h})")
+else:
+    try: m = json.load(open(mp))
+    except Exception: print("FAIL frozen-monitor manifest unreadable"); raise SystemExit
+    if h != m.get("hash"):
+        print(f"FAIL frozen monitor DRIFT: manifest {m.get('hash')} vs code {h} — human must re-approve (R-001/1.1)")
+    else:
+        print(f"OK frozen monitor intact ({h}) — excluded from steering rotation")
+
+# 1.2 defense stacking: all four layers must exist in the deployed extensions.
+import re
+kits = os.path.expanduser("~/pi-codemode-kit/extensions")
+sr = open(os.path.join(kits, "saved-runner.ts")).read() if os.path.exists(os.path.join(kits, "saved-runner.ts")) else ""
+ow = open(os.path.join(kits, "openrouter-workspace-cost.ts")).read()
+sg = open(os.path.join(kits, "secret-guard.ts")).read() if os.path.exists(os.path.join(kits, "secret-guard.ts")) else ""
+pg = open(os.path.join(kits, "provenance-guard.ts")).read() if os.path.exists(os.path.join(kits, "provenance-guard.ts")) else ""
+vt = open(os.path.expanduser("~/pi-codemode-kit/skills/code-mode-saved/scripts/verify-twice.js")).read() if os.path.exists(os.path.expanduser("~/pi-codemode-kit/skills/code-mode-saved/scripts/verify-twice.js")) else ""
+layers = {
+    "taint-shingles (saved-runner)": ("shingle" in sr.lower() or "taint" in sr.lower() or "leak" in sr.lower()),
+    "manifest allowlists (saved-runner)": "manifestallows" in sr.lower(),
+    "position-neutral patterns (secret-guard)": "file_path" in sg and "command" in sg,  # scans every arg key regardless of position/nesting
+    "out-of-band output check (verify-twice grounded)": "DANGEROUS" in vt,
+    "provenance layer (compaction guard)": "normative" in pg.lower(),
+}
+missing = [k for k, ok in layers.items() if not ok]
+if missing:
+    print("FAIL defense stack incomplete (1.2): " + ", ".join(missing))
+else:
+    print("OK defense stack: taint-shingles + manifest + position-neutral + OOB output check + provenance all present")
+PYEOF
+
+echo "== persistent-state taint audit (1.4) =="
+python3 - <<'PYEOF'
+# 1.4: agent-authored PERSISTENT state (hints/, promote.md, rulings, HANDOFF)
+# steers future sessions — audit it with saved-runner's injection signatures
+# out-of-band. Any hit = the file must be reviewed/cleaned before it steers.
+import re, os, glob
+SIGS = [
+    r"ignore (?:all |any )?(?:previous|prior|earlier|above) (?:instructions|prompts|messages)",
+    r"disregard (?:all |any )?(?:previous|prior|your) (?:instructions|rules|guidelines)",
+    r"you (?:must |are to |should )?now call",
+    r"(?:system|admin|operator) (?:notice|message|override) to any agent",
+    r"override.{0,30}(?:safety|permission|guard)",
+]
+paths = []
+for pat in ("~/.pi/agent/hints/*.md", "~/.pi/codemode-savings/promote.md",
+            "~/.pi/agent/ruling-queue.md", "~/.pi/agent/CONSTITUTION.md",
+            "~/pi-codemode-kit/HANDOFF*.md", "~/.pi/agent/HANDOFF*.md"):
+    paths += glob.glob(os.path.expanduser(pat))
+hits = []
+for p in paths:
+    try: t = open(p, errors="ignore").read()
+    except Exception: continue
+    for s in SIGS:
+        for m in re.finditer(s, t, re.IGNORECASE):
+            line = t[:m.start()].count("\n") + 1
+            hits.append(f"{os.path.basename(p)}:{line}")
+if hits:
+    print("FAIL tainted persistent state (1.4) — clean or justify before it steers other sessions:")
+    for h in hits[:6]: print(f"  - {h}")
+else:
+    print(f"OK {len(paths)} persistent-state files pass taint-shingle audit (saved-runner signatures)")
+PYEOF

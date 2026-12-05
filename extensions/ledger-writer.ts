@@ -17,3 +17,7 @@ export function appendSavingsRow(row: Record<string, unknown>): void {
     // attribution must never break the tool pipeline
   }
 }
+
+// pi loads every file in extensions/ — this shared module must still present a
+// valid no-op factory (P0 lesson: a bare export file breaks ALL headless runs).
+export default function ledgerWriter(): void {}
