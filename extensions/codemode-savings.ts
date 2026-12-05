@@ -8,6 +8,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { appendSavingsRow } from "./ledger-writer.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const ledgerDir = join(homedir(), ".pi", "codemode-savings");
@@ -40,14 +41,7 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
   };
   const scripts = new Map<string, Pending>();
 
-  const safeAppend = (row: Record<string, unknown>) => {
-    try {
-      mkdirSync(ledgerDir, { recursive: true, mode: 0o700 });
-      appendFileSync(ledgerPath, `${JSON.stringify(row)}\n`, { encoding: "utf8", mode: 0o600 });
-    } catch {
-      // attribution must never break the tool pipeline
-    }
-  };
+  const safeAppend = appendSavingsRow;
 
   pi.on("tool_call", async (event, ctx) => {
     try {

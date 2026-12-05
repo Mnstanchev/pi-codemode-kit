@@ -3,9 +3,12 @@
 // from VERIFICATION.md sources: the version on origin/master (post-merge) and
 // any extra paths passed (e.g. an active worktree's file). Prints each as a
 // candidate rule and APPENDS unique entries to ~/.pi/agent/ruling-queue.md so
-// the session-close ritual cannot forget them. Run at merge time, before
-// commit; the close ritual reads the queue and promotes each line into a
-// guard, saved script, or one-line rule — or explicitly discards it.
+// the session-close ritual cannot forget them. v2.1 (constitution layer):
+// candidates are ALSO appended as `status: proposed` amendments to
+// ~/.pi/agent/CONSTITUTION.md — the queue is a pointer, the constitution is
+// the source of truth. Run at merge time, before commit; the close ritual
+// reads the queue and promotes each line into a constitution rule (human
+// approves), a guard, a saved script, or an explicit discard.
 // ARGS: { repo?: "<local repo path>" (default pwd), paths?: ["<VERIFICATION.md>", ...] }
 // @tools: ctx_execute (shell)
 const shell = (cmd) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: 30000 });
@@ -47,9 +50,13 @@ async function run() {
     const stamp = new Date().toISOString().slice(0, 10);
     const block = `\n## ${stamp} (${repo.split("/").pop()})\n` + fresh.map((c) => `- ${c}`).join("\n") + "\n";
     await shell(`cat >> ${q(queue)} <<'QEOF'${block}QEOF`);
+    // v2.1: amend the CONSTITUTION as proposed rules (origin stamped, human approves).
+    const constMd = `${(await shell(`echo $HOME`)).trim()}/.pi/agent/CONSTITUTION.md`;
+    const amendments = fresh.map((c) => `- origin: ${stamp} ${repo.split("/").pop()} · scope: pending ruling · test-fixture: none · ttl: none · status: proposed\n- proposal: ${c.replace(/\|/g, "\u2502").slice(0, 400)}`).join("\n");
+    await shell(`cat >> ${q(constMd)} <<'CEOF'\n\n## Proposed (awaiting ruling) — ${stamp}\n${amendments}\nCEOF`);
   }
   return [
-    `ruling_sweep: ${cands.length} deviations found, ${fresh.length} NEW → queued in ruling-queue.md`,
+    `ruling_sweep: ${cands.length} deviations found, ${fresh.length} NEW → queued in ruling-queue.md + proposed in CONSTITUTION.md`,
     ...uniq.slice(0, 10).map((c) => "  • " + c.slice(0, 140)),
     fresh.length < uniq.length ? `  (${uniq.length - fresh.length} already queued)` : "",
     "PROMOTE each before commit: guard line | saved script | spec rule — or discard explicitly.",

@@ -35,7 +35,7 @@ const DEFAULT_TOOL_BUDGET = 200;
 // Scripts WITHOUT a manifest run in audit mode (allowed, flagged by the doctor).
 // Set CODEMODE_MANIFEST=off to disable enforcement entirely.
 
-interface ManifestRule { exact?: string; namespace?: string; level: string }
+interface ManifestRule { exact?: string; namespace?: string; level?: string }
 
 function parseManifest(src: string): ManifestRule[] | null {
   const lines = [...src.matchAll(/^\/\/\s*@requires\s+(.+)$/gm)].map((m) => m[1]);
