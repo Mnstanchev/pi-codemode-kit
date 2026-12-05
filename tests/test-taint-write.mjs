@@ -3,7 +3,7 @@
 // out-of-band error naming the shingle hit.
 // Run: node --experimental-strip-types tests/test-taint-write.mjs
 import assert from "node:assert";
-import { createTaintRegistry } from "../extensions/taint-guard.ts";
+import { createTaintRegistry } from "../extensions/lib/taint-guard.ts";
 
 const guard = createTaintRegistry();
 

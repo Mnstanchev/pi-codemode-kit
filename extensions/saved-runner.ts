@@ -12,7 +12,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { recordDecision, hasDecision, verifyChain } from "./decision-store.ts";
-import { createTaintRegistry } from "./taint-guard.ts";
+import { createTaintRegistry } from "./lib/taint-guard.ts";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
