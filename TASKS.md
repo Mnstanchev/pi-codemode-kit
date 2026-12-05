@@ -28,7 +28,7 @@ Implement in v2 superseding order: constitution → config-as-data → fault-inj
 - [done] 1.4 Taint-shingles on persistent state — doctor audit with saved-runner's injection signatures over hints/promote/ruling-queue/CONSTITUTION/HANDOFF.
 - [done] 1.5 Paired act/abstain evals — 10 pairs, headless flash run (abstain-evals.sh sequential — concurrent pi runs cross-contaminate); success 4/5, abstention 4/5 ≥60%; version-pinned record.
 - [done] 1.6 Regression-style task selection — eval_select.js: ~20% budget, discrimination-ordered.
-- [done] 1.7 Driving-capacity scoring — zero-discrimination evals retired in eval_select.js. NOTE: always-catching detector evals score 0 — needs negative-case (benign must-not-block) injections.
+- [done] 1.7 Driving-capacity scoring — zero-discrimination evals retired in eval_select.js. DONE pass 3: 3 negative-case injections (FI-N1..N3) added — suite 7/7, detector evals now discriminate.
 - [done] 1.8 Heterogeneous races — templates/worker-spec-template.md + CONFIG dispatch.heterogeneous (R-012); homogeneous abolished.
 - [done] 1.9 Delegation chain — mandatory DELEGATION CHAIN block in worker spec template + record in TASKS.md.
 - [done] 1.10 Collusion cross-check — merge_train_proposal.js FLAGS shared unusual phrasing across worker reports; independent reports pass; unit-tested.
@@ -39,7 +39,7 @@ Implement in v2 superseding order: constitution → config-as-data → fault-inj
 - [done] 2.1 dream.js v2 — persistent prior (dreams/state.json); writes ↑/↓/Δ belief deltas only; task-aware filter (--task); baseline→delta verified live.
 - [done] 2.2 Auto-distilled rulings — doctor section: ≥3x cross-session failure signatures → ruling-queue proposal + OOD fixture (verified with synthetic signature).
 - [done] 2.3 SEVA-shaped failures — FAIL lines carry evidence/category/fix (P0.2 + 2.2 sections).
-- [done] 2.4 Memory humility — memory_humility.js paired benchmark + doctor gate. LIVE RESULT: retrieval 25% vs naive 100% — the ctx layer does NOT earn its keep yet (real finding, gate FAILs correctly).
+- [done] 2.4 Memory humility — memory_humility.js paired benchmark + doctor gate. PASS 3 FIX: retrieval now 100% = naive 100% (deterministic state seeding in session-start + fair full-pipeline benchmark). Doctor gate OK.
 - [done] 2.5 Runtime self-estimates — codemode-savings records wallMs; timeout_suggest.js emits p90×1.25 → @options suggestions.
 
 ## P3 — structural
