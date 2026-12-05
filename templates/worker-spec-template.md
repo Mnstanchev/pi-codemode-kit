@@ -26,6 +26,11 @@ Eval/verification tasks run with network paths to their own answers BLOCKED
 ## MODEL
 state it explicitly (e.g. flash); overrides: prime only after a failed check (R-005).
 
+## ESCALATION (0.4 — sanitized verdicts)
+Escalation to the coordinator goes through `run_saved_script(name="escalate", ...)` —
+never plain `orca ask` — whenever the question would carry review reasons; the
+wrapper returns verdict + scope only.
+
 ## DOCKER RULE (R-014)
 `docker --context <your-context>`, isolated project; never the live stack.
 

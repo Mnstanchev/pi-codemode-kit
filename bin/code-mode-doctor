@@ -307,6 +307,48 @@ else:
     print("OK all runs pinned to one model version")
 PYEOF
 
+echo "== race composition (1.8 / R-012) =="
+# R-012: races must be 1 prime + N flash, never all-homogeneous. Built-in
+# enforcement was missing entirely — this check reads `orca worktree ps --json`
+# and counts open workers per repo/workspace. ps does not expose per-agent
+# models, so homogeneity is judged on tier hints (model names in prompts/
+# previews/status lines); where no hint exists the check warns it is
+# unverifiable rather than passing silently.
+python3 - <<'PYEOF'
+import json, re, subprocess
+try:
+    out = subprocess.run(["orca", "worktree", "ps", "--json"], capture_output=True, text=True, timeout=60).stdout
+    d = json.loads(out)
+except Exception as e:
+    print(f"FAIL race composition unverifiable: orca worktree ps --json failed ({str(e)[:60]}) — R-012 unchecked")
+    raise SystemExit
+flaws = checked = 0
+for w in d.get("result", {}).get("worktrees", []):
+    agents = w.get("agents") or []
+    if len(agents) < 2:
+        continue
+    checked += 1
+    repo, name = w.get("repo", "?"), w.get("displayName", "?")
+    tiers = set()
+    for a in agents:
+        blob = " ".join(str(a.get(k, "")) for k in ("prompt", "conversationName", "preview", "lastAssistantMessage"))
+        m = re.search(r"\b(gpt-[\w.\-]*|claude-[\w.\-]*|glm-[\w.\-]*|kimi-[\w.\-]*|deepseek-[\w.\-]*|prime|flash)\b", blob, re.I)
+        tiers.add(m.group(0).lower() if m else "unknown")
+    if "unknown" in tiers and len(tiers) <= 2:
+        print(f"WARN [{repo}/{name}] composition unverifiable ({len(agents)} workers, no model hints in ps) — category: R-012 enforcement gap, fix: confirm the fleet is 1 prime + N flash before relying on it")
+        flaws += 1
+    elif len(tiers) == 1:
+        t = next(iter(tiers))
+        print(f"FAIL [{repo}/{name}] all-homogeneous race: {len(agents)} workers, only tier hint '{t}' — category: R-012 violation, evidence: single tier across fleet, fix: restart the race as 1 prime + N flash")
+        flaws += 1
+    else:
+        print(f"OK [{repo}/{name}]: {len(agents)} workers, tier hints {sorted(tiers)} — heterogeneous (R-012)")
+if checked == 0:
+    print("OK no multi-worker fleets running right now (R-012 trivially satisfied)")
+elif flaws == 0:
+    print(f"OK {checked} fleet(s) checked: none all-homogeneous (R-012)")
+PYEOF
+
 echo "== constitution projection check (v2.1) =="
 python3 - <<'PYEOF'
 # v2.1: AGENTS.md is a taste-only projection — rules enforced in code/config

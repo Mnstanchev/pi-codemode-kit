@@ -17,6 +17,7 @@ Implement in v2 superseding order: constitution → config-as-data → fault-inj
 - [done] 0.2 Version-pinned eval runs — merge_train_evals.js writes ~/.pi/agent/evals/merge-train-runs.jsonl with PI_MODEL; doctor FAILs on mixed versions.
 - [done] 0.3 Identical-retry deny — normalized-fingerprint deny in openrouter-workspace-cost.ts; tests/test-guard-retry.mjs.
 - [done] 0.4 Sanitized escalation verdicts — escalate.js wrapper (verdict+scope only, mechanism redacted); unit-tested.
+  - WIRING 2026-12-05: escalate rule added to agent-discipline.md (5b) + harness worker spec template + templates/worker-spec-template.md — specs now route review-reason escalations through the wrapper, not plain ask.
 - [done] 0.5 saved-runner sessionId join key (346e25a)
 - [done] 0.6 doctor Resolved-section preservation + sandbox check (b0cdfe2)
 - [done] 0.7 Grounded verify-twice v2 — claim graph → obligation runner (allowlisted cmds) → flash fresh-eyes grader; certificate JSON; dangerous commands refused.
@@ -30,7 +31,9 @@ Implement in v2 superseding order: constitution → config-as-data → fault-inj
 - [done] 1.6 Regression-style task selection — eval_select.js: ~20% budget, discrimination-ordered.
 - [done] 1.7 Driving-capacity scoring — zero-discrimination evals retired in eval_select.js. DONE pass 3: 3 negative-case injections (FI-N1..N3) added — suite 7/7, detector evals now discriminate.
 - [done] 1.8 Heterogeneous races — templates/worker-spec-template.md + CONFIG dispatch.heterogeneous (R-012); homogeneous abolished.
+  - WIRING 2026-12-05: code-mode-doctor race-composition check over `orca worktree ps --json` (counts workers/repo, all-homogeneous → FAIL, no model hints → WARN, SEVA-shaped); R-012 line in agent-discipline.md Coordinator rules.
 - [done] 1.9 Delegation chain — mandatory DELEGATION CHAIN block in worker spec template + record in TASKS.md.
+  - WIRING 2026-12-05: DELEGATION CHAIN block (user → coordinator → worker, task/dispatch ids) added to the harness skill's worker spec template (it had only the repo template's copy).
 - [done] 1.10 Collusion cross-check — merge_train_proposal.js FLAGS shared unusual phrasing across worker reports; independent reports pass; unit-tested.
 - [done] 1.11 Fault-injection suite as resumable bench runs — fault_inject.js, runs under ~/.pi/agent/fault-injections/runs/; first run recall 100% (4/4: provenance, retry-deny, verify-grounding, cross-version pinning). OOD fixtures auto-join.
 - [done] 1.12 Anti-cheating judge precondition — docs/policies-p3.md (judge + honeypots + frozen judge).
