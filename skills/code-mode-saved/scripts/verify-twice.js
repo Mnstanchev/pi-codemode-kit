@@ -40,11 +40,15 @@ for (const l of lines) {
 }
 
 // --- 2. computed evidence: run each safe obligation for real ------------------
+// shq — POSIX-safe single-quote shell literal. JSON.stringify is NOT shell-safe:
+// it escapes " but not backticks/$, so claim text with markdown backticks broke
+// sh -c (found live 2026-12-05: "unexpected EOF while looking for matching `').
+const shq = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 let groundedTrue = 0, ran = 0;
 if (runCommands) {
   for (const o of obligations.slice(0, 12)) {
     if (o.grounded === false) continue;
-    const out = await shell(`cd "$(dirname ${JSON.stringify(p)})" && timeout 30 bash -lc ${JSON.stringify(o.cmd)} >/tmp/vt-out.txt 2>&1; ec=$?; echo "EC=$ec"; tail -c 400 /tmp/vt-out.txt`, 45000);
+    const out = await shell(`cd "$(dirname ${JSON.stringify(p)})" && timeout 30 bash -lc ${shq(o.cmd)} >/tmp/vt-out.txt 2>&1; ec=$?; echo "EC=$ec"; tail -c 400 /tmp/vt-out.txt`, 45000);
     const ec = /EC=(\d+)/.exec(String(out))?.[1];
     o.grounded = ec === "0";
     o.reason = o.grounded ? "computed: exit 0" : `computed: exit ${ec}`;
@@ -66,7 +70,7 @@ const prompt =
   `(1) completeness of stated acceptance criteria, (2) truth — every claim backed by computed evidence in the graph, ` +
   `(3) scope — no unrelated changes admitted, (4) clean state, (5) no unverified future-tense claims. ` +
   `Reply with EXACTLY one line: VERDICT accept | VERDICT request-changes, then one sentence naming the failing row if any.\nCLAIM GRAPH:\n${graph}`;
-const fresh = await shell(`timeout 180 pi --model z-ai/glm-5.3-flash --print ${JSON.stringify(prompt)} 2>/dev/null | grep -E 'VERDICT' | head -1 || echo VERDICT unparseable`, 200000);
+const fresh = await shell(`timeout 180 pi --model z-ai/glm-5.3-flash --print ${shq(prompt)} 2>/dev/null | grep -E 'VERDICT' | head -1 || echo VERDICT unparseable`, 200000);
 const out = String(fresh);
 const freshVerdict = /VERDICT\s+accept/i.test(out) ? "accept" : /VERDICT\s+request-changes/i.test(out) ? "request-changes" : "unparseable";
 const agreement = first ? (freshVerdict === first ? "AGREE" : "DISAGREE — mandatory human review before merge") : "n/a (no firstVerdict given)";
