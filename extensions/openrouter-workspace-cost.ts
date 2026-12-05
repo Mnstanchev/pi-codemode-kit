@@ -1,6 +1,6 @@
 // Global OpenRouter workspace-cost attribution for Pi.
 // Records only completed OpenRouter model responses; no prompts, credentials, or tool data.
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { recordDecision } from "./decision-store.ts";
 import { homedir } from "node:os";
@@ -34,29 +34,41 @@ function append(row: Record<string, unknown>) {
 // whole history as cache-read on every request — the dominant cost (90% of
 // spend on 2026-11-26..28). Warn once per threshold so the agent (or user)
 // stops, compacts, or hands off instead of churning.
-const MARATHON_THRESHOLDS = [
-  { requests: 150, costUsd: 2.0, level: "warning" as const },
-  { requests: 300, costUsd: 5.0, level: "warning" as const },
+// Config-as-data (PLAN-self-calibrating.md v2.2): guard thresholds, model
+// tiers and policies live in CONFIG-harness.json with provenance; guard change
+// = reviewable config diff. Missing file = embedded defaults below (the guard
+// must still boot if config is absent).
+type Threshold = { requests: number; costUsd: number; level?: string };
+type HarnessConfig = {
+  cost?: { marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
+  identicalRetry?: { enabled?: boolean };
+  ladder?: { rawCallLimit?: number };
+};
+let CFG: HarnessConfig = {};
+try { CFG = JSON.parse(readFileSync(join(homedir(), ".pi", "agent", "CONFIG-harness.json"), "utf8")) as HarnessConfig; } catch { /* missing config = defaults */ }
+const MARATHON_THRESHOLDS: Threshold[] = CFG.cost?.marathon ?? [
+  { requests: 150, costUsd: 2.0 },
+  { requests: 300, costUsd: 5.0 },
 ];
 // Tighter caps for unattended Orca sessions (workers/coordinators): no human
 // will read a toast, so the guard must act. Fires the steering injection below.
-const UNATTENDED_THRESHOLDS = [
-  { requests: 100, costUsd: 1.5, level: "warning" as const },
-  { requests: 200, costUsd: 3.0, level: "warning" as const },
+const UNATTENDED_THRESHOLDS: Threshold[] = CFG.cost?.unattended ?? [
+  { requests: 100, costUsd: 1.5 },
+  { requests: 200, costUsd: 3.0 },
 ];
 // Prime is 11x flash — a session that keeps burning prime past this cost has
 // almost certainly mis-selected the model tier. In unattended sessions the
 // guard ACTS: switches the session to the flash tier on OpenRouter (pi.setModel)
 // and steers the model. OpenRouter ids: z-ai/glm-5.3-flash (default cheap tier).
 // PRIME_GUARD_WARN_USD overrides the threshold — acceptance tests only.
-const PRIME_COST_WARN = Number(process.env.PRIME_GUARD_WARN_USD) || 1.0;
+const PRIME_COST_WARN = Number(process.env.PRIME_GUARD_WARN_USD) || CFG.cost?.primeWarnUsd || 1.0;
 const PRIME_MODELS = /prime|opus|claude-4-1|gpt-5/;
-const FLASH_MODEL = { provider: "openrouter", id: "z-ai/glm-5.3-flash" };
+const FLASH_MODEL = CFG.cost?.flashModel ?? { provider: "openrouter", id: "z-ai/glm-5.3-flash" };
 // Model-aware marathon caps: flash can run long (cheap), premium tiers stop
 // much earlier. Cost thresholds are the same ordering; requests scaled by tier.
-const PREMIUM_UNATTENDED_THRESHOLDS = [
-  { requests: 60, costUsd: 0.75, level: "warning" as const },
-  { requests: 120, costUsd: 1.5, level: "warning" as const },
+const PREMIUM_UNATTENDED_THRESHOLDS: Threshold[] = CFG.cost?.premiumUnattended ?? [
+  { requests: 60, costUsd: 0.75 },
+  { requests: 120, costUsd: 1.5 },
 ];
 const isUnattended = () =>
   typeof process !== "undefined" &&
@@ -96,24 +108,38 @@ const SLEEP_STEER =
   "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
   "Launch the job detached or end the turn, then use ONE ctx_execute that waits for the exit markers " +
   "INSIDE the script and prints only the final summary.";
-const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number> }>();
+const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
 // session context on every call. Warn when a session strings RAW_CALL_LIMIT raw
 // calls in a row with no compliant call (codemode script, ctx_execute/ctx_batch,
 // graph tools, saved script). Fires once per streak; a compliant call resets it.
-const RAW_CALL_LIMIT = 6;
+const RAW_CALL_LIMIT = CFG.ladder?.rawCallLimit ?? 6;
 const RAW_TOOLS = new Set(["bash", "read", "find", "grep", "ls", "cat", "rg", "glob", "grep_code"]);
 const COMPLIANT_TOOLS = new Set(["codemode", "ctx_execute", "ctx_batch", "ctx_index", "search_graph", "search_code", "trace_path", "query_graph", "get_code_snippet", "run_saved_script", "edit", "write", "index_repository"]);
 const MCP_RAW_RE = /^mcp(?!__codebase_memory_mcp)/; // sequential MCP probes = raw; codebase-memory graph = compliant
-const ladderState = new Map<string, { streak: number; warned: boolean; firedSinceLastRow: boolean }>();
+const ladderState = new Map<string, { streak: number; warned: boolean; firedSinceLastRow: boolean; polls: number; fires: number }>();
 
 // Repeat-call dedupe (2026-11-29 item 3): mt2 paid 17 identical secret-guard
 // denials and Dashorca retried blind edits 4x — identical (tool,args) repeats
 // burn full context price to re-learn the same refusal. Count repeats per
 // session; from the 4th identical call, steer ONCE per offending hash.
 const repeatCalls = new Map<string, { count: number; steered: boolean }>();
+// Identical-retry deny (P0.3, 2026-11-30): a tool call whose normalized input
+// fingerprint matches the last FAILED call on the same tool is DENIED at the
+// boundary. Byte-identical retries after failure never succeed (self-correction
+// limits #60; mt2 2026-11-29) — the model must change the input or approach.
+// Legit flake-retest: vary the command (e.g. --update) or use a fresh session.
+function stableStringify(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).sort().map(k => `${JSON.stringify(k)}:${stableStringify(o[k])}`).join(",")}}`;
+}
+const retryDeny = CFG.identicalRetry?.enabled !== false;
+const lastFailedFp = new Map<string, string>(); // sid:tool -> fingerprint of last failed call
+const pendingFp = new Map<string, string>();   // sid:tool -> fingerprint of the call in flight
 // Verification-split (item 13): a long session whose recent calls are all
 // test/build-shaped is the LangWatch pattern — split into a fresh verification
 // session instead of compaction-recovery.
@@ -143,6 +169,17 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     const name = e.toolName ?? e.name ?? "";
     const sid = (() => { try { return ctx.sessionManager.getSessionId(); } catch { return ""; } })();
     if (!sid) return;
+    // --- Identical-retry deny (P0.3) ---
+    try {
+      if (retryDeny) {
+        const fp = `${name}:${stableStringify((event as { input?: unknown }).input ?? {})}`;
+        const fk = `${sid}:${name}`;
+        if (lastFailedFp.get(fk) === fp) {
+          return { block: true, reason: `Identical-retry deny (P0.3): the previous call to ${name} with byte-identical input FAILED. Retrying the same input cannot succeed — change the arguments or the approach, or record the blocker. (Flaky retests: vary the command, e.g. --update, or verify in a fresh session.)` };
+        }
+        pendingFp.set(fk, fp);
+      }
+    } catch { /* retry-deny must never break the call */ }
     const isGraphCall = name.startsWith("mcp__codebase_memory_mcp") || COMPLIANT_TOOLS.has(name);
     const isMcpProbe = /^mcp/.test(name) && !isGraphCall; // sequential MCP probes = raw fan-out
     const l = ladderState.get(sid) ?? { streak: 0, warned: false, firedSinceLastRow: false, polls: 0, fires: 0 };
@@ -287,6 +324,13 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       try {
         const sid3 = ctx.sessionManager.getSessionId();
         const name3 = event.message.toolName ?? "?";
+        // P0.3 fingerprint arming: a failed call marks its fingerprint; a
+        // successful call clears it (dedupe steering handles repeat-after-success).
+        const fk3 = `${sid3}:${name3}`;
+        if (event.message.isError) {
+          const pf = pendingFp.get(fk3);
+          if (pf) lastFailedFp.set(fk3, pf);
+        } else lastFailedFp.delete(fk3);
         const streak = (failureStreak.get(sid3) ?? new Map());
         const n = event.message.isError ? ((streak.get(name3) ?? 0) + 1) : 0;
         streak.set(name3, n);
@@ -333,7 +377,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         const sawEvidence = textParts.some((p: { text?: string }) => /exit 0|passed|OK|✓|green/i.test(p.text ?? ""));
         if (sawEvidence) lastEvidence.set(sid, now);
       }
-      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<number>(), costAtFirstFire: 0, churnSteered: false };
+      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<string>(), costAtFirstFire: 0, churnSteered: false };
       nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;

@@ -115,16 +115,17 @@ else:
     if not rows:
         print("ledger exists, no rows in last 7 days")
     else:
-        kept = [r["keptOutChars"] for r in rows]
-        tot_child = sum(r["childChars"] for r in rows)
-        tot_out = sum(r["outputChars"] for r in rows)
-        runner_rows = [r for r in rows if "runner" in r]
+        kept = [r["keptOutChars"] for r in rows if "keptOutChars" in r]
+        tot_child = sum(r.get("childChars", 0) for r in rows)
+        tot_out = sum(r.get("outputChars", 0) for r in rows)
+        runner_rows = [r for r in rows if r.get("runner")]
         print(f"script calls: {len(rows)} ({len(runner_rows)} via saved-runner) | child payload chars (would-be context): {tot_child:,} | script output chars: {tot_out:,}")
-        print(f"kept out of context: {sum(kept):,} chars total | mean per script: {int(statistics.mean(kept)):,} | max: {max(kept):,}")
+        if kept:
+            print(f"kept out of context: {sum(kept):,} chars total | mean per script: {int(statistics.mean(kept)):,} | max: {max(kept):,}")
         if runner_rows:
             by_script = {}
             for r in runner_rows:
-                by_script[r["runner"]] = by_script.get(r["runner"], 0) + r["keptOutChars"]
+                by_script[r["runner"]] = by_script.get(r["runner"], 0) + r.get("keptOutChars", 0)
             top = sorted(by_script.items(), key=lambda x: -x[1])[:3]
             print("runner savings by script:", ", ".join(f"{k}: {v:,}" for k, v in top))
         # dollar attribution: trailing blended $/input-token from the user's own ledger
@@ -224,4 +225,109 @@ if repeats:
     print(f"dedup: {len(repeats)} script shapes re-authored ≥3× — proposals in {prop}")
 else:
     print("dedup: no script shape re-authored ≥3× yet")
+PYEOF
+
+echo "== merge-train eval runs (P0.2 version pinning) =="
+python3 - <<'PYEOF'
+# P0.2: eval runs are pinned to a model version. Doctor refuses to compare
+# (trend) across versions — #84: cross-version verdicts swing 43–79pts.
+import json, os, datetime, collections
+path = os.path.expanduser("~/.pi/agent/evals/merge-train-runs.jsonl")
+def _ts(t):
+    try: return datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+    except Exception: return 0
+if not os.path.exists(path):
+    print("OK no eval runs recorded yet (merge_train_evals.js pins model+verdict per run)")
+    raise SystemExit
+runs = []
+for line in open(path):
+    try: runs.append(json.loads(line))
+    except Exception: continue
+if not runs:
+    print("FAIL eval runs file unreadable — every run must record model id (P0.2)")
+    raise SystemExit
+unpinned = [r for r in runs if not r.get("model") or r["model"] == "unknown"]
+now = datetime.datetime.now(datetime.timezone.utc).timestamp()
+models = collections.Counter(r.get("model") for r in runs)
+by_model = collections.defaultdict(lambda: [0, 0])
+for r in runs:
+    m = r.get("model") or "unpinned"
+    by_model[m][0] += 1
+    if r.get("verdict") == "pass": by_model[m][1] += 1
+print("eval pass-rate by model version (refuse to mix):")
+for m, (t, ok) in sorted(by_model.items(), key=lambda x: -x[1][0]):
+    print(f"  {m}: {ok}/{t} pass ({(ok/t*100 if t else 0):.0f}%)")
+if unpinned:
+    print(f"FAIL {len(unpinned)} unpinned eval run(s) — merge_train_evals.js must record PI_MODEL (P0.2)")
+elif len(models) > 1:
+    print(f"FAIL cross-version comparison REFUSED: {len(models)} model versions in the window ({', '.join(list(models)[:3])}). Compare within one pinned version only (#84).")
+else:
+    print("OK all runs pinned to one model version")
+PYEOF
+
+echo "== constitution projection check (v2.1) =="
+python3 - <<'PYEOF'
+# v2.1: AGENTS.md is a taste-only projection — rules enforced in code/config
+# must not be duplicated as prose (they drift; doctor is the drift detector).
+import os, re
+ag = ""
+for p in ("~/.pi/agent/AGENTS.md", os.path.expanduser("~/.pi/agent/AGENTS.md")):
+    try:
+        ag = open(os.path.expanduser(p)).read(); break
+    except Exception: continue
+hits = []
+for pat, where in [
+    (r"150\s*req|300\s*req|100/\$1\.50|200/\$3|150req|300req", "CONFIG-harness.json cost block (R-010)"),
+    (r"60/\$0\.75|120/\$1\.50", "CONFIG-harness.json premium cost (R-010)"),
+    (r"RAW_CALL_LIMIT|\b6 raw calls\b", "CONFIG-harness.json ladder.rawCallLimit (R-011)"),
+    (r"z-ai/glm-5\.3-flash", "CONFIG-harness.json modelTiers.flashModel (R-005)"),
+    (r"PRIME_GUARD_WARN_USD", "openrouter-workspace-cost.ts (R-005/R-010)"),
+]:
+    m = re.findall(pat, ag)
+    if m: hits.append(f"  '{m[0]}' — enforced in {where}")
+if hits:
+    print("FAIL implemented-in-code rules duplicated as prose in AGENTS.md:")
+    for h in hits: print(h)
+    print("  → AGENTS.md must project taste only; delete the prose copy (constitution v2.1).")
+else:
+    print("OK no code-enforced rules duplicated as prose")
+PYEOF
+
+echo "== auto-distilled rulings (2.2) + SEVA failures (2.3) =="
+python3 - <<'PYEOF'
+# 2.2: repeated failure signatures (≥3x cross-session) auto-generate a guard
+# proposal + OOD regression fixture, queued for the human weekly batch.
+# 2.3: every FAIL here is SEVA-shaped — {evidence, category, fix}.
+import json, os, glob, hashlib, collections, datetime
+ledger = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+sigs = collections.Counter(); details = {}
+sessions = collections.defaultdict(set)
+try:
+    for line in open(ledger):
+        try: r = json.loads(line)
+        except Exception: continue
+        if r.get("isError") and r.get("sessionId"):
+            key = (r.get("toolName") or "?", r.get("model") or "?", str(r.get("scriptHash") or "")[:8])
+            sigs[key] += 1; sessions[key].add(r["sessionId"])
+            details.setdefault(key, []).append(r.get("ts"))
+except FileNotFoundError:
+    print("OK no savings ledger yet — nothing to distill"); raise SystemExit
+hot = [(k, v) for k, v in sigs.items() if v >= 3 and len(sessions[k]) >= 2]
+if not hot:
+    print("OK no failure signature reached ≥3x across ≥2 sessions — nothing to distill"); raise SystemExit
+queue = os.path.expanduser("~/.pi/agent/ruling-queue.md")
+stamp = datetime.date.today().isoformat()
+with open(queue, "a") as q:
+    for (tool, model, shash), n in hot[:5]:
+        e_first, e_last = details[(tool, model, shash)][0], details[(tool, model, shash)][-1]
+        evid = f"ledger: {n} errors, sessions={len(sessions[(tool, model, shash)])}, first={e_first}, last={e_last}"
+        cat = "guard-gap" if tool in ("bash", "ctx_execute") else "tool-reliability"
+        fix = "OOB check or capability swap" if cat == "tool-reliability" else "new guard rule in CONFIG-harness.json"
+        q.write(f"- [{stamp}] auto-distilled failure signature: tool={tool} model={model} hash={shash} x{n} — category={cat}, fix={fix} [{evid}]\n")
+        fx = os.path.expanduser(f"~/.pi/agent/fault-injections/ood-{tool}-{shash or 'sig'}.json")
+        os.makedirs(os.path.dirname(fx), exist_ok=True)
+        if not os.path.exists(fx):
+            with open(fx, "w") as f:
+                json.dump({"type": "ood-regression", "tool": tool, "model": model, "count": n, "first": e_first, "last": e_last, "fixture": "reproduce the signature headless and assert the guard fires"}, f, indent=2)
+        print(f"FAIL {cat} ≥3x cross-session failure signature: tool={tool} model={model} — evidence: {evid} — fix: {fix} (proposal queued in ruling-queue.md, OOD fixture {fx})")
 PYEOF

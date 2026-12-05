@@ -67,7 +67,7 @@ async function buildLine(cwd: string): Promise<string> {
     const k = wsKey(String(r.cwd || "?"));
     const d = byWs.get(k) ?? { cost: 0, reqs: 0, cache: 0, models: new Set<string>() };
     d.cost += r.costUsd || 0; d.reqs += 1; d.cache += r.tokens?.cacheRead || 0; inTok += r.tokens?.input || 0;
-    d.models.add(String(r.model || "?").split("/").pop());
+    d.models.add(String(r.model || "?").split("/").pop() ?? "?");
     total += r.costUsd || 0; cacheTok += r.tokens?.cacheRead || 0;
     byWs.set(k, d);
   }

@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": false,
+    "strictNullChecks": true,
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    
+    "paths": {
+      "@earendil-works/pi-coding-agent": ["./.pi-coding-agent-types.d.ts"]
+    }
+  },
+  "include": ["extensions/*.ts"]
+}
