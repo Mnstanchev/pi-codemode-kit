@@ -106,3 +106,20 @@ boot path (file renamed) — not tested live.
   p31-internalization-2026-12-05.md + distill-pilot-runs.jsonl endpoint rows.
 - async-body check: all 31 scripts pass the sync-back wrapper form (shebangs
   removed from the two new CLI scripts — library convention is no shebang).
+
+## Repro round 2 (2026-12-05) — coordinator amendment response
+- Root causes: (1) `&&`-backgrounded nohup subshell held the execSync stdout pipe
+  → ETIMEDOUT + orphaned servers; an orphan answering the health poll on the fixed
+  port silently evaled the WRONG adapter (the irreproducibility the coordinator hit).
+  Fixed: `;`-separated spawn with `</dev/null`, RANDOM per-run port, PID-liveness
+  check, teardown on success AND error paths.
+- Traceability: every pilot row now records adapter path + adapters.safetensors
+  sha256-16 + base model + endpoint (rows: 62b40dbbcc7d8204 ×3).
+- Pass-skew fix: two-regime SFT contract — bundled prompts (exact BUNDLE text,
+  extracted from the pilot at build time) → rule-derived verdicts; bare prompts →
+  VERDICT: escalate (abstention without rules); completions exactly one line,
+  fail-class doubled, 68→71 pairs.
+- Final: v10 adapter (300 iters, val 0.658): withBundle 5/5 vs baseline 1/5,
+  three fresh-spawn runs case-by-case identical [pass,fail,fail,escalate,pass].
+  Judge suite 10/10 (sha e49f79b72af6bcc9); forged self-report → judge FAIL.
+  v9 (4/5, conservative case-0 miss) and v8 recorded as intermediate states.
