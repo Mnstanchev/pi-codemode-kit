@@ -382,10 +382,14 @@ export default function savedRunner(pi: ExtensionAPI): void {
             return countDiscovery(hint ? { name: `mcp__${base}`, tools, hint } : { name: `mcp__${base}`, tools });
           },
         };
+        // P0.2 model pinning out-of-band: the runner knows the model identity
+        // (ctx.model) while the script sandbox has no `process`/env — inject it
+        // into ARGS so version-pinned evals record the truth, not "unknown".
+        const piModel = (() => { try { return { model: (ctx as { model?: { id?: string; provider?: string } })?.model?.id, provider: (ctx as { model?: { provider?: string } })?.model?.provider }; } catch { return { model: undefined, provider: undefined }; } })();
         const sandbox = vm.createContext({
           tools: toolsShim,
           ...discoveryShims,
-          ARGS: args,
+          ARGS: { ...args, _pi: { ...piModel, session: (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.(); } catch { return undefined; } })() } },
           store: (k: string, v: unknown) => { if (v === undefined) delete state[k]; else state[k] = v; writeFileSync(stateFile, JSON.stringify(state)); },
           load: (k: string) => state[k],
           text: (v: unknown) => out.push(typeof v === "string" ? v : JSON.stringify(v)),
