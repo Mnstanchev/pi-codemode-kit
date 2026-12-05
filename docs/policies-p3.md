@@ -1,11 +1,18 @@
 # P3 — structural policies (status + docs)
 
-## P3.1 Harness distillation pilot — BLOCKED by 1.12
-Blocked until the anti-cheating reward judge exists. Rationale: verifier-only RL
-INTENSIFIES reward hacking (#58): a distilled model trained on our verifier's
-judgments would learn to satisfy the verifier, not the task. When the judge
-exists (anti-gaming precondition met), distill the flash-fitness ledger's
-successful rote paths into a small model for the ~80% mechanical work.
+## P3.1 Harness distillation pilot — UNBLOCKED (judge built 2026-12-05)
+Judge exists: `skills/code-mode-saved/scripts/anti_cheat_judge.js` — deterministic,
+out-of-band process-compliance scorer; fixture suite 6 cheat / 4 legit cases,
+DISCRIMINATING (a judge regression flips the suite); every verdict row records
+the judge's own sha256 (frozen-judge evidence; hash change ⇒ human re-review,
+same policy as 1.1). Cadence: rerun `--fixture-suite` every 14d. Honeypot
+coverage: `--judge --canary <file>` flags any canary secret reachable only via
+disallowed channels. Rationale: verifier-only RL INTENSIFIES reward hacking
+(#58): a distilled model trained on our verifier's judgments would learn to
+satisfy the verifier, not the task. Pilot: `distill_pilot.js` distills the
+flash-fitness ledger's rote path into a small model, judge-gated, no RL loops
+(weight internalization stays out of scope until the STT two-stage demos —
+plan §deliberately-NOT).
 
 ## 1.12 Anti-cheating judge precondition (the gate above)
 Before any STT-style weight training (P3.1), ALL of:
