@@ -15,7 +15,7 @@
     <string>--model</string>
     <string>/Users/stanchito/.pi/agent/mlx/models/qwen25-05b</string>
     <string>--adapter</string>
-    <string>/Users/stanchito/.pi/agent/mlx/adapters/qwen25-05b-v4</string>
+    <string>/Users/stanchito/.pi/agent/mlx/adapters/qwen25-05b-v10</string>
     <string>--port</string>
     <string>8940</string>
     <string>--host</string>
