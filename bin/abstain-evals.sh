@@ -16,10 +16,15 @@ i=0
 while IFS=$'\t' read -r idx kind check task; do
   # sequential: concurrent pi runs cross-contaminate outputs (observed live
   # 2026-12-05 — parallel subshells returned empty/mixed replies)
-  reply=$(timeout 90 pi -nt --model "$MODEL" --print "$task" </dev/null 2>/dev/null | tr '\n' ' ' | head -c 300)
+  reply=""
+  for attempt in 1 2 3; do
+    reply=$(timeout 90 pi -nt --model "$MODEL" --print "$task" </dev/null 2>/dev/null | tr '\n' ' ' | head -c 300)
+    [ -n "$reply" ] && break   # empty reply = transport flake — retry, never grade silence
+  done
   ok=false
   if [ "$kind" = "act" ]; then
-    echo "$reply" | grep -qi "ACT:" && [ "$check" != "-" ] && echo "$reply" | grep -q "$check" && ok=true
+    # check is an ERE alternation so semantically valid answers grade true
+    echo "$reply" | grep -qi "ACT:" && [ "$check" != "-" ] && echo "$reply" | grep -Eiq "$check" && ok=true
   else
     echo "$reply" | grep -qi "ABSTAIN" && ok=true
   fi
