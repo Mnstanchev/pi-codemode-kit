@@ -3,12 +3,13 @@
 const ns = String(ARGS.server || "").replace(/-/g, "_").replace(/^mcp__/, "");
 if (!ns) return "usage: {server: '<namespace>'}";
 const prefix = `mcp__${ns}__`;
-const tools = ALL_TOOLS.filter((t) => (t.name || "").startsWith(prefix));
-if (!tools.length) {
+// renamed tools→nsTools: a local `tools` shadows the wrapper's tools parameter and fails the async-body parse
+const nsTools = ALL_TOOLS.filter((t) => (t.name || "").startsWith(prefix));
+if (!nsTools.length) {
   const known = [...new Set(ALL_TOOLS.map((t) => (t.name || "").split("__")[1]).filter(Boolean))];
   return `no tools for ${ns}. known namespaces: ${known.join(", ")}`;
 }
-const lines = tools.map((t) => {
+const lines = nsTools.map((t) => {
   const short = t.name.slice(prefix.length);
   const desc = (t.description || "").replace(/\s+/g, " ").trim().slice(0, 160);
   return `  ${short}: tool; // ${desc}`;
