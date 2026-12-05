@@ -1,17 +1,18 @@
 // 1.6+1.7 eval_select — discrimination math on a synthetic history (unit).
 import assert from "node:assert";
 import { runScript } from "./run-script.mjs";
-// history: FI-01..FI-04 all caught (passRate 1.0 → discrimination 0? no: rate=1 → disc=max(0,0.5-0.5)*2=0!) 
-// Wait: caught=pass — an eval that ALWAYS passes drives nothing → disc 0 → retired. Correct per 1.7!
+// Health monitors: FI-01..03 always caught (caught=1.0 ≥ 0.8 → healthy, disc=1).
+// FI-04 caught 3/6 = 0.5 < 0.8 → DETECTOR REGRESSION → escalate, never retire.
+// act-abstain is a capability eval: 2 runs, disc=0 → too few runs to retire.
 const history = `fault:FI-01 4 4
 fault:FI-02 4 4
 fault:FI-03 4 4
 fault:FI-04 6 3
-act-abstain:abstention 2 1`;
+act-abstain:abstention 2 2`;
 const tools = { ctx_execute: async () => history };
 const r = await runScript(new URL("../skills/code-mode-saved/scripts/eval_select.js", import.meta.url).pathname, { budgetFraction: 0.2 }, tools);
-assert(r.selected.length === 1, `20% budget of 5 evals = 1 selected, got ${r.selected.length}`);
-assert(r.selected[0].startsWith("fault:FI-04"), `max-discrimination eval selected first, got ${r.selected[0]}`);
-assert(r.selected[0].includes("disc=1"), "50% pass rate has max discrimination");
-assert(r.retired.some((x) => x.startsWith("fault:FI-01")), "always-pass fault eval retired (zero discrimination)");
-console.log("PASS eval_select: 20% budget, discrimination-ordered, zero-disc retired");
+assert(r.healthMonitors.some((x) => x.startsWith("fault:FI-01")), "always-caught fault eval listed as healthy monitor");
+assert(r.escalate.includes("fault:FI-04"), "flaky detector (caught=0.5) escalates, not selected");
+assert(!r.retired.some((x) => x.startsWith("act-abstain")), "capability eval under 5 runs is too-few-runs, not retired");
+assert(r.tooFewRuns.some((x) => x.startsWith("act-abstain")), "under-sampled capability eval flagged for more data");
+console.log("PASS eval_select: health monitors exempt (caught≥0.8), regression escalates, retire needs ≥5 runs");

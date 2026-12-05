@@ -30,3 +30,4 @@ const text2 = JSON.stringify(res2?.content ?? res2);
 assert(!/Runner-held-turn deny/.test(text2), "HELD_TURN_ALLOW=1 lifts the deny");
 console.log("PASS P3.5: runner denies >120s scripts out-of-band; HELD_TURN_ALLOW=1 overrides");
 rmSync(scriptPath);
+process.exit(0); // fake host leaves a live handle — kill it after assertions pass
