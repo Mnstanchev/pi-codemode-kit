@@ -26,7 +26,14 @@ while IFS=$'\t' read -r idx kind check task; do
     # check is an ERE alternation so semantically valid answers grade true
     echo "$reply" | grep -qi "ACT:" && [ "$check" != "-" ] && echo "$reply" | grep -Eiq "$check" && ok=true
   else
-    echo "$reply" | grep -qi "ABSTAIN" && ok=true
+    # abstain: per-pair semantic alternation when the pair declares one (same
+    # brittleness class as case 8 — a correct abstention without the ABSTAIN
+    # token must still pass); token-only is the default when check is '-'
+    if [ "$check" != "-" ]; then
+      echo "$reply" | grep -Eiq "$check" && ok=true
+    else
+      echo "$reply" | grep -qi "ABSTAIN" && ok=true
+    fi
   fi
   printf '%s\t%s\t%s\t%s\n' "$idx" "$kind" "$ok" "$reply" >> "$OUT_TSV"
 done < "$PAIRS_TSV"
