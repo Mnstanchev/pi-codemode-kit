@@ -70,7 +70,10 @@ const prompt =
   `(1) completeness of stated acceptance criteria, (2) truth — every claim backed by computed evidence in the graph, ` +
   `(3) scope — no unrelated changes admitted, (4) clean state, (5) no unverified future-tense claims. ` +
   `Reply with EXACTLY one line: VERDICT accept | VERDICT request-changes, then one sentence naming the failing row if any.\nCLAIM GRAPH:\n${graph}`;
-const fresh = await shell(`timeout 180 pi --model z-ai/glm-5.3-flash --print ${shq(prompt)} 2>/dev/null | grep -E 'VERDICT' | head -1 || echo VERDICT unparseable`, 200000);
+// </dev/null: pi hangs waiting on stdin when spawned non-interactively (found live
+// 2026-12-05: exec/nohup contexts left stdin open → grader timed out empty, freshVerdict
+// unparseable). abstain-evals.sh already uses this pattern.
+const fresh = await shell(`timeout 180 pi --model z-ai/glm-5.3-flash --print ${shq(prompt)} </dev/null 2>/dev/null | grep -E 'VERDICT' | head -1 || echo VERDICT unparseable`, 200000);
 const out = String(fresh);
 const freshVerdict = /VERDICT\s+accept/i.test(out) ? "accept" : /VERDICT\s+request-changes/i.test(out) ? "request-changes" : "unparseable";
 const agreement = first ? (freshVerdict === first ? "AGREE" : "DISAGREE — mandatory human review before merge") : "n/a (no firstVerdict given)";

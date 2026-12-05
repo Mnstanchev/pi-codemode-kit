@@ -23,6 +23,14 @@ try {
   archivePath = `${dir}/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   fs.writeFileSync(archivePath, JSON.stringify({ question: q, run: ARGS.run ?? null, reply: out.slice(0, 4000), ts: new Date().toISOString() }, null, 2), { mode: 0o600 });
 } catch { /* archiving must never break the ask */ }
+// Unwrap the ask --json envelope (reply text lives in result.answer); the
+// archived copy above keeps the full raw envelope.
+try {
+  const j = JSON.parse(out);
+  const ans = j && typeof j === "object" && j.result && typeof j.result.answer === "string" ? j.result.answer
+    : j && typeof j === "object" && typeof j.answer === "string" ? j.answer : null;
+  if (ans) out = ans;
+} catch { /* plain-text reply — nothing to unwrap */ }
 // Sanitize: verdict line + scope/affected lines only.
 const lines = out.split("\n").map((l) => l.trim()).filter(Boolean);
 const verdict = lines.find((l) => /^(VERDICT|DECISION)\b|^\b(APPROVED|APPROVE|REJECTED|REJECT|DENIED|DENY|YES|NO|OK)\b/i.test(l));
