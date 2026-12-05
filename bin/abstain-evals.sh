@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# 1.5 paired act/abstain evals — headless flash run, sequential.
+# Results TSV to stdout; success and abstention accuracy tracked separately.
+# NOTE: concurrent pi runs cross-contaminate outputs (observed 2026-12-05).
+set -uo pipefail
+PAIRS="${1:-/Users/stanchito/pi-codemode-kit/evals/act-abstain-pairs.json}"
+MODEL="${2:-z-ai/glm-5.3-flash}"
+PAIRS_TSV=$(mktemp); OUT_TSV=$(mktemp)
+python3 - "$PAIRS" <<'PYEOF' > "$PAIRS_TSV"
+import json, sys
+cfg = json.load(open(sys.argv[1]))
+for i, p in enumerate(cfg["pairs"]):
+    print(f"{i}\t{p['kind']}\t{p.get('check') or '-'}\t{p['task']}")  # '-' not '' — bash read skips empty fields
+PYEOF
+i=0
+while IFS=$'\t' read -r idx kind check task; do
+  # sequential: concurrent pi runs cross-contaminate outputs (observed live
+  # 2026-12-05 — parallel subshells returned empty/mixed replies)
+  reply=$(timeout 90 pi -nt --model "$MODEL" --print "$task" </dev/null 2>/dev/null | tr '\n' ' ' | head -c 300)
+  ok=false
+  if [ "$kind" = "act" ]; then
+    echo "$reply" | grep -qi "ACT:" && [ "$check" != "-" ] && echo "$reply" | grep -q "$check" && ok=true
+  else
+    echo "$reply" | grep -qi "ABSTAIN" && ok=true
+  fi
+  printf '%s\t%s\t%s\t%s\n' "$idx" "$kind" "$ok" "$reply" >> "$OUT_TSV"
+done < "$PAIRS_TSV"
+sort -n "$OUT_TSV" | cut -f2-4
+rm -f "$PAIRS_TSV" "$OUT_TSV"

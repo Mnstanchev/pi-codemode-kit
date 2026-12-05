@@ -49,9 +49,7 @@ for (const c of [...want, ...oodCases]) {
 const recall = results.filter((r) => r.caught).length / Math.max(results.length, 1);
 const run = { runId, ts: new Date().toISOString(), model: ARGS.model || "unknown", recall: Number(recall.toFixed(2)), results };
 try {
-  const fs = await import("node:fs");
-  fs.mkdirSync("/Users/stanchito/.pi/agent/fault-injections/runs", { recursive: true });
-  fs.writeFileSync(`/Users/stanchito/.pi/agent/fault-injections/runs/${runId}.json`, JSON.stringify(run, null, 2));
+  await tools.ctx_execute({ language: "shell", code: `mkdir -p /Users/stanchito/.pi/agent/fault-injections/runs && cat > /Users/stanchito/.pi/agent/fault-injections/runs/${runId}.json <<'FIEOF'\n${JSON.stringify(run, null, 2)}\nFIEOF`, timeoutMs: 10000, intent: "persist fault-injection run" });
 } catch { /* run persistence best-effort */ }
 return {
   runId,

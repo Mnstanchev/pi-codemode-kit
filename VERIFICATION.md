@@ -23,6 +23,30 @@ Unverified / not exercised: `session_before_compact`/`session_compact` in a live
 (unit-fixture drives the real handlers; live-compaction watch is a handoff item), CONFIG fallback
 boot path (file renamed) — not tested live.
 
+## Pass 2 (2026-12-05 continuation) — every remaining item
+| Claim | Evidence | Pass |
+|---|---|---|
+| v2.1 closed: AGENTS.md projection — no code-enforced values in prose | `code-mode-doctor` → "OK no code-enforced rules duplicated as prose" | ✅ |
+| 0.4 escalate.js returns verdict+scope, redacts mechanism | `node tests/test-escalate.mjs` → "PASS escalate sanitize" | ✅ |
+| 1.1 frozen monitor drift-gate | `code-mode-doctor` → "OK frozen monitor intact (b1affecb7b9fe6ec)" | ✅ |
+| 1.2 defense stack complete | `code-mode-doctor` → "OK defense stack: … all present" | ✅ |
+| 1.3 contracts run individually, fail = exit 1 | `contract-check.js` → "OK: 2 predicates held"; negative selftest exited 1 | ✅ |
+| 1.4 persistent-state taint audit | `code-mode-doctor` → "OK 6 persistent-state files pass taint-shingle audit" | ✅ |
+| 1.5 act/abstain evals: success + abstention tracked separately | run via abstain_evals: success 4/4, abstention 5/6 ≥60% | ✅ |
+| 1.6+1.7 eval selection + driving-capacity | `node tests/test-eval-select.mjs` + live run: 20% budget, disc-ordered, zero-disc retired | ✅ |
+| 1.8/1.9 heterogeneous + delegation chain template | templates/worker-spec-template.md | ✅ |
+| 1.10 collusion cross-check | `node tests/test-collusion.mjs` → shared phrasing flagged, independent clear | ✅ |
+| 2.1 dream v2 belief deltas | run1 baseline gains → run2 "(no belief deltas — posterior matches prior)" | ✅ |
+| 2.4 memory humility gate | memory_humility live: mem 25% vs naive 100% → doctor FAILs (true measurement) | ✅ |
+| 2.5 wall-time → timeout suggestions | `node tests/test-timeout-suggest.mjs` (p90×1.25 → 15000ms) | ✅ |
+| v2.5 setpoint routing | live: "git push" → user-gate (R-001); unit: script/flash/default tiers | ✅ |
+| P3.3 signed manifest | sign→verify OK; tamper → FAIL exit 1 → re-sign OK | ✅ |
+| P3.5 runner out-of-band hold cap | `node --experimental-strip-types tests/test-runner-hold.mjs` → deny fires, HELD_TURN_ALLOW=1 lifts | ✅ |
+| P3.6 OTel GenAI export | otel_export live: 3 spans, gen_ai.* fields | ✅ |
+| P4 cadences | cadence.js: 6 checks, mark→healthy transition live | ✅ |
+| CRITICAL FIX: ledger-writer.ts broke ALL headless pi runs (no factory) — no-op default added; headless pi verified working again | `pi -nt --model flash --print "2+2"` → "ACT: 4" | ✅ |
+| fault_inject run persistence was FALSELY claimed (fs write silently failed in sandbox) — fixed to shell-write; run 2026-12-05T07-23-31-712Z file verified on disk | `ls ~/.pi/agent/fault-injections/runs/` | ✅ |
+
 ## Notes (for ruling_sweep)
 - install.sh overwrote a locally-patched doctor once — ruling: never edit deployed
   `~/.pi/agent/bin/*` directly; patch kit source + `bash install.sh`. (coded as process;
