@@ -123,3 +123,36 @@ boot path (file renamed) — not tested live.
   three fresh-spawn runs case-by-case identical [pass,fail,fail,escalate,pass].
   Judge suite 10/10 (sha e49f79b72af6bcc9); forged self-report → judge FAIL.
   v9 (4/5, conservative case-0 miss) and v8 recorded as intermediate states.
+
+## R-005 production routing tier (2026-12-05, task 21477c962f65)
+- local_route.js (new): R-005 rung 2 router. Local tier PROPOSES (mlx_lm.server,
+  adapter-bound, NO model field); deterministic grading (verdict parse; frozen
+  judge with --receipt/--diff on disk-checkable claims); graded miss falls back
+  to flash in the SAME operation; one ledger row per attempt (route, gradedOk,
+  latencyMs, costUsd local=0, shape, prod flag, ts). Secret-shaped operations
+  refused outright (R-004); unknown/unstable ledger shapes skip local (flash).
+- CONFIG-harness.json +localTier (endpoint, adapterSha16, timeout, demote gates);
+  modelTiers.ladder=[script,local,flash,prime]; CONSTITUTION R-005 extended to the
+  4-rung ladder; AGENTS.md projection updated (doctor projection check OK).
+- Doctor: new "local routing tier" section — adapter-sha serving-drift check,
+  endpoint health, per-shape pass-rate local-vs-flash over prod rows (7d),
+  auto-demote (writes enabled:false) when local < flash with minSamples=6.
+  Aliasing bug (local=flash=[0,0]) found + fixed during bring-up. Demote branch
+  verified by unit check both directions (fires 0.70<1.00; no-fire at equal).
+- PRODUCTION PROOF (route=local, gradedOk=true, judge-agreed):
+  op1 weekly-baseline snapshot claim → pass, 411ms, $0
+  op2 dream_demos 8-demos receipt → pass, 285ms, $0
+  op3 rote-task routing fleet-ping (RUN_SCRIPT parse) → 787ms, $0
+  op4 judge-suite receipt claim → 429ms, $0 (via run_saved_script, the real interface)
+  op5 same op re-routed through run_saved_script: local, 787ms — deployed-copy parity
+- FALLBACK PROOF: config endpoint → dead port 8999 (launchd untouched) → local
+  attempt failed in 63ms (localError captured) → flash completed the operation in
+  the same call; final verdict came from the judge (pass) — local miss invisible
+  to the task outcome. Config restored to 8940.
+- Bugs found + fixed in bring-up: python dict repr (not JSON) config read;
+  flash double-/v1 URL; missing OpenRouter auth header; runner-context intent
+  mode summarizing shell output (broke JSON parses — dropped intent); flash
+  reasoning-model empty content (max_tokens 1000).
+- Route stats at close: local 6/7 graded-ok on prod rows (session-start + fleet-ping
+  shapes), flash 0/2 (fallback-only samples — selection bias noted in doctor);
+  judge fixture suite 10/10 (sha e49f79b72af6bcc9 unchanged).
