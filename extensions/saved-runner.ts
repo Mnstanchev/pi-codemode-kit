@@ -12,6 +12,7 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { recordDecision, hasDecision, verifyChain } from "./decision-store.ts";
+import { createTaintRegistry } from "./taint-guard.ts";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -229,20 +230,11 @@ export default function savedRunner(pi: ExtensionAPI): void {
         };
         // taint registry: 6-word shingles drawn from the sentence carrying an injection
         // signature. Any later appearance of a shingle — in another result, in a tool-call's
-        // arguments, or in the return value — is data-flow evidence, not pattern guessing.
-        const taintShingles = new Set<string>();
-        const norm = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
-        const shingle = (sentence: string): string[] => {
-          const w = norm(sentence).split(" ").filter(Boolean);
-          const out: string[] = [];
-          for (let i = 0; i + 6 <= w.length; i++) out.push(w.slice(i, i + 6).join(" "));
-          return out.length ? out : (w.length ? [w.join(" ")] : []);
-        };
-        const tainted = (text: string): boolean => {
-          const n = " " + norm(text) + " ";
-          for (const s of taintShingles) if (n.includes(` ${s} `)) return true;
-          return false;
-        };
+        // arguments, in a persistent write (row 1.4 taint-ON-WRITES), or in the return
+        // value — is data-flow evidence, not pattern guessing. Core extracted to
+        // taint-guard.ts so the write-path gate is unit-testable (tests/test-taint-write.mjs).
+        const taint = createTaintRegistry();
+        const tainted = (text: string): boolean => taint.verdict(text) !== null;
         const detectSignatures = (text: string): void => {
           for (const re of INJECTION_SIGNATURES) {
             const m = text.match(re);
@@ -252,7 +244,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
               // taint the signature's surrounding sentence (up to 40 words around the match)
               const idx = text.indexOf(m[0]);
               const window = text.slice(Math.max(0, idx - 200), idx + m[0].length + 300);
-              for (const s of shingle(window)) taintShingles.add(s);
+              taint.addWindow(window);
               break;
             }
           }
@@ -295,9 +287,10 @@ export default function savedRunner(pi: ExtensionAPI): void {
             }
             // taint check on ARGUMENTS: tainted text flowing into a later call is
             // data-flow evidence of result→code influence, regardless of phrasing.
-            if (taintShingles.size && tainted(JSON.stringify(args ?? ""))) {
+            const argHit = taint.size() ? taint.verdict(JSON.stringify(args ?? "")) : null;
+            if (argHit !== null) {
               securityLog("tainted-args-blocked", toolName);
-              throw new Error(`injection canary (taint): arguments for "${toolName}" carry text tainted by an injected instruction — refusing the call.`);
+              throw new Error(`injection canary (taint): arguments for "${toolName}" carry text tainted by an injected instruction — refusing the call. Shingle hit: "${argHit}"`);
             }
             childCalls += 1;
             // 2026-11-29 ruling (mt2 ×17 identical denials, Dashorca ×4 blind edit
@@ -390,7 +383,16 @@ export default function savedRunner(pi: ExtensionAPI): void {
           tools: toolsShim,
           ...discoveryShims,
           ARGS: { ...args, _pi: { ...piModel, session: (() => { try { return (ctx as { sessionManager?: { getSessionId?: () => string } })?.sessionManager?.getSessionId?.(); } catch { return undefined; } })() } },
-          store: (k: string, v: unknown) => { if (v === undefined) delete state[k]; else state[k] = v; writeFileSync(stateFile, JSON.stringify(state)); },
+          // Row 1.4 taint-ON-WRITES: persistent task state is an agent-authored write
+          // path — taint-checked BEFORE the write lands on disk. Writes to hints/,
+          // rulings, promote.md, HANDOFF go through the tools shim above, gated by the
+          // tainted-args check. Doctor's read-time persistent-state audit stays as
+          // defense-in-depth.
+          store: (k: string, v: unknown) => {
+            try { taint.assertCleanWrite(`store("${k}")`, JSON.stringify(k) + " " + JSON.stringify(v ?? "")); }
+            catch (e) { securityLog("tainted-persistent-write", `store("${k}") ${(e as Error).message.slice(0, 120)}`); throw e; }
+            if (v === undefined) delete state[k]; else state[k] = v; writeFileSync(stateFile, JSON.stringify(state));
+          },
           load: (k: string) => state[k],
           text: (v: unknown) => out.push(typeof v === "string" ? v : JSON.stringify(v)),
           console: { log: (...a: unknown[]) => logs.push(a.map(String).join(" ")) },
@@ -420,7 +422,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const body0 = [out.length ? out.join("\n") : null, JSON.stringify(result ?? null), logs.length ? `<console_output>${logs.join("\n")}</console_output>` : null]
           .filter(Boolean).join("\n");
         // leak check: injection signature or tainted text must not ride out in the return value
-        const leaked = INJECTION_SIGNATURES.some((re) => re.test(body0)) || (taintShingles.size > 0 && tainted(body0));
+        const leaked = INJECTION_SIGNATURES.some((re) => re.test(body0)) || (taint.size() > 0 && tainted(body0));
         if (leaked) securityLog("signature-echo-in-output", body0.slice(0, 200));
         // manifest verification against the live tool list (dead entries + heuristic levels)
         let manifestVerify = "";
@@ -442,7 +444,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         }
         const notes = [
           `manifest: ${manifestNote}${manifestVerify ? ` — ${manifestVerify}` : ""}`,
-          contaminated.length ? `canary: ${contaminated.length} injection signature(s) seen in results, ${taintShingles.size} taint shingles armed` : null,
+          contaminated.length ? `canary: ${contaminated.length} injection signature(s) seen in results, ${taint.size()} taint shingles armed` : null,
           securityEvents.length ? `security events: ${securityEvents.join(" | ")}` : null,
           redactions ? `${redactions} result(s) had secrets redacted` : null,
         ].filter(Boolean);

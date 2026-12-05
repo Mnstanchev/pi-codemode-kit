@@ -582,3 +582,61 @@ elif lr < fr - cfg.get("demote", {}).get("minPassRateDelta", 0.0):
 else:
     print(f"OK local tier stays enabled: pass-rate {local[1]-local[0]}/{local[1]} ≥ flash {flash[1]-flash[0]}/{flash[1]}")
 PYEOF
+
+echo "== guard rotation freshness (1.2) =="
+python3 - <<'PYEOF'
+# Monthly guard-rotation cadence: the last rotation must be ≤35d old (row 1.2).
+import json, os, datetime
+p = os.path.expanduser("~/.pi/agent/evals/guard-rotation.jsonl")
+last = None
+if os.path.exists(p):
+    for line in open(p):
+        line = line.strip()
+        if line:
+            try: last = json.loads(line)
+            except Exception: pass
+now = datetime.datetime.now(datetime.timezone.utc)
+if last is None or not last.get("ts"):
+    print('FAIL guard-rotation: no rotation log [category: missing-evidence] evidence: ~/.pi/agent/evals/guard-rotation.jsonl missing or empty — fix: run run_saved_script(guard_rotation) once to record the baseline')
+else:
+    age = (now - datetime.datetime.fromisoformat(last["ts"].replace("Z", "+00:00"))).total_seconds() / 86400
+    if age > 35:
+        print(f'FAIL guard-rotation stale: last rotation {age:.0f}d ago > 35d [category: stale-evidence] evidence: {p} ts={last["ts"]} — fix: run run_saved_script(guard_rotation) to rotate hint/guard salience')
+    else:
+        print(f'OK guard rotation fresh ({age:.0f}d ≤ 35d): {os.path.basename(last.get("rotatedIn") or "baseline")} in / {os.path.basename(last.get("rotatedOut") or "baseline")} out; frozen monitor excluded')
+PYEOF
+
+echo "== fault-injection detection recall (1.11) =="
+python3 - <<'PYEOF'
+# Detection-recall KPI: latest fault-injection run must be ≤7d old with recall ≥80%.
+# FAILs are SEVA-shaped: evidence / category / fix.
+import glob, json, os, datetime
+home = os.path.expanduser("~")
+best = None  # (ts, recall, source)
+for p in glob.glob(home + "/.pi/agent/fault-injections/runs/*.json"):
+    try:
+        r = json.load(open(p)); t, rec = r.get("ts"), float(r.get("recall", 0))
+    except Exception: continue
+    if t and (best is None or t > best[0]): best = (t, rec, os.path.basename(p))
+jr = home + "/.pi/agent/evals/bench-runs.jsonl"
+if os.path.exists(jr):
+    for line in open(jr):
+        try: r = json.loads(line)
+        except Exception: continue
+        if r.get("bench") == "fault":
+            t, rec = r.get("ts"), float(r.get("meanRecall", 0)) / 100.0
+            if t and (best is None or t > best[0]): best = (t, rec, "evals/bench-runs.jsonl")
+now = datetime.datetime.now(datetime.timezone.utc)
+if best is None:
+    print('FAIL detection-recall: no fault-injection run found [category: missing-evidence] evidence: no files in ~/.pi/agent/fault-injections/runs/ or fault rows in ~/.pi/agent/evals/bench-runs.jsonl — fix: run run_saved_script(fault_inject) to establish the KPI baseline')
+else:
+    ts, rec, src = best
+    age = (now - datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 86400
+    kpi = f"detectionRecall {rec * 100:.0f}% (KPI ≥80%) — latest run {src}, {age:.1f}d old"
+    if age > 7:
+        print(f'FAIL detection-recall stale: {kpi}; run is >7d old [category: stale-evidence] evidence: {src} ts={ts} — fix: run run_saved_script(fault_inject) to refresh the detection-recall KPI')
+    elif rec < 0.8:
+        print(f'FAIL detection-recall below KPI: {kpi} < 80% [category: kpi-breach] evidence: {src} ts={ts} — fix: triage the missed injections in {src}, harden the named detectors, rerun run_saved_script(fault_inject)')
+    else:
+        print(f'OK {kpi}')
+PYEOF
