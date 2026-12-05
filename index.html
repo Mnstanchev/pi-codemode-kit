@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>pi-codemode-kit — Code Mode, ready to measure</title>
-<meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem: 427 tool schemas → 0 in prompt, 85–88.5% of tool payloads kept out of context in daily use (85–91% bench), measured per script. MIT, install in 2 minutes.">
+<meta name="description" content="Code Mode / programmatic tool calling for coding agents. Fix the MCP context window problem: 427 tool schemas → 0 in prompt, 85–88.2% of tool payloads kept out of context in daily use (85–91% bench), measured per script. MIT, install in 2 minutes.">
 <meta name="keywords" content="code mode, codemode, programmatic tool calling, mcp context window, mcp tools limit, too many mcp tools, context rot, context engineering, agent tool calling, token cost, coding agent, pi agent, mcp gateway">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta property="og:title" content="pi-codemode-kit — Code Mode, ready to measure">
@@ -20,7 +20,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
- {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. 88.5% of tool payloads kept out of the context window in daily use (85–91% bench), measured per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
+ {"@type":"SoftwareApplication","name":"pi-codemode-kit","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux","description":"Code Mode / programmatic tool calling for coding agents: agents write one script instead of calling MCP tools one by one. 88.2% of tool payloads kept out of the context window in daily use (85–91% bench), measured per script.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://opensource.org/licenses/MIT","url":"https://mnstanchev.github.io/pi-codemode-kit/"},
  {"@type":"SoftwareSourceCode","name":"pi-codemode-kit","codeRepository":"https://github.com/Mnstanchev/pi-codemode-kit","programmingLanguage":["TypeScript","JavaScript","Shell"],"license":"https://opensource.org/licenses/MIT"}]}
 </script>
 <style>
@@ -274,8 +274,8 @@ Returned to model       <span class="grn">190 chars</span>
       <p class="sec-sub">Two numbers. Confusing them is how disappointment starts.</p>
       <div class="math">
         <div>
-          <p class="statement"><mark>Per bulk step, 88.5%</mark> of tool payload never enters the context window — real, measured, per run.</p>
-          <p class="meta" style="margin-top:.6em">Daily use, not the bench: 790 script runs · 8,518 nested tool calls · <mark>88.5% of 8.9M chars of tool payload kept out of context</mark> · 97.6% of billed tokens served from cache (live ledgers, 2026-12-03)</p>
+          <p class="statement"><mark>Per bulk step, 88.2%</mark> of tool payload never enters the context window — real, measured, per run.</p>
+          <p class="meta" style="margin-top:.6em">Daily use, not the bench: 828 script runs · 8,665 nested tool calls · <mark>88.2% of 9.6M chars of tool payload kept out of context</mark> · 97.3% of billed tokens served from cache (live ledgers, 2026-12-05)</p>
           <p>End to end, about <strong>half the cost</strong> banks on agent-heavy sessions, because not every task is bulk.</p>
           <p>The "99%" you've seen elsewhere is a modeled per-step number; one team behind it publicly rewrote its own post to say so. This kit measures both numbers on <em>your</em> workspace, from the first install.</p>
         </div>
