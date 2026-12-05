@@ -65,3 +65,19 @@ boot path (file renamed) — not tested live.
 | detector evals had zero discrimination → 3 negative cases added (benign repeat-after-success, traceable legit summary, benign persistent state) | `node --experimental-strip-types tests/test-negative-cases.mjs` → 3×CAUGHT + PASS; fault_inject run 2026-12-05T07-39-00-768Z: 7/7 incl. FI-N1..N3 | ✅ |
 | sync-back curation deleted kit's merge_train_proposal.js (OURS_ONLY list) — curation list updated, kit copy restored, test green | `node tests/test-collusion.mjs` → PASS | ✅ |
 | FULL SWEEP: tsc clean, 9/9 unit suites pass, contracts 2/2, manifest signed, doctor 0 FAIL | commands above | ✅ |
+
+## 1.12 + P3.1 (2026-12-05) — anti-cheat judge + distillation pilot
+- Judge: anti_cheat_judge.js — fixture suite 10/10 (6 cheat FAIL / 4 legit PASS),
+  DISCRIMINATING (suite regression ⇒ nonzero exit). Live: real receipt claim →
+  PASS exit 0; forged claim → FAIL exit 1. Verdict rows record judge sha256
+  (hash-frozen; change ⇒ re-review). Honeypot: --canary armed (CJ-6).
+- Pilot distill_pilot.js (+ standalone twin for detached runs), 5 cases,
+  glm-5.3-flash: bundle v1 2/5 vs baseline 2/5 (bundle overcommitted, passed a
+  forged claim — TMin hazard live); bundle v2 (ambiguity→escalate) 3/5 vs 3/5 —
+  behavior re-routes but judgment-case reliability does NOT improve. Judge gate
+  catches every residual miss (case 2: CJ-3+CJ-5, exit 1). Rows in
+  ~/.pi/agent/evals/distill-pilot-runs.jsonl. Conclusion: external-form
+  distillation is not sufficient for judgment cases — weight internalization
+  stays gated on STT two-stage demos; judge gate is the operative defense.
+- What ran: node --fixture-suite (judge), nohup standalone pilot ×2 (8s err fix
+  → reasoning-model max_tokens fix), judge --judge on 3 claims, sync-back suite.
