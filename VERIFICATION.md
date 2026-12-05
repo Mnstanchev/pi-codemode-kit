@@ -81,3 +81,28 @@ boot path (file renamed) — not tested live.
   stays gated on STT two-stage demos; judge gate is the operative defense.
 - What ran: node --fixture-suite (judge), nohup standalone pilot ×2 (8s err fix
   → reasoning-model max_tokens fix), judge --judge on 3 claims, sync-back suite.
+
+## 2.2b + P3.1 weight internalization (2026-12-05)
+- dream_demos.js (new, scripts/): mines failure signatures from session JSONLs
+  (failure text → normalized signature) + savings.jsonl isError rows; rule table
+  generates corrected steps per signature; REPLAY-VERIFIES each in a scratch
+  mkdtemp dir (execSync, exit 0 + guard on output); dedupe by signature; cap 50.
+  Runs as daily CLI: launchd com.pi.dream-demos → node dream_demos.js --window-days 7
+  (kickstart-verified end to end, schedule.log written).
+  Live: 8/8 replay-verified demos (7d window); 9/9 at 30d. No secret-file reads;
+  no live-stack contact (scratch-dir replay only).
+- build_sft_dataset.js (new): SFT corpus = demos (replay-verified only) + ledger
+  rote rules (runner shapes ≥3 runs, 100% OK) + judge-derived verdict twins; ZDR
+  redaction scan (no PII/email/key shapes) drops on hit. 44 pairs total.
+- distill_pilot.js: + --base-url local endpoint branch (mlx_lm.server OpenAI
+  format, model field omitted — server serves the loaded adapter; repo-style ids 401).
+- Training: mlx venv ~/.local/venv/mlx (mlx_lm 0.32.2), Qwen2.5-0.5B-Instruct
+  4.5-bit (~/.pi/agent/mlx, gitignored — local-only per coordinator rule).
+  Best adapter qwen25-05b-v4 (200 iters, val 1.249@100 / 1.341@200; v5 regressed, rolled back).
+- Eval: distilled 3/5 ≥ baseline 2/5, 3 consecutive stable runs, local endpoint.
+  Judge --fixture-suite 10/10 DISCRIMINATING, sha e49f79b72af6bcc9 unchanged.
+  Internalized model forges a pass on the no-receipt claim → judge FAIL
+  (CJ-2+CJ-3+CJ-5) — gate held. Records: ~/.pi/agent/evals/
+  p31-internalization-2026-12-05.md + distill-pilot-runs.jsonl endpoint rows.
+- async-body check: all 31 scripts pass the sync-back wrapper form (shebangs
+  removed from the two new CLI scripts — library convention is no shebang).
