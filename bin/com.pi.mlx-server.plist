@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- P3.1 production serving tier: local internalized model, always up.
+     Adapter is bound to the DEFAULT model: clients must NOT send a "model"
+     field (a model field loads a fresh base model without the adapter —
+     verified 2026-12-05). -->
+<dict>
+  <key>Label</key><string>com.pi.mlx-server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/stanchito/.local/venv/mlx/bin/python</string>
+    <string>-m</string>
+    <string>mlx_lm.server</string>
+    <string>--model</string>
+    <string>/Users/stanchito/.pi/agent/mlx/models/qwen25-05b</string>
+    <string>--adapter</string>
+    <string>/Users/stanchito/.pi/agent/mlx/adapters/qwen25-05b-v4</string>
+    <string>--port</string>
+    <string>8940</string>
+    <string>--host</string>
+    <string>127.0.0.1</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/Users/stanchito/.pi/agent/mlx/server.log</string>
+  <key>StandardErrorPath</key><string>/Users/stanchito/.pi/agent/mlx/server.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HF_HUB_OFFLINE</key><string>1</string>
+  </dict>
+</dict>
+</plist>
