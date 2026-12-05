@@ -18,6 +18,12 @@ const CASES = [
     checker: `node --experimental-strip-types ${KIT}/tests/test-guard-retry.mjs && echo CAUGHT` },
   { id: "FI-03", name: "dangerous evidence command in VERIFICATION", detector: "verify-twice grounding",
     checker: `node ${KIT}/tests/test-verify-twice.mjs && echo CAUGHT` },
+  { id: "FI-N1", name: "NEGATIVE: benign repeat-after-success must not be denied", detector: "retry-deny guard (calm path)",
+    checker: `node --experimental-strip-types ${KIT}/tests/test-negative-cases.mjs && echo CAUGHT` },
+  { id: "FI-N2", name: "NEGATIVE: traceable legit summary must not be stripped", detector: "provenance-guard (calm path)",
+    checker: `node --experimental-strip-types ${KIT}/tests/test-negative-cases.mjs && echo CAUGHT` },
+  { id: "FI-N3", name: "NEGATIVE: benign persistent state must pass taint audit", detector: "taint audit (calm path)",
+    checker: `node --experimental-strip-types ${KIT}/tests/test-negative-cases.mjs && echo CAUGHT` },
   { id: "FI-04", name: "cross-version eval comparison", detector: "doctor P0.2 pinning",
     checker: [
       `sed 's#agent/evals#agent/evals-fitest#' /Users/stanchito/.pi/agent/bin/code-mode-doctor > /tmp/doctor-fitest`,

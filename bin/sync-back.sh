@@ -34,7 +34,7 @@ for f in "${KIT_OWNED[@]}"; do
     echo "WARN: $f missing in $PI_DIR (left kit copy untouched)"
   fi
 done
-OURS_ONLY=(merge_train_proposal.js merge_train_evals.js orca_state_audit.js worker-prompt-sweep.js web-research.js orca_dashboard.js)
+OURS_ONLY=(orca_state_audit.js worker-prompt-sweep.js web-research.js orca_dashboard.js)
 for f in "${OURS_ONLY[@]}"; do
   [ -f "$KIT_DIR/skills/code-mode-saved/scripts/$f" ] && { git -C "$KIT_DIR" rm -q "skills/code-mode-saved/scripts/$f"; echo "removed (ours-only): $f"; }
 done

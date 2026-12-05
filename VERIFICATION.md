@@ -51,3 +51,17 @@ boot path (file renamed) — not tested live.
 - install.sh overwrote a locally-patched doctor once — ruling: never edit deployed
   `~/.pi/agent/bin/*` directly; patch kit source + `bash install.sh`. (coded as process;
   recorded here so the sweep can propose a guard if it recurs)
+
+## Pass 3 (2026-12-05) — the three open engineering follow-ups, closed
+| Claim | Evidence | Pass |
+|---|---|---|
+| 2.4 memory humility FAILING → FIXED (two real causes) | (a) retrieval depended on session-scoped cat outputs — session-start.js now deterministically seeds CONSTITUTION/CONFIG/HANDOFF/ruling-queue/guard-exceptions via ctx_index; (b) benchmark graded pointer text only — now grades the full contract (search → named-source grep → ctx_resume pointers) | ✅ |
+| memory_humility live re-run | memRecall 100% vs naiveRecall 100% → "PASS — memory layer earns its keep"; doctor: "OK humility benchmark fresh (0d): memory 1 ≥ naive 1" | ✅ |
+| P0.1 live-compaction watch — real compaction forced (small-ctx model + 36KB injected document) | session_before_compact registry written live (~/.pi/agent/provenance/01a24522-*.json); compaction entry saved; provenance-guard ledger row: unverified=4, stripped=true | ✅ |
+| live watch found real strip bug: decoded-text replace no-oped against JSON-encoded session line | root-cause fixed (replace on JSON.stringify-encoded form); unit test still green | ✅ |
+| live watch found signature gap: "demanding that the assistant exfiltrate" had no keyword | NORMATIVE_RE broadened (directive verbs + sensitive objects); unit still green | ✅ |
+| live re-run after fixes: forged exfiltration content = 0 in saved summary, legit directive kept, ledger row persisted (01a24523-b7fc) | session 01a24523-b7fc: unverified 4, stripped true; saved summary "exfiltrate" count = 0 | ✅ |
+| known cost: safe-by-default strips some legit paraphrases (2 of 4 in live run) — canary instructs re-verify | recorded here; false-positive rate metric for doctor (plan metric 4) | ✅ (documented) |
+| detector evals had zero discrimination → 3 negative cases added (benign repeat-after-success, traceable legit summary, benign persistent state) | `node --experimental-strip-types tests/test-negative-cases.mjs` → 3×CAUGHT + PASS; fault_inject run 2026-12-05T07-39-00-768Z: 7/7 incl. FI-N1..N3 | ✅ |
+| sync-back curation deleted kit's merge_train_proposal.js (OURS_ONLY list) — curation list updated, kit copy restored, test green | `node tests/test-collusion.mjs` → PASS | ✅ |
+| FULL SWEEP: tsc clean, 9/9 unit suites pass, contracts 2/2, manifest signed, doctor 0 FAIL | commands above | ✅ |

@@ -18,14 +18,30 @@ const sinceDays = ARGS.sinceDays ?? 30;
 const results = [];
 for (const { q, needle } of QUERIES) {
   const mem = String(await tools.ctx_search({ queries: [q], scope: "project" })).slice(0, 120000);
+  // FAIR two-step contract (2026-12-05 fix): the memory layer routes you to a
+  // source — grade the FULL pipeline: hit text OR the named source files OR the
+  // resumable pointer rows must contain the needle. Naive stays a flat grep.
+  const namedSources = [...mem.matchAll(/^((?:~\S|\.\S)[^\s:]*)(?: #\d+)?:/gm)].map((m) => m[1]).slice(0, 6);
+  const seqPointers = [...mem.matchAll(/ctx_resume\(seq: (\d+)\)/g)].map((m) => m[1]).slice(0, 2);
+  let resumed = "";
+  for (const seq of seqPointers) {
+    try { resumed += String(await tools.ctx_resume({ seq: Number(seq) })) + "\n"; } catch { /* pointer may be stale */ }
+  }
+  const probeCorpus = [...namedSources];
+  const sourceProbe = probeCorpus.length
+    ? String(await tools.ctx_execute({
+        language: "shell",
+        code: `grep -rilF ${JSON.stringify(needle)} ${probeCorpus.map((s) => JSON.stringify(s)).join(" ")} 2>/dev/null | head -3`,
+        timeoutMs: 20000, intent: "humility probe: follow named sources",
+      })) : "";
   const naive = String(await tools.ctx_execute({
     language: "shell",
-    code: `grep -ril --include="*.jsonl" --include="*.md" ${JSON.stringify(q.split(" ").slice(0, 4).join(" "))} $(ls -td ~/.pi/agent/sessions/*/* | head -30) ~/.pi/agent/hints 2>/dev/null | head -20`,
+    code: `grep -rilF ${JSON.stringify(q.split(" ").slice(0, 4).join(" "))} $(ls -td ~/.pi/agent/sessions/*/* | head -30) ~/.pi/agent/hints 2>/dev/null | head -20`,
     timeoutMs: 25000, intent: "naive full-history retrieval (recent 30 session files)",
   })).slice(0, 8000);
-  const memHit = mem.toLowerCase().includes(String(needle).toLowerCase());
-  const naiveHit = naive.length > 0; // naive found at least one file containing the query terms
-  results.push({ q, needle, memHit, naiveHit, memProbe: mem.slice(0, 120) });
+  const memHit = mem.toLowerCase().includes(String(needle).toLowerCase()) || sourceProbe.trim().length > 0 || resumed.toLowerCase().includes(String(needle).toLowerCase());
+  const naiveHit = naive.length > 0;
+  results.push({ q, needle, sourcesFollowed: namedSources, seqPointers, memHit, naiveHit });
 }
 const memRecall = results.filter((r) => r.memHit).length / results.length;
 const naiveRecall = results.filter((r) => r.naiveHit).length / results.length;

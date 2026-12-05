@@ -60,6 +60,20 @@ store("session_start", {
 // re-discovery. Cheap: one call, bounded output.
 const cut = (s, n) => String(s).slice(0, n);
 const errOf = (r) => `ERR ${r.reason?.message ?? r.value}`;
+// v2.4 memory humility fix (2026-12-05): retrieval must not depend on whether
+// some past session happened to `cat` the state files — seed them deterministically.
+// ctx_index is idempotent and cheap; failures are advisory.
+const STATE_FILES = [
+  "CONSTITUTION.md", "CONFIG-harness.json", "HANDOFF-self-calibrating.md",
+  "ruling-queue.md", "guard-exceptions.yml",
+];
+const indexed = [];
+for (const f of STATE_FILES) {
+  try {
+    const r = await tools.ctx_index({ path: `/Users/stanchito/.pi/agent/${f}`, source: `agent-state-${f}` });
+    indexed.push(`${f}: ${String(r).split(",")[0]}`);
+  } catch { /* file may not exist yet */ }
+}
 let delta = null;
 if (graphProject) {
   try {
@@ -81,6 +95,7 @@ return {
   cwd,
   ...graphInfo,
   delta,
+  memory_seed: indexed,  // v2.4: deterministic state-file seeding (memory humility)
   resume: resume.status === "fulfilled" ? cut(resume.value, 1200) : errOf(resume),
   search_hits: search.status === "fulfilled" ? cut(search.value, 2500) : errOf(search),
   wall_ms: Date.now() - t0,
