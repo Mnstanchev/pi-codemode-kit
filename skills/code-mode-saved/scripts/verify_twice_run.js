@@ -9,7 +9,8 @@
 //       summary. If not done yet, returns "still running" — poll again later.
 // ARGS: { path?: string, firstVerdict?: string, runCommands?: boolean, poll?: boolean }
 // @tools: ctx_execute
-const shell = (code, t) => tools.ctx_execute({ language: "shell", code, timeoutMs: t ?? 20000, intent: "verify-twice production wrapper" });
+// ctx_execute prefixes shell results with an "exit N · size" line — strip it before parsing
+const shell = async (code, t) => String(await tools.ctx_execute({ language: "shell", code, timeoutMs: t ?? 20000, intent: "verify-twice production wrapper" })).replace(/^[^\n]*\n/, "");
 const RUNNER = "/tmp/run-verify-twice.mjs";
 const STATE = "/tmp/vt-run.json";
 
