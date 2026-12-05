@@ -645,7 +645,7 @@ echo "== success metrics roll-up (#5 abstention / #6 stale evals / #10 gap closu
 python3 - <<'PYEOF'
 # Roll-up of plan success metrics #5/#6/#10 into the doctor, same evidence the
 # eval scripts record. FAILs are SEVA-shaped (evidence / category / fix).
-import json, os, glob
+import json, os, glob, datetime
 home = os.path.expanduser("~")
 
 # #5 abstention accuracy (P1.5, KPI >=60%): aggregate all paired-eval rows.
@@ -707,8 +707,30 @@ for eid, res in sorted(runs.items()):
         (stale if n >= 5 else warmup).append(f"{eid} — disc=0 over {n} runs (pass {rate:.0%})" + ("" if n >= 5 else ", needs >=5 before retiring"))
 print(f"{'OK' if not stale else 'FAIL'} #6 eval discrimination: {len(runs)} evals tracked, {len(monitors)} health monitors, {len(stale)} stale, {len(warmup)} in warmup (<5 runs)" + (f" — stale: {'; '.join(stale)} [category: stale-eval] — fix: replace or retire the named evals (eval_select.js 1.7)" if stale else ""))
 
-# #10 grounded-verify gap closure (P0.7, KPI >=80%): flash-vs-frontier
-# verify-twice comparison. No such run recorded yet = missing evidence.
-gv = glob.glob(home + "/.pi/agent/evals/*gap*") + glob.glob(home + "/.pi/agent/evals/*verify*runs*") + glob.glob(home + "/.pi/agent/verify-twice/runs/*.json")
-print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no gap-closure/verify-twice run artifacts in ~/.pi/agent/evals/ or ~/.pi/agent/verify-twice/runs/ — fix: run verify-twice v2 on the same task set with both tiers and record closure % (P0.7)")
+# #10 grounded-verify gap closure (P0.7, KPI >=80%): latest flash-vs-frontier
+# gap-closure run (gap_closure.js) must be <=7d old with closure >=80%.
+best = None
+now = datetime.datetime.now(datetime.timezone.utc)
+for line in glob.glob(home + "/.pi/agent/evals/gap-closure-runs.jsonl"):
+    if os.path.exists(line):
+        for raw in open(line):
+            try: r = json.loads(raw)
+            except Exception: continue
+            if r.get("models", {}).get("flash") and r.get("ts") and (best is None or r["ts"] > best["ts"]):
+                best = r
+if best is None:
+    print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no rows in ~/.pi/agent/evals/gap-closure-runs.jsonl — fix: run node gap_closure.js --k 4 --fresh (P0.7)")
+else:
+    ts = best["ts"]
+    age = (now - datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 86400
+    c, v = best.get("closure"), best.get("verdict")
+    kpi = f"#10 gap closure {c if c is not None else 'INDETERMINATE'} (KPI >=80%) — flash {best.get('flashRate')}/prime {best.get('primeRate')}, verify {best.get('flashVerifyRate')}, k={best.get('k')} — latest run {age:.1f}d old"
+    if age > 7:
+        print(f"FAIL #10 stale: {kpi}; run is >7d old [category: stale-evidence] — fix: rerun node gap_closure.js --k 4 --fresh")
+    elif v == "PASS" and c is not None and c >= 0.8:
+        print(f"OK {kpi}")
+    elif v == "INDETERMINATE" or c is None:
+        print(f"WARN {kpi} — degenerate gap (flash == prime on this task set) [category: no-signal] — fix: recalibrate the task set to discriminate the tiers, rerun")
+    else:
+        print(f"FAIL #10 below KPI: {kpi} [category: kpi-breach] — fix: inspect perTask rows in evals/gap-closure-runs.jsonl, harden the verify-twice fix round, rerun")
 PYEOF
