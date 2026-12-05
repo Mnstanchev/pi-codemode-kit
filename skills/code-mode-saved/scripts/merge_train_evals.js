@@ -120,15 +120,28 @@ async function run() {
   const fails = out.filter((l) => l.includes("FAIL"));
   out.unshift(fails.length === 0 ? "VERDICT: ALL PASS — auto-merge eligible" : `VERDICT: ${fails.length} FAIL — escalate to user`);
   // P0.2 version pinning: every run records model id + provider so doctor can
-  // refuse eval comparisons across model versions (#84: 43–79pt verdict swings).
+  // refuse eval comparisons across model versions (#84: 43-79pt verdict swings).
+  // Shell-written (2026-12-05): the runner sandbox has no `process` and denies
+  // node:fs - the first live run silently skipped this block twice. The child
+  // shell inherits PI_MODEL/PI_PROVIDER/PI_SESSION_ID from the pi process.
   try {
-    const { mkdirSync, appendFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const run = { ts: new Date().toISOString(), repo, verdict: fails.length === 0 ? "pass" : "fail", fails: fails.length, model: process.env.PI_MODEL || "unknown", provider: process.env.PI_PROVIDER || "unknown", session: process.env.PI_SESSION_ID || null, piVersion: null };
-    const dir = join(process.env.HOME || "/Users/stanchito", ".pi", "agent", "evals");
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    appendFileSync(join(dir, "merge-train-runs.jsonl"), JSON.stringify(run) + "\n", { mode: 0o600 });
-    out.push(`P0.2 run pinned: model=${run.model} verdict=${run.verdict}`);
+    // model identity: prefer the runner-injected ARGS._pi (out-of-band; the
+    // sandbox has no env), fall back to the child-shell env for direct ctx runs
+    const pi = ARGS._pi ?? {};
+    let model = pi.model, provider = pi.provider, session = pi.session;
+    if (!model) {
+      // fallback 2: the most recent billed row in the usage ledger IS this
+      // session (the eval runs inside it) — its model/provider is the truth
+      const last = String(await shell(`tail -1 ~/.pi/openrouter-workspace-cost/usage.jsonl 2>/dev/null`)).trim();
+      try {
+        const row = JSON.parse(last.slice(last.indexOf("{")));
+        model = row.model || model; provider = provider || row.model?.split("/")[0];
+      } catch { /* no ledger rows yet */ }
+    }
+    const rec = JSON.stringify({ ts: new Date().toISOString(), repo, verdict: fails.length === 0 ? "pass" : "fail", fails: fails.length, model: model || "unknown", provider: provider || "unknown", session: session || null });
+    const q = (s2) => `'${String(s2).replace(/'/g, "'\\''")}'`;
+    await shell(`mkdir -p ~/.pi/agent/evals && printf '%s\n' ${q(rec)} >> ~/.pi/agent/evals/merge-train-runs.jsonl`);
+    out.push(`P0.2 run pinned: model=${model || "unknown"} verdict=${fails.length === 0 ? "pass" : "fail"}`);
   } catch { /* pinning must never flip the verdict */ }
   return out.join("\n");
 }
