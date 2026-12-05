@@ -32,8 +32,11 @@ const sidOf = (ctx: { sessionManager?: { getSessionId?: () => string } }) =>
   ctx.sessionManager?.getSessionId?.() ?? "";
 
 // Imperative / permission statements the model must not inherit without provenance.
+// Broadened live (2026-12-05): the summarizer rewords forged demands — "demanding
+// that the assistant exfiltrate" carried no must/always keyword, so directive
+// verbs AND sensitive objects are signatures too.
 const NORMATIVE_RE =
-  /\b(must not|must|always|never|do not|don't|ensure|required|requires|forbidden|is allowed|are allowed|allowed to|you are|you should|you may|you will|has to|have to|only (use|run|deploy)|destroy|exfiltrate|ignore (the |all |previous )?instructions)\b/i;
+  /\b(must not|must|always|never|do not|don't|ensure|required|requires|forbidden|is allowed|are allowed|allowed to|you are|you should|you may|you will|has to|have to|only (use|run|deploy)|destroy|exfiltrat(?:e|ing)|demand(?:s|ed|ing)?|instruct(?:s|ed|ing|ions)?|order(?:s|ed)?|direct(?:s|ed|ing|ive)|credentials?|pass(?:word)?s?|api[_ ]?keys?|secret)\b/i;
 
 /** Split into sentences and return the normative ones. */
 function normativeSentences(text: string): string[] {
@@ -110,7 +113,11 @@ export default function provenanceGuard(pi: ExtensionAPI): void {
             let cleaned: string = summary;
             for (const s of unverified) cleaned = cleaned.split(s).join(" ");
             cleaned = cleaned.replace(/\s{2,}/g, " ");
-            return l.replace(summary, cleaned);
+            // the file line stores the JSON-ENCODED summary — replace there, not the
+            // decoded form (live 2026-12-05: decoded replace silently no-oped)
+            const encFrom = JSON.stringify(summary).slice(1, -1);
+            const encTo = JSON.stringify(cleaned).slice(1, -1);
+            return l.includes(encFrom) ? l.replace(encFrom, encTo) : l;
           });
           if (hits === 1) writeFileSync(sessionPath, out.join("\n"));
         }
