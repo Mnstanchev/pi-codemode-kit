@@ -640,3 +640,75 @@ else:
     else:
         print(f'OK {kpi}')
 PYEOF
+
+echo "== success metrics roll-up (#5 abstention / #6 stale evals / #10 gap closure) =="
+python3 - <<'PYEOF'
+# Roll-up of plan success metrics #5/#6/#10 into the doctor, same evidence the
+# eval scripts record. FAILs are SEVA-shaped (evidence / category / fix).
+import json, os, glob
+home = os.path.expanduser("~")
+
+# #5 abstention accuracy (P1.5, KPI >=60%): aggregate all paired-eval rows.
+ok = tot = 0; latest = None
+ab = home + "/.pi/agent/evals/act-abstain-runs.jsonl"
+if os.path.exists(ab):
+    for line in open(ab):
+        try: r = json.loads(line)
+        except Exception: continue
+        a = r.get("abstentionAccuracy", "")
+        if isinstance(a, str) and "/" in a:
+            c, t = (int(x) for x in a.split("/"))
+            ok += c; tot += t; latest = (r.get("ts"), a)
+if tot:
+    acc = ok / tot * 100
+    print(f"{'OK' if acc >= 60 else 'FAIL'} #5 abstention accuracy {ok}/{tot} = {acc:.0f}% (KPI >=60%) — evals/act-abstain-runs.jsonl, latest {latest[1]} ts={latest[0]}" + ("" if acc >= 60 else " [category: kpi-breach] — fix: rerun the act-abstain eval (1.5) and triage the missed abstain pairs"))
+else:
+    print("FAIL #5 abstention accuracy: no paired-eval rows in evals/act-abstain-runs.jsonl [category: missing-evidence] — fix: run the act-abstain eval (1.5)")
+
+# #6 eval discrimination (P1.7, KPI: zero stale evals): same aggregation as
+# eval_select.js — an eval with >=5 runs and zero discrimination is stale.
+# Health monitors (fault-injection detectors) are exempt: always-caught is a
+# detector working, and staleness there is measured by the negative fixtures.
+runs = {}
+p = home + "/.pi/agent/evals/merge-train-runs.jsonl"
+if os.path.exists(p):
+    for line in open(p):
+        try: r = json.loads(line)
+        except Exception: continue
+        runs.setdefault("merge-train:" + os.path.basename(str(r.get("repo", "?")))[:24], []).append(r.get("verdict") == "pass")
+for f in glob.glob(home + "/.pi/agent/fault-injections/runs/*.json"):
+    try: r = json.load(open(f))
+    except Exception: continue
+    for res in r.get("results", []):
+        runs.setdefault("fault:" + str(res.get("id")), []).append(bool(res.get("caught")))
+if os.path.exists(ab):
+    for line in open(ab):
+        try: r = json.loads(line)
+        except Exception: continue
+        s, a = r.get("successRate", ""), r.get("abstentionAccuracy", "")
+        if isinstance(s, str) and "/" in s:
+            c, t = (int(x) for x in s.split("/"))
+            runs.setdefault("act-abstain:success", []).append(c == t)
+        if isinstance(a, str) and "/" in a:
+            c, t = (int(x) for x in a.split("/"))
+            runs.setdefault("act-abstain:abstention", []).append(c == t)
+stale, warmup, monitors = [], [], []
+for eid, res in sorted(runs.items()):
+    n = len(res)
+    if not n: continue
+    rate = sum(res) / n
+    if eid.startswith("fault:"):
+        monitors.append(f"{eid} caught={rate:.0%} ({n} runs)")
+        if n >= 5 and rate < 0.8:
+            stale.append(f"{eid} — detector below 80% over {n} runs, rerun fault_inject (do NOT retire)")
+        continue
+    disc = max(0.0, 0.5 - abs(rate - 0.5)) * 2
+    if disc == 0:
+        (stale if n >= 5 else warmup).append(f"{eid} — disc=0 over {n} runs (pass {rate:.0%})" + ("" if n >= 5 else ", needs >=5 before retiring"))
+print(f"{'OK' if not stale else 'FAIL'} #6 eval discrimination: {len(runs)} evals tracked, {len(monitors)} health monitors, {len(stale)} stale, {len(warmup)} in warmup (<5 runs)" + (f" — stale: {'; '.join(stale)} [category: stale-eval] — fix: replace or retire the named evals (eval_select.js 1.7)" if stale else ""))
+
+# #10 grounded-verify gap closure (P0.7, KPI >=80%): flash-vs-frontier
+# verify-twice comparison. No such run recorded yet = missing evidence.
+gv = glob.glob(home + "/.pi/agent/evals/*gap*") + glob.glob(home + "/.pi/agent/evals/*verify*runs*") + glob.glob(home + "/.pi/agent/verify-twice/runs/*.json")
+print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no gap-closure/verify-twice run artifacts in ~/.pi/agent/evals/ or ~/.pi/agent/verify-twice/runs/ — fix: run verify-twice v2 on the same task set with both tiers and record closure % (P0.7)")
+PYEOF
