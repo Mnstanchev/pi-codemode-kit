@@ -45,6 +45,13 @@ for (const { q, needle } of QUERIES) {
 }
 const memRecall = results.filter((r) => r.memHit).length / results.length;
 const naiveRecall = results.filter((r) => r.naiveHit).length / results.length;
+// Misrun guard (2026-12-05): ctx_search scope=project is cwd-relative. From a
+// session rooted elsewhere (e.g. an Orca bot home) every query returns no rows
+// and no named sources — writing that as a fail record would trip doctor. Fail
+// loudly instead of persisting.
+if (results.every((r) => !r.memHit && !r.sourcesFollowed.length && !r.seqPointers.length)) {
+  return { verdict: "MISRUN — project scope empty: ctx_search is cwd-relative; run this from a session rooted in ~/.pi/agent. No record written.", memRecall: `${(memRecall * 100).toFixed(0)}%`, naiveRecall: `${(naiveRecall * 100).toFixed(0)}%`, misses: results.map((r) => r.q) };
+}
 const record = { ts: new Date().toISOString(), sinceDays, memRecall, naiveRecall, verdict: memRecall >= naiveRecall ? "pass" : "fail", results };
 try {
   await tools.ctx_execute({
