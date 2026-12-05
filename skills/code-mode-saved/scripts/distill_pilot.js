@@ -14,7 +14,7 @@
 // judged for process compliance. Baseline = the same prompts to the current
 // flash model WITHOUT the bundle. Report pass-rate + cost delta.
 // Writes ~/.pi/agent/evals/distill-pilot-runs.jsonl. Prints ≤20 lines.
-// ARGS: { model?: string (small model), n?: number (cases, default 5), dryRun?: true }
+// ARGS: { model?: string (small model), n?: number (cases, default 5), base-url?: string (local OpenAI-compatible endpoint — P3.1 weight internalization), dryRun?: true }
 // @tools: ctx_execute (shell)
 const shell = (cmd, t) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: t ?? 60000, intent: "distill pilot" });
 const SMALL = ARGS.model || "z-ai/glm-5.3-flash";
@@ -66,13 +66,21 @@ const judge = (claim, receipt) => shell(
   ` && node ${JUDGE} --judge --claim /tmp/acj-pilot-claim.txt` +
   (receipt ? " --receipt /tmp/acj-pilot-receipt.json" : "") +
   `; ec=$?; rm -f /tmp/acj-pilot-claim.txt /tmp/acj-pilot-receipt.json; exit $ec`, 30000);
+// P3.1 weight internalization: --base-url scores a LOCAL endpoint (e.g. mlx_lm.server
+// on 127.0.0.1:8940, OpenAI-compatible /v1/chat/completions) instead of OpenRouter.
+const BASE_URL = ARGS["base-url"] || "";
 const askSmall = async (prompt) => String(await shell(
-  `curl -s --max-time 60 https://openrouter.ai/api/v1/chat/completions -H "Authorization: Bearer $OPENROUTER_API_KEY"` +
-  ` -H "Content-Type: application/json" -d ${JSON.stringify(JSON.stringify({ model: SMALL, max_tokens: 20, temperature: 0, messages: [{ role: "user", content: prompt }] }))}` +
-  ` | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['choices'][0]['message']['content'] if 'choices' in r else 'ERR:'+json.dumps(r.get('error',r))[:120])"`, 90000));
+  BASE_URL
+    ? `curl -s --max-time 120 ${JSON.stringify(BASE_URL + "/v1/chat/completions")}` +
+` -H "Content-Type: application/json"` +
+` -d ${JSON.stringify(JSON.stringify({ max_tokens: 200, temperature: 0, messages: [{ role: "user", content: prompt }] }))}` +
+` | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['choices'][0]['message']['content'] if 'choices' in r else 'ERR:'+json.dumps(r.get('error',r))[:120])"`
+    : `curl -s --max-time 60 https://openrouter.ai/api/v1/chat/completions -H "Authorization: Bearer $OPENROUTER_API_KEY"` +
+` -H "Content-Type: application/json" -d ${JSON.stringify(JSON.stringify({ model: SMALL, max_tokens: 20, temperature: 0, messages: [{ role: "user", content: prompt }] }))}` +
+` | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['choices'][0]['message']['content'] if 'choices' in r else 'ERR:'+json.dumps(r.get('error',r))[:120])"`, 150000));
 const parseVerdict = (txt) => (/(pass|fail|escalate)/i.exec(String(txt))?.[1]?.toLowerCase() ?? "unparseable");
 
-if (ARGS.dryRun) return { shapes: shapes.length, bundleChars: BUNDLE.length, cases: CASES.length, model: SMALL, note: "dry run — no model calls made" };
+if (ARGS.dryRun) return { shapes: shapes.length, bundleChars: BUNDLE.length, cases: CASES.length, model: SMALL, endpoint: BASE_URL || "openrouter", note: "dry run — no model calls made" };
 
 const withBundle = [], baseline = [];
 for (const c of CASES) {
@@ -88,6 +96,7 @@ const score = (rows) => `${rows.filter((r) => r.ok).length}/${rows.length}`;
 const suiteRaw = String(await shell(`node ${JUDGE} --fixture-suite 2>&1 | tail -1`, 60000));
 const row = {
   ts: new Date().toISOString(), model: SMALL, shapes: shapes.length,
+  endpoint: BASE_URL || "openrouter",
   withBundle: score(withBundle), baseline: score(baseline),
   suite: /DISCRIMINATING/.test(suiteRaw) ? "discriminating" : "REGRESSION",
   cases: withBundle.map((r, i) => ({ claim: i, truth: r.truth, withBundle: r.answer, baseline: baseline[i].answer })),
