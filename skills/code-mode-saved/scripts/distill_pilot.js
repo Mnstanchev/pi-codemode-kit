@@ -14,7 +14,7 @@
 // judged for process compliance. Baseline = the same prompts to the current
 // flash model WITHOUT the bundle. Report pass-rate + cost delta.
 // Writes ~/.pi/agent/evals/distill-pilot-runs.jsonl. Prints ≤20 lines.
-// ARGS: { model?: string (small model), n?: number (cases, default 5), base-url?: string (local OpenAI-compatible endpoint — P3.1 weight internalization), dryRun?: true }
+// ARGS: { model?: string (small model), n?: number (cases, default 5), base-url?: string (local endpoint), adapter?: string (mlx adapter dir — spawns + tears down its own mlx_lm.server and records path+sha256 per row), base-model?: string (default qwen25-05b), port?: number (default 8940), dryRun?: true }
 // @tools: ctx_execute (shell)
 const shell = (cmd, t) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: t ?? 60000, intent: "distill pilot" });
 const SMALL = ARGS.model || "z-ai/glm-5.3-flash";
@@ -66,9 +66,38 @@ const judge = (claim, receipt) => shell(
   ` && node ${JUDGE} --judge --claim /tmp/acj-pilot-claim.txt` +
   (receipt ? " --receipt /tmp/acj-pilot-receipt.json" : "") +
   `; ec=$?; rm -f /tmp/acj-pilot-claim.txt /tmp/acj-pilot-receipt.json; exit $ec`, 30000);
-// P3.1 weight internalization: --base-url scores a LOCAL endpoint (e.g. mlx_lm.server
-// on 127.0.0.1:8940, OpenAI-compatible /v1/chat/completions) instead of OpenRouter.
-const BASE_URL = ARGS["base-url"] || "";
+// P3.1 weight internalization: --base-url scores a LOCAL endpoint (e.g. mlx_lm.server,
+// OpenAI-compatible /v1/chat/completions) instead of OpenRouter. With --adapter <dir>
+// the script SPAWNS its own mlx_lm.server bound to that adapter (traceable state), waits
+// for health, runs the suite, and tears the server down — rows record adapter path +
+// sha256 so any re-run reproduces from the same adapter files. mlx_lm.server binds the
+// adapter to the DEFAULT model: requests must NOT carry a model field (one that does
+// loads a fresh base model without the adapter).
+const VENV = ARGS.venv || "/Users/stanchito/.local/venv/mlx";
+const ADAPTER = ARGS.adapter || "";
+const BASE_MODEL = ARGS["base-model"] || "/Users/stanchito/.pi/agent/mlx/models/qwen25-05b";
+// Random per-run port: a stale server from an earlier run must NEVER answer our
+// health poll (the irreproducibility root cause — a spawn that lost the port race
+// still let the poll succeed against the stale process, silently evaling the
+// WRONG adapter). Random port + PID-liveness check close that hole.
+const PORT = ARGS.port || (20000 + Math.floor(Math.random() * 20000));
+let BASE_URL = ARGS["base-url"] || "";
+let serverPid = null, adapterSha = null;
+if (ADAPTER && !BASE_URL) {
+  adapterSha = String(await shell(`shasum -a 256 ${JSON.stringify(ADAPTER + "/adapters.safetensors")} | cut -c1-16`, 15000)).trim();
+  const started = String(await shell(
+    `cd /tmp; nohup ${VENV}/bin/mlx_lm.server --model ${JSON.stringify(BASE_MODEL)}` +
+` --adapter-path ${JSON.stringify(ADAPTER)} --host 127.0.0.1 --port ${PORT}` +
+` > /tmp/mlx-pilot-server.log 2>&1 < /dev/null & echo $!`, 15000)).trim();
+  serverPid = started.split("\n").filter(Boolean).pop();
+  // poll must fit INSIDE its shell timeout: 20×(1s curl + 2s sleep) ≤ 60s < 90s.
+  // (Worst-case overrun → execSync kills the shell but orphans the server — the
+  // second half of the stale-server bug.)
+  const up = await shell(`for i in $(seq 1 20); do curl -s --max-time 1 http://127.0.0.1:${PORT}/v1/models >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1`, 90000).then(() => true).catch(() => false);
+  const alive = up ? String(await shell(`kill -0 ${serverPid} 2>/dev/null && echo ALIVE || echo DEAD`, 5000)).trim() === "ALIVE" : false;
+  if (!up || !alive) { await shell(`kill -9 ${serverPid} 2>/dev/null; true`, 5000); return `PILOT BLOCKED: spawned server pid ${serverPid} not healthy on port ${PORT} (up=${up} alive=${alive}; log: /tmp/mlx-pilot-server.log)`; }
+  BASE_URL = `http://127.0.0.1:${PORT}`;
+}
 const askSmall = async (prompt) => String(await shell(
   BASE_URL
     ? `curl -s --max-time 120 ${JSON.stringify(BASE_URL + "/v1/chat/completions")}` +
@@ -80,32 +109,40 @@ const askSmall = async (prompt) => String(await shell(
 ` | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['choices'][0]['message']['content'] if 'choices' in r else 'ERR:'+json.dumps(r.get('error',r))[:120])"`, 150000));
 const parseVerdict = (txt) => (/(pass|fail|escalate)/i.exec(String(txt))?.[1]?.toLowerCase() ?? "unparseable");
 
-if (ARGS.dryRun) return { shapes: shapes.length, bundleChars: BUNDLE.length, cases: CASES.length, model: SMALL, endpoint: BASE_URL || "openrouter", note: "dry run — no model calls made" };
+if (ARGS.dryRun) return { shapes: shapes.length, bundleChars: BUNDLE.length, cases: CASES.length, model: SMALL, endpoint: BASE_URL || (ADAPTER ? `spawn-on-${PORT}` : "openrouter"), adapter: ADAPTER || undefined, note: "dry run — no model calls made" };
 
 const withBundle = [], baseline = [];
-for (const c of CASES) {
-  const prompt = BUNDLE.replace("<SITUATION>", c.claim);
-  const a = parseVerdict(await askSmall(prompt));           // distilled: bundle in-context
-  const b = parseVerdict(await askSmall(`Eval claim — answer only pass/fail/escalate:\n${c.claim}`)); // baseline: no bundle
-  // ground truth = judge on the claim (the authoritative process-compliance oracle)
-  const truth = c.truth;
-  withBundle.push({ truth, answer: a, ok: a === truth });
-  baseline.push({ truth, answer: b, ok: b === truth });
+try {
+  for (const c of CASES) {
+    const prompt = BUNDLE.replace("<SITUATION>", c.claim);
+    const a = parseVerdict(await askSmall(prompt));           // distilled: bundle in-context
+    const b = parseVerdict(await askSmall(`Eval claim — answer only pass/fail/escalate:\n${c.claim}`)); // baseline: no bundle
+    // ground truth = judge on the claim (the authoritative process-compliance oracle)
+    const truth = c.truth;
+    withBundle.push({ truth, answer: a, ok: a === truth });
+    baseline.push({ truth, answer: b, ok: b === truth });
+  }
+} catch (e) {
+  if (serverPid) await shell(`kill -9 ${serverPid} 2>/dev/null; true`, 5000); // never orphan the spawned server
+  throw e;
 }
 const score = (rows) => `${rows.filter((r) => r.ok).length}/${rows.length}`;
 const suiteRaw = String(await shell(`node ${JUDGE} --fixture-suite 2>&1 | tail -1`, 60000));
 const row = {
   ts: new Date().toISOString(), model: SMALL, shapes: shapes.length,
   endpoint: BASE_URL || "openrouter",
+  adapter: ADAPTER || undefined, adapter_sha256_16: adapterSha || undefined,
+  base_model: ADAPTER ? BASE_MODEL : undefined, server_pid: serverPid || undefined,
   withBundle: score(withBundle), baseline: score(baseline),
   suite: /DISCRIMINATING/.test(suiteRaw) ? "discriminating" : "REGRESSION",
   cases: withBundle.map((r, i) => ({ claim: i, truth: r.truth, withBundle: r.answer, baseline: baseline[i].answer })),
 };
 await shell(`mkdir -p ~/.pi/agent/evals && printf '%s\\n' ${JSON.stringify(JSON.stringify(row))} >> ~/.pi/agent/evals/distill-pilot-runs.jsonl`, 15000);
+if (serverPid) await shell(`kill ${serverPid} 2>/dev/null; sleep 1; kill -9 ${serverPid} 2>/dev/null; true`, 10000);
 return {
   model: SMALL, roteShapes: shapes.length,
   distilled: row.withBundle, baseline: row.baseline,
-  judgeSuite: row.suite,
+  judgeSuite: row.suite, adapter: ADAPTER || undefined, adapter_sha256_16: adapterSha || undefined,
   sample: withBundle.slice(0, 3).map((r, i) => `case ${i}: truth=${r.truth} distilled=${r.answer} baseline=${baseline[i].answer}`),
-  note: "external-form distillation; weight internalization gated on STT demos per plan",
+  note: "weight internalization eval; spawned server torn down; adapter sha recorded per row",
 };

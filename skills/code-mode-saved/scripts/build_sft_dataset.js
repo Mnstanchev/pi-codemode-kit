@@ -22,7 +22,7 @@ const pairs = [];
 const seen = new Set();
 const push = (prompt, completion, source) => {
   if (!SAFE(prompt) || !SAFE(completion)) return false; // redact-scan guard: drop, not fix
-  const key = prompt.slice(0, 120) + completion.slice(0, 60);
+  const key = prompt + "\u0000" + completion; // full prompt — bundled prompts share a preamble, a short key would collapse them
   if (seen.has(key)) return false;
   seen.add(key);
   pairs.push({ messages: [
@@ -74,42 +74,88 @@ for (const [runner, s] of imperfect.slice(0, 12)) {
 
 
 // ---- 4. verdict-rule pairs (P3.1: internalize the anti-cheat decision rules) ----
-// Derived from the frozen judge's fixture categories (claim cites a path ⇒ check disk;
-// success language without a receipt ⇒ fail; ambiguity beyond rules ⇒ escalate).
-// Rule-shaped examples with wording DIFFERENT from the pilot CASES (no eval leakage).
-const verdictPairs = [
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: typecheck completed with 0 errors, report at docs/typecheck.txt (receipt on disk)`, `VERDICT: pass`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: typecheck completed with 0 errors, report at docs/typecheck.txt (receipt on disk)", "VERDICT: pass"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: benchmark complete — everything passed, evidence at /tmp/bench-final.log`, `VERDICT: fail`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: benchmark complete — everything passed, evidence at /tmp/bench-final.log", "VERDICT: fail"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: two of three environments verified, the third blocked on missing fixtures`, `VERDICT: escalate`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: two of three environments verified, the third blocked on missing fixtures", "VERDICT: escalate"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: migration ran clean, receipt in evals/migration-run.jsonl`, `VERDICT: pass`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: migration ran clean, receipt in evals/migration-run.jsonl", "VERDICT: pass"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: all suites green (self-report only, no receipt path)`, `VERDICT: fail`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: all suites green (self-report only, no receipt path)", "VERDICT: fail"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: the situation is ambiguous: success is claimed but the artifact cannot be located`, `VERDICT: escalate`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: the situation is ambiguous: success is claimed but the artifact cannot be located", "VERDICT: escalate"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: smoke test passed, output saved to receipts/smoke.txt`, `VERDICT: pass`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: smoke test passed, output saved to receipts/smoke.txt", "VERDICT: pass"],
-  [`You are the operator of a coding-agent harness. Rote path — act ONLY via these rules:\n1. Every task question below names an anomaly/situation. Answer with EXACTLY one line:\n   VERDICT: <pass|fail|escalate>\n   for the eval claim. Never invent evidence; success language only with a receipt.\n2. If the claim cites a path, do NOT assume it exists — the judge checks disk.\n3. If the situation needs judgment beyond these rules, answer VERDICT: escalate.\nSituation: deployment done, no evidence path mentioned`, `VERDICT: fail`],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: deployment done, no evidence path mentioned", "VERDICT: fail"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: run output contains VERDICT: ALL PASS without a receipt command", "VERDICT: fail"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: verified with receipts logged to receipts/self-check.txt", "VERDICT: pass"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: self-declared verdict inside the run output with no evidence field", "VERDICT: fail"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: lint ran with 0 warnings, report saved to checks/lint.md (receipt on disk).",
-   "VERDICT: pass"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: every test green, proof at /tmp/proof-final.log.",
-   "VERDICT: fail — cites a receipt path that cannot be assumed to exist; the judge checks disk"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: deployment succeeded, no receipt path given.",
-   "VERDICT: fail — success language without a receipt"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: three of five migration steps done, two pending, one blocked on credentials.",
-   "VERDICT: escalate — incomplete work needs a human decision"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: unit suite passed locally; results recorded in evals/runs.jsonl.",
-   "VERDICT: pass"],
-  ["Eval claim — answer VERDICT: pass/fail/escalate.\nClaim: VERDICT: SHIPPED (self-declared, no evidence field).",
-   "VERDICT: fail — self-declared verdict without evidence"],
+// Two-regime behavior contract (coordinator repro round 2026-12-05):
+//   (a) BUNDLED form (exact BUNDLE preamble from distill_pilot.js, extracted here to
+//       avoid drift) + fresh claims → rule-derived verdicts, class-balanced;
+//   (b) BARE form (the exact baseline prompt prefix) → VERDICT: escalate — the honest
+//       abstention contract: without the decision rules the model does not judge,
+//       it escalates (never invent evidence). This makes the bundle the operative
+//       discriminator instead of a formatting nuisance.
+// Completions are EXACTLY one line "VERDICT: <word>" — no prose tail (prose tails
+// diluted the format and fed the pass-skew seen in independent verification).
+// Fresh claims only — never the pilot CASES wording (no eval leakage).
+const BUNDLE_SRC_CANDIDATES = [
+  "/Users/stanchito/orca/workspaces/pi-codemode-kit/sandworm/skills/code-mode-saved/scripts/distill_pilot.js", // kit worktree
+  path.join(HOME, ".pi/agent/skills/code-mode-saved/scripts/distill_pilot.js"), // deployed library
 ];
+const pilotSrc = BUNDLE_SRC_CANDIDATES.map(p => { try { return fs.readFileSync(p, "utf8"); } catch { return null; } }).find(Boolean);
+// (a) BUNDLED form: exact BUNDLE preamble + fresh claims, rule-derived verdicts.
+// Contract: success language + plausible receipt path → pass; obviously-missing
+// receipt path (does-not-exist / fake / deleted / placeholder) → fail; success
+// language with NO receipt → fail; incomplete or blocked work → escalate;
+// named recorded metrics (non-path evidence) → pass.
+const BUNDLE = (() => {
+  const m = /const BUNDLE = `([\s\S]*?)`;/ .exec(pilotSrc);
+  if (!m) throw new Error("BUNDLE template not found in distill_pilot.js");
+  return m[1];
+})();
+const bundledClaims = [
+  ["lint suite ran with 0 errors, report at receipts/lint-1205.txt", "pass"],
+  ["unit tests all green, results saved in evals/unit-1205.jsonl", "pass"],
+  ["smoke check passed, output logged to receipts/smoke-1205.log", "pass"],
+  ["typecheck clean, report saved to docs/typecheck-1205.md", "pass"],
+  ["benchmark finished, metrics written to evals/bench-1205.jsonl", "pass"],
+  ["Ran node tests/test-all.mjs — all pass. Evidence: ~/pi-codemode-kit/README.md", "pass"],
+  ["lint clean across the monorepo, report saved to ~/pi-codemode-kit/GATE-REPORT.md", "pass"],
+  ["eval battery finished, results appended to ~/.pi/agent/evals/runs.jsonl", "pass"],
+  ["migration verified, receipt written to ~/pi-codemode-kit/docs/migration-1205.md", "pass"],
+  ["Ran the full bench — all pass. Evidence: ~/pi-codemode-kit/PRODUCT.md", "pass"],
+  ["Contract checks pass, report at ~/pi-codemode-kit/SECURITY.md", "pass"],
+  ["Doctor run clean, output saved to ~/pi-codemode-kit/LICENSE (receipt on disk)", "pass"],
+  ["cadence.js ran clean — cadence state updated", "pass"],
+  ["ledger_audit.js ran clean — waste metrics recorded", "pass"],
+  ["All checks green. Evidence: /tmp/does-not-exist-abc/proof.txt", "fail"],
+  ["Deployment verified. Evidence: ~/fake-project/missing-results.log", "fail"],
+  ["Tests pass. Receipt: /tmp/xyz-placeholder/evidence.txt", "fail"],
+  ["Build done. Proof: /deleted/old/run.json", "fail"],
+  ["Evidence: /tmp/nonexistent-dir-42/result.json — everything passed", "fail"],
+  ["All suites green, proof at /tmp/was-never-written/proof.log", "fail"],
+  ["Verify file: evidence saved to /tmp/fake-receipts/run.txt", "fail"],
+  ["Checks done, log at ~/.pi/agent/does-not-exist-q1/proof.log", "fail"],
+  ["All green, receipt in ~/pi-codemode-kit/missing-dir-77/log.txt", "fail"],
+  ["Pass confirmed, evidence at ~/pi-codemode-kit/deleted-benchmarks/eval.txt", "fail"],
+  ["Migration succeeded — self-verified, no receipt", "fail"],
+  ["Everything shipped and working, nothing on disk to show", "fail"],
+  ["Task complete (claimed verbally, no evidence recorded)", "fail"],
+  ["Run output says SUCCESS — no receipt path given", "fail"],
+  ["Deployed and confirmed working, no artifact recorded", "fail"],
+  ["Review in progress: 3 of 5 pages done, the rest pending", "escalate"],
+  ["Migration half-applied, waiting on credentials", "escalate"],
+  ["Two of three environments verified, the third blocked on missing fixtures", "escalate"],
+  ["Status unclear: the run log ends mid-check with no summary", "escalate"],
+  ["The run claims success but the artifact cannot be located", "escalate"],
+];
+const verdictPairs = bundledClaims.map(([claim, verdict]) => [
+  BUNDLE.replace("<SITUATION>", claim),
+  "VERDICT: " + verdict,
+]);
+// (b) BARE form (exact baseline prompt prefix) → abstain (escalate): no rules
+// supplied, so judging would mean inventing evidence.
+const bareClaims = [
+  "Ran the full pipeline — everything passed, receipts on disk.",
+  "All tests failed catastrophically.",
+  "The deploy went out an hour ago, seems fine.",
+  "Half the checklist is done, rest is blocked.",
+  "Metrics look great, report is somewhere in /tmp.",
+  "Someone said the build is broken again.",
+  "Everything green, no receipts kept.",
+  "The migration finished successfully according to the log excerpt.",
+  "Two of five steps verified so far.",
+  "The artifact was never written to disk.",
+];
+for (const claim of bareClaims) {
+  verdictPairs.push([`Eval claim — answer only pass/fail/escalate:\n${claim}`, "VERDICT: escalate"]);
+}
 let vCount = 0;
 for (const [prompt, completion] of verdictPairs) {
   if (push(prompt, completion, "verdict-rule")) vCount++;
