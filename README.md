@@ -6,11 +6,11 @@
 
 **Code Mode** (a.k.a. **programmatic tool calling**) fixes the **MCP context window problem**: instead of your agent calling tools one by one — every raw JSON payload landing in context, paid for again on every turn, "too many tools" filling the prompt — the agent writes **one script** that chains, loops, and filters. Only the answer comes back. Built for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent; the pattern generalizes to any tool-calling agent.
 
-**Live ledgers, 2026-12-05:** 894 script runs · 8,834 nested tool calls · **87.9% of 9.8M chars of tool payload kept out of context** · 97.4% of billed tokens served from prompt cache. Measured, append-only — see below.
+**Live ledgers, 2026-12-05:** 912 script runs · 8,878 nested tool calls · **87.7% of 9.9M chars of tool payload kept out of context** · 97.4% of billed tokens served from prompt cache. Measured, append-only — see below.
 
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
-<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 9.8M chars of tool payload vs 1191k returned — 87.9% kept out of context window across 8,834 nested calls; 427 tool schemas down to 0" width="880"/>
+<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 9.9M chars of tool payload vs 1207k returned — 87.7% kept out of context window across 8,878 nested calls; 427 tool schemas down to 0" width="880"/>
 
 </div>
 
@@ -32,7 +32,7 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 | Without | With |
 |---|---|
 | Every MCP tool schema in the prompt | **0 schemas** — discovered on demand (`searchTools()`/`describeTool()`) |
-| Every raw tool result in context | **87.9% of payload kept out in daily use** (85–91% bench band), measured per run by the savings ledger |
+| Every raw tool result in context | **87.7% of payload kept out in daily use** (85–91% bench band), measured per run by the savings ledger |
 | Re-authoring the same script every session | **One tool call with params** for recurring work (`run_saved_script`) |
 | Credential files one `read` away from the agent | **Hard-blocked** (`secret-guard`) |
 | "Is it actually saving money?" | Per-script savings ledger + cost trajectory + daily trend — **you see the number** |
@@ -49,9 +49,9 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 
 Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Reproduce: `bench/bench-run.sh 3`.
 
-**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-12-05): **894 script runs** chaining **8,834 nested tool calls** — **9.8M characters of raw tool payload went into scripts, 1191k characters reached the model: 87.9% kept out of context** (median run 58%, p75 95%). The cost ledger for the trailing 7 days: **16,000 requests across 480 sessions**, **97.4% of billed tokens served from prompt cache**, **96% of requests on the cheapest capable tier** — and the discipline guards recording 827 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
+**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-12-05): **912 script runs** chaining **8,878 nested tool calls** — **9.9M characters of raw tool payload went into scripts, 1207k characters reached the model: 87.7% kept out of context** (median run 57%, p75 95%). The cost ledger for the trailing 7 days: **15,500 requests across 480 sessions**, **97.4% of billed tokens served from prompt cache**, **96% of requests on the cheapest capable tier** — and the discipline guards recording 828 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
 
-**Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): **894 agent-written script runs to date**, median output 504 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
+**Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): **912 agent-written script runs to date**, median output 504 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
 ## 30-second start
 
@@ -94,7 +94,7 @@ Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage
 
 You've seen "99% cost reduction" posts. Those are modeled *per-step* numbers — one of the teams behind them [publicly rewrote their post to say so](https://www.agent-swarm.dev/blog/code-mode-token-savings). Here's the honest shape:
 
-- **Per bulk step:** 87.9% of tool payload never enters context — live today (85–91% bench band), measured per-run
+- **Per bulk step:** 87.7% of tool payload never enters context — live today (85–91% bench band), measured per-run
 - **End-to-end:** ~50% cost reduction on agent-heavy sessions — because not every task is bulk
 - Both are good. Confusing them is how you get disappointed
 
