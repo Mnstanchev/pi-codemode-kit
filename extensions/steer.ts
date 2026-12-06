@@ -13,7 +13,9 @@ import { recordDecision } from "./decision-store.ts";
 type Sender = (msg: string, opts?: unknown) => void;
 let sender: Sender | undefined;
 const lastSent = new Map<string, number>();
-const COALESCE_MS = 60_000;
+const COALESCE_MS = 600_000; // 10 min per kind — 60s made a stuck streak re-steer every minute
+const MAX_STEERS_PER_HOUR = 6; // global flood cap per session
+const sentTimes = new Map<string, number[]>();
 
 export function bindSteerSender(pi: unknown): void {
   // Sticky: first valid binding wins. Every extension calls this with the same
@@ -30,8 +32,11 @@ function logError(line: string): void {
 
 export function deliverSteer(sessionId: string, kind: string, msg: string): boolean {
   const now = Date.now();
+  const times = (sentTimes.get(sessionId) ?? []).filter((t) => now - t < 3_600_000);
+  if (times.length >= MAX_STEERS_PER_HOUR) { logError(`RATE-CAPPED sid=${sessionId} kind=${kind}`); return false; }
   if (now - (lastSent.get(kind) ?? 0) < COALESCE_MS) return false; // coalesce same-kind floods
   lastSent.set(kind, now);
+  times.push(now); sentTimes.set(sessionId, times);
   try { recordDecision(sessionId, "guard-steer", msg.slice(0, 200)); } catch { /* decision store must never block the steer */ }
   if (!sender) { logError(`NO-SENDER kind=${kind} sid=${sessionId}`); return false; }
   try { sender(msg, { deliverAs: "steer" }); return true; }

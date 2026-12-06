@@ -26,7 +26,7 @@ const BLOCK = [
   `${homedir()}/.netrc`,
 ];
 
-const SECRETISH = /(^|[\s"'=])(\.[^/\s]*\.env|\.[^/\s]*env\b)|\.env\b|\.pem\b|\.key\b|id_rsa|\.p12\b|\.pfx\b/;
+const SECRETISH = /(^|[\s"'=])(\.[^/\s]*\.env|\.[^/\s]*env\b)|(?<![\w.\\])\.env\b|\.pem\b|\.key\b|id_rsa|\.p12\b|\.pfx\b/; // 2026-12-06: lookbehind so `process.env` / `process\.env` in command text is not a secret-file read
 
 export default function secretGuard(pi: ExtensionAPI): void {
   pi.on("tool_call", async (event, ctx) => {
@@ -66,7 +66,7 @@ export default function secretGuard(pi: ExtensionAPI): void {
         if (n >= 2 && unattended) {
           // 2026-12-06: event ctx has no sendUserMessage — deliver via steer.ts
           bindSteerSender(pi);
-          deliverSteer(sid, "secret-guard",
+          deliverSteer(sid2, "secret-guard",
             `GUARD STEER (secret-guard): you have now attempted a secret-file read ${n} times and every attempt is denied. Do NOT try .env/.pem/.key again. Use --env-file-if-exists=.env for test suites, or pass test env vars explicitly on the command line. Continue the task without secret reads.`,
           );
         }
