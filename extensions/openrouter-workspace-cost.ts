@@ -3,6 +3,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { recordDecision } from "./decision-store.ts";
+import { bindSteerSender, deliverSteer } from "./steer.ts";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -85,20 +86,19 @@ const HANDOFF_INSTRUCTION =
 // silently if the session is shutting down. Every steer is recorded in the
 // hash-chained decision store so a later turn cannot honestly claim it was
 // never told (2026-11-29 item 18; survives compaction).
+// 2026-12-06: the event ctx has NO sendUserMessage (typeof undefined — probe
+// evidence); the old `ctx.sendUserMessage?.()` silently no-op'd every steer.
+// Delivery now goes through steer.ts bound to the pi object; same-kind steers
+// coalesce (60s) so a flood of fires cannot stack 48 messages.
 function injectSteering(
-  ctx: { sendUserMessage?: (msg: string, opts?: unknown) => void; sessionManager?: { getSessionId?: () => string } },
+  ctx: { sessionManager?: { getSessionId?: () => string } },
   text?: string,
 ): void {
   const msg = text ?? HANDOFF_INSTRUCTION;
-  try {
-    const sid = (() => { try { return ctx.sessionManager?.getSessionId?.() ?? ""; } catch { return ""; } })();
-    if (sid) recordDecision(sid, "guard-steer", msg.slice(0, 200));
-  } catch { /* decision store must never block the steer */ }
-  try {
-    ctx.sendUserMessage?.(msg, { deliverAs: "steer" });
-  } catch {
-    /* session may be terminating; ledger marker still records the fire */
-  }
+  let sid = "";
+  try { sid = ctx.sessionManager?.getSessionId?.() ?? ""; } catch { /* sid is best-effort */ }
+  const kind = text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff";
+  deliverSteer(sid, kind, msg);
 }
 const LADDER_STEER =
   "GUARD STEER (discovery ladder, again): you keep stacking raw bash/read/grep calls. " +
@@ -156,6 +156,7 @@ const pendingNudge = new Map<string, string>(); // toolResult nudge -> surfaced 
 const VERIFY_RE = /\b(npm (run )?test|pytest|cargo test|go test|vitest|jest|playwright|tsc |--check|build|lint)\b/i;
 
 export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
+  bindSteerSender(pi); // the ONLY working steer path — event ctx lacks sendUserMessage
   // OpenRouter's Activity dashboard uses this application title. It makes each
   // Pi workspace visible as a separate app/category without sending paths.
   pi.on("before_provider_headers", (event, ctx) => {
@@ -203,6 +204,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       const longHold =
         /\btimeout\s+(?:[2-9]\d\d|\d{4,})\b/.test(bashCmd) || // timeout >= 200s
         /while[^\n]{0,40}(sleep|marker|done)/.test(bashCmd) ||
+        /\bsleep\s+([3-9]\d|\d{3,})\b/.test(bashCmd) || // sleep >=30s holds the turn too (2026-12-06, stankov worker)
         (name === "ctx_execute" && Number((event as { input?: { timeoutMs?: number } }).input?.timeoutMs ?? 0) > 120_000);
       if (longHold) {
         // 2026-11-30 final ruling: warnings don't hold. The violation is now
@@ -212,6 +214,11 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           try { appendFileSync(join(homedir(), ".pi", "agent", "held-turn-allow.log"), `${new Date().toISOString()} ${name}: ${bashCmd.slice(0, 80)}\n`); } catch {}
         } else if (name === "ctx_execute") {
           return { block: true, reason: "Held-turn guard: this ctx_execute can block >120s (timeoutMs > 120000). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
+        } else if (/\bsleep\s+([3-9]\d|\d{3,})\b/.test(bashCmd)) {
+          // 2026-12-06 (stankov worker): bash was toast-only, so the worker
+          // routed around blocked ctx_execute calls into `bash … sleep 150`.
+          // A bash sleep >=30s holds the turn just the same — block it too.
+          return { block: true, reason: "Held-turn guard: this bash holds the turn >120s (sleep >=30s). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
         } else {
           l.firedSinceLastRow = true;
           ctx.ui.notify(`Held turn detected: bash with timeout/poll can block >120s. Detach the job, end the turn, check the marker once later.`, "warning");

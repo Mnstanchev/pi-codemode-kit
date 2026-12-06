@@ -159,3 +159,11 @@ boot path (file renamed) — not tested live.
 - Route stats at close: local 6/7 graded-ok on prod rows (session-start + fleet-ping
   shapes), flash 0/2 (fallback-only samples — selection bias noted in doctor);
   judge fixture suite 10/10 (sha e49f79b72af6bcc9 unchanged).
+
+## 2026-12-06 — steering delivery fix (stankov worker diagnosis)
+
+- **Root cause:** `ctx.sendUserMessage` is `undefined` on event ctxs (probe: /tmp/steer-probe.log); the `?.` no-op'd 983 decision-store-recorded steers — zero delivered. Verified: `pi.sendUserMessage` delivers and persists (probe marker landed as a user message in the scratch session).
+- **Fix:** new `extensions/steer.ts` (sticky `bindSteerSender(pi)` + coalescing per kind 60s + loud failures to `~/.pi/agent/steer-errors.log`); wired into openrouter-workspace-cost, secret-guard, provenance-guard.
+- **Loophole closed:** bash `sleep >=30s` now BLOCKS under the held-turn guard (was toast-only; the stankov worker routed around blocked ctx_execute calls into `bash … sleep 150`).
+- **False positive fixed:** context-mode ctx_execute held-turn guard now only fires on an EXPLICIT `timeoutMs > 120000` (absent param inherits the 600s cap but is not a request to wait). Patch updated in `bin/reapply-patches.sh` and applied to the installed copy.
+- **Verified live** (fresh pi process, scratch session `--private-tmp-steer-live2--`): ctx_execute without timeoutMs ran; two `sleep 1` produced a delivered `GUARD STEER (sleep-poll)` user message; long-timeout ctx_execute blocked; HELD_TURN_ALLOW inside script env does not bypass (by design); unit test `tests/test-steer-delivery.mjs` passes.
