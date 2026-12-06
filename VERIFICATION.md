@@ -167,3 +167,8 @@ boot path (file renamed) — not tested live.
 - **Loophole closed:** bash `sleep >=30s` now BLOCKS under the held-turn guard (was toast-only; the stankov worker routed around blocked ctx_execute calls into `bash … sleep 150`).
 - **False positive fixed:** context-mode ctx_execute held-turn guard now only fires on an EXPLICIT `timeoutMs > 120000` (absent param inherits the 600s cap but is not a request to wait). Patch updated in `bin/reapply-patches.sh` and applied to the installed copy.
 - **Verified live** (fresh pi process, scratch session `--private-tmp-steer-live2--`): ctx_execute without timeoutMs ran; two `sleep 1` produced a delivered `GUARD STEER (sleep-poll)` user message; long-timeout ctx_execute blocked; HELD_TURN_ALLOW inside script env does not bypass (by design); unit test `tests/test-steer-delivery.mjs` passes.
+
+### Follow-up (2026-12-06, same day): steer flood + secret-guard false positive
+- Unattended non-marathon guards (ladder, repeat-call, sleep-poll, verification-split, failed-streak) injected the emergency HANDOFF stop-order — wrong text, re-fired every 6 raw calls / every minute (60s coalescing). They now steer their own specific text; HANDOFF stop-order is reserved for marathon caps + churn.
+- steer.ts: per-kind coalescing 60s → 10 min; new global cap 6 delivered steers/hour/session (rate-capped fires logged to steer-errors.log).
+- secret-guard: my sid/sid2 typo caused a TDZ ReferenceError that poisoned 5 tool calls in worker session 01a24ca1 (fixed); `process\.env` in command text false-matched `\.env\b` — lookbehind `(?<![\w.\\])` added. Unit-tested in tests/test-steer-delivery.mjs.

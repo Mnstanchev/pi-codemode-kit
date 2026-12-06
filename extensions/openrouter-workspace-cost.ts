@@ -242,7 +242,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         ctx.ui.notify(msg, "warning");
         // 2026-11-29 evidence: the 12:35 INTERACTIVE session got 4 toasts and kept
         // polling until 15:03 — toasts don't stop pollers. Steer every session.
-        injectSteering(ctx, isUnattended() ? undefined : SLEEP_STEER);
+        injectSteering(ctx, SLEEP_STEER); // specific text both modes — stop polling, not the task
       }
       ladderState.set(sid, l);
       return;
@@ -288,7 +288,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         repeatCalls.set(rkey, r);
         const msg = `Repeated identical call (${r.count}x: ${name}). The same (tool,arguments) pair keeps returning the same result — stop retrying blind. Read the actual refusal/error, change the approach, or record the blocker.`;
         ctx.ui.notify(`Repeat-call loop: ${r.count}x ${name}`, "warning");
-        injectSteering(ctx, isUnattended() ? undefined : msg);
+        injectSteering(ctx, msg); // specific text in both modes — HANDOFF stop-order is for marathon/churn only
       }
     } catch { /* dedupe must never break the call */ }
     // --- Verification-split (item 13) + evidence tracking (item 15) ---
@@ -302,7 +302,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     if ((verifyStreak.get(sid) ?? 0) >= 10 && (sessionGuard.get(sid)?.requests ?? 0) > 50) {
       verifyStreak.set(sid, 0); // once per crossing
       ctx.ui.notify("Verification streak: 10 test/build calls in a long session. Split verification into a fresh short session (handoff + ctx_search resume) — compaction recovery costs ~55 degraded steps.", "warning");
-      injectSteering(ctx, isUnattended() ? undefined : "GUARD STEER (verification split): write the handoff, end this session, and run the remaining verification in a fresh short session resuming via ctx_search.");
+      injectSteering(ctx, "GUARD STEER (verification split): write the handoff, end this session, and run the remaining verification in a fresh short session resuming via ctx_search.");
     }
     // --- Stale-state / world-moved-on (item 10) ---
     try {
@@ -345,7 +345,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (n === 3) {
           pendingNudge.set(sid3, name3);
           ctx.ui.notify(`3 consecutive failures on ${name3} — STOP iterating blind. One ctx_search (or orca search) over the indexed sessions first: the working form is likely in a previous session. Then persist it in hints/.`, "warning");
-          injectSteering(ctx, isUnattended() ? undefined : `GUARD STEER (failed streak): you have failed ${name3} three times in a row with different inputs — blind iteration is the most expensive loop there is. Run ONE ctx_search over indexed sessions for the working form (previous sessions solved this exact class), apply it, and record the pattern in skills/code-mode-saved/hints/. Only then continue.`);
+          injectSteering(ctx, `GUARD STEER (failed streak): you have failed ${name3} three times in a row with different inputs — blind iteration is the most expensive loop there is. Run ONE ctx_search over indexed sessions for the working form (previous sessions solved this exact class), apply it, and record the pattern in skills/code-mode-saved/hints/. Only then continue.`);
         }
       } catch { /* nudge must never break the result */ }
       return; // toolResult rows produce no ledger rows

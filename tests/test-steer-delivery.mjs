@@ -67,3 +67,23 @@ const unblocked = handlers.tool_call(
 assert.ok(!(unblocked && unblocked.block === true), "short bash sleep must not be blocked");
 
 console.log("steer-delivery: all assertions passed");
+
+// Secret-guard regressions (2026-12-06, stankov worker): `process\.env` in a
+// command is NOT a secret-file read; real .env denial #2 steers without the
+// sid TDZ crash that poisoned 5 tool calls in session 01a24ca1.
+process.env.ORCA_TERMINAL_HANDLE = "test";
+const { default: sg } = await import("../extensions/secret-guard.ts");
+const sgh = {};
+sg({ on: (n, h) => { sgh[n] = h; }, ui: { notify: () => {} } });
+const sgCtx = () => ({ sessionManager: { getSessionId: () => "sg-steer-test" }, cwd: "/tmp", ui: { confirm: async () => false } });
+const grepEnv = await sgh.tool_call(
+  { name: "bash", input: { command: `grep -rho "process\\.env\\.[A-Z_]*" node_modules/@bus/core/src | sort -u | head -12` } },
+  sgCtx(),
+);
+assert.strictEqual(grepEnv, undefined, "process\\.env grep must not be denied as a secret-file read");
+const deny1 = await sgh.tool_call({ name: "read", input: { path: "/repo/.env" } }, sgCtx());
+const deny2 = await sgh.tool_call({ name: "read", input: { path: "/repo/.env" } }, sgCtx());
+assert.ok(deny1?.block && deny2?.block, "real .env reads stay denied");
+assert.ok(!JSON.stringify(deny2).includes("before initialization"), "no sid TDZ crash on the steer path");
+assert.ok(steers.some((s) => s.msg.includes("GUARD STEER (secret-guard)")), "second .env denial delivered a secret-guard steer");
+console.log("secret-guard: all assertions passed");
