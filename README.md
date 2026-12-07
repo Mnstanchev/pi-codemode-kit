@@ -6,11 +6,11 @@
 
 **Code Mode** (a.k.a. **programmatic tool calling**) fixes the **MCP context window problem**: instead of your agent calling tools one by one — every raw JSON payload landing in context, paid for again on every turn, "too many tools" filling the prompt — the agent writes **one script** that chains, loops, and filters. Only the answer comes back. Built for the [pi](https://github.com/earendil-works/pi-coding-agent) coding agent; the pattern generalizes to any tool-calling agent.
 
-**Live ledgers, 2026-12-06:** 1065 script runs · 9,287 nested tool calls · **87.0% of 10.5M chars of tool payload kept out of context** · 96.5% of billed tokens served from prompt cache. Measured, append-only — see below.
+**Live ledgers, 2026-12-07:** 1068 script runs · 9,295 nested tool calls · **87.0% of 10.5M chars of tool payload kept out of context** · 96.7% of billed tokens served from prompt cache. Measured, append-only — see below.
 
 [![install](https://img.shields.io/badge/install-2%20minutes-blue)](#how-to-use) [![measured](https://img.shields.io/badge/measured-in%20production-3fb950)](#what-you-gain) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![node](https://img.shields.io/badge/node-%E2%89%A522-green)](https://nodejs.org)
 
-<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 10.5M chars of tool payload vs 1358k returned — 87.0% kept out of context window across 9,287 nested calls; 427 tool schemas down to 0" width="880"/>
+<img src="assets/context.svg?v=20261129-2" alt="Code Mode vs MCP tool calling, measured in daily use: 10.5M chars of tool payload vs 1365k returned — 87.0% kept out of context window across 9,295 nested calls; 427 tool schemas down to 0" width="880"/>
 
 </div>
 
@@ -49,9 +49,9 @@ Code Mode (programmatic tool calling) replaces the dance with one script: the mo
 
 Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Reproduce: `bench/bench-run.sh 3`.
 
-**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-12-06): **1065 script runs** chaining **9,287 nested tool calls** — **10.5M characters of raw tool payload went into scripts, 1358k characters reached the model: 87.0% kept out of context** (median run 57%, p75 93%). The cost ledger for the trailing 7 days: **9,500 requests across 510 sessions**, **96.5% of billed tokens served from prompt cache**, **99% of requests on the cheapest capable tier** — and the discipline guards recording 1007 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
+**Measured in daily use, not just in the bench** (live append-only ledgers from one production workspace, updated 2026-12-07): **1068 script runs** chaining **9,295 nested tool calls** — **10.5M characters of raw tool payload went into scripts, 1365k characters reached the model: 87.0% kept out of context** (median run 57%, p75 93%). The cost ledger for the trailing 7 days: **9,500 requests across 450 sessions**, **96.7% of billed tokens served from prompt cache**, **100% of requests on the cheapest capable tier** — and the discipline guards recording 1028 interventions when agents drifted. The kit ships both ledgers; `node bin/read-ledger.js` prints yours.
 
-**Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): **1065 agent-written script runs to date**, median output 549 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
+**Reference point from a real workspace** (11 repos, production servers, 18 MCP servers): **1068 agent-written script runs to date**, median output 554 characters, ~50% end-to-end cost reduction on agent-heavy sessions. Your numbers will differ — the kit *measures* yours.
 
 ## 30-second start
 
