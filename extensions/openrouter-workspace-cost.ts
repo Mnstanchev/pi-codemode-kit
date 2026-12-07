@@ -80,7 +80,7 @@ const HANDOFF_INSTRUCTION =
   "Immediately write HANDOFF.md in the worktree with: task state, what is done, what is next, " +
   "verification evidence (commands + outputs), and open questions. Commit it, then send " +
   "`orca orchestration worker_done --outcome <succeeded|failed> --taskId <id> --dispatchId <id>` " +
-  "and stop. A fresh session will resume from the artifacts.";
+  "and END THE SESSION - a fresh session resumes from it via ctx_search. Do not start new work lines."; 
 
 // Inject a steering message the model sees on its next turn. Falls back
 // silently if the session is shutting down. Every steer is recorded in the
@@ -108,7 +108,7 @@ const SLEEP_STEER =
   "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
   "Launch the job detached or end the turn, then use ONE ctx_execute that waits for the exit markers " +
   "INSIDE the script and prints only the final summary.";
-const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; }>();
+const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
@@ -387,7 +387,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         const sawEvidence = textParts.some((p: { text?: string }) => /exit 0|passed|OK|✓|green/i.test(p.text ?? ""));
         if (sawEvidence) lastEvidence.set(sid, now);
       }
-      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<string>(), costAtFirstFire: 0, churnSteered: false };
+      const g = sessionGuard.get(sid) ?? { requests: 0, costUsd: 0, fired: new Set<string>(), costAtFirstFire: 0, churnSteered: false, ctxSoft: false, ctxHard: false };
       nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;
@@ -412,6 +412,27 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           if (isUnattended()) injectSteering(ctx); // toast is invisible to an unattended session
         }
       });
+      // --- Context-budget guard (PLAN sec 1A): with cache-reads at ~0.1x,
+      // cost per request grows with session context length; the 1M window
+      // never triggers auto-compaction, so sessions grow to 400-800k tokens.
+      // Steer once at soft (checkpoint soon), once at hard (checkpoint now).
+      // Steer-only - never blocks.
+      const u = (event.message.usage ?? {}) as Record<string, number>;
+      const ctxLen = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
+      const CTX_SOFT = CFG.cost?.contextBudgetSoft ?? 250_000;
+      const CTX_HARD = CFG.cost?.contextBudgetHard ?? 400_000;
+      if (ctxLen >= CTX_SOFT) {
+        const kb = Math.round(ctxLen / 1000);
+        if (ctxLen >= CTX_HARD && !g.ctxHard) {
+          g.ctxHard = true;
+          ctx.ui.notify(`Context budget: ${kb}k tokens - every request re-bills all of it. Checkpoint now: /compact or HANDOFF.md + commit.`, "warning");
+          injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
+        } else if (ctxLen >= CTX_SOFT && !g.ctxSoft) {
+          g.ctxSoft = true;
+          ctx.ui.notify(`Context budget: ${kb}k tokens - plan to /compact or checkpoint soon.`, "warning");
+          if (isUnattended()) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
+        }
+      }
       // Churn detector (item 9): spend AFTER the first marathon fire is churn the
       // guard failed to prevent — mt4 crossed $1 at fire and ended at $4.17.
       if (g.fired.size > 0 && g.fired.has(0)) {

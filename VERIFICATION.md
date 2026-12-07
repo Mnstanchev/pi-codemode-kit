@@ -172,3 +172,11 @@ boot path (file renamed) — not tested live.
 - Unattended non-marathon guards (ladder, repeat-call, sleep-poll, verification-split, failed-streak) injected the emergency HANDOFF stop-order — wrong text, re-fired every 6 raw calls / every minute (60s coalescing). They now steer their own specific text; HANDOFF stop-order is reserved for marathon caps + churn.
 - steer.ts: per-kind coalescing 60s → 10 min; new global cap 6 delivered steers/hour/session (rate-capped fires logged to steer-errors.log).
 - secret-guard: my sid/sid2 typo caused a TDZ ReferenceError that poisoned 5 tool calls in worker session 01a24ca1 (fixed); `process\.env` in command text false-matched `\.env\b` — lookbehind `(?<![\w.\\])` added. Unit-tested in tests/test-steer-delivery.mjs.
+
+
+## 2026-12-07 — ruling sweep: economics plan (docs/PLAN-token-economics.md)
+
+- **R3 ADOPTED:** marathon/cost-cap sessions checkpoint (HANDOFF.md + chain marker + auto-resume) instead of pushing through. Implemented: context-budget guard (soft 250k / hard 400k, steer-only), HANDOFF_INSTRUCTION ends "END THE SESSION - fresh session resumes", bin/checkpoint-resume.mjs with chain<3/day + 15-min min-gap, checkpoint-chain.mjs unit-tested.
+- **R1 ADOPTED as measurement rule:** do NOT lower thresholds yet. Weekly audit reports median post-fire churn; lower unattended thresholds one notch (100/$1.5 -> 75/$1.0) ONLY if median churn >$0.50 for two consecutive audits post-steering-fix. Evidence: $45.15 churn was caused by silent steering (fixed), not late thresholds.
+- **R2 REJECTED:** tighter raw-call cap. Ladder-fired sessions = 5% of spend (F4). Revisit trigger: ladder share >10% for two consecutive audits. Graph-first coaching via delivered steers stays.
+- **Guard hygiene:** steering now actually delivers (steer.ts, sticky pi-bind); bash sleep>=30s blocks under held-turn; contextBudgetSoft/Hard keys read from CONFIG-harness.json (defaults in code).
