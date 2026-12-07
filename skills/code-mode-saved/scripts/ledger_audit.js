@@ -59,4 +59,10 @@ const r = await tools.bash({
   command: "python3 - <<'PYEOF'\n" + py + "\nPYEOF",
   timeout: 30,
 });
+await tools.bash({ command: "mkdir -p /Users/stanchito/.pi/agent/audit-reports" });
+try {
+  const report = (typeof r === 'object' && r !== null) ? (r.output ?? JSON.stringify(r)) : String(r);
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync("/Users/stanchito/.pi/agent/audit-reports/ledger-audit-" + new Date().toISOString().slice(0,10) + ".txt", report);
+} catch (e) { /* report file is best-effort */ }
 return r;
