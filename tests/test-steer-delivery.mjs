@@ -1,15 +1,20 @@
-// Steer delivery + held-turn false-positive regression test (2026-12-06).
+// Steer delivery + held-turn + secret-guard regression tests (2026-12-06/07).
 // Background: event ctxs expose NO sendUserMessage — the old
 // `ctx.sendUserMessage?.()` silently no-op'd 983 recorded steers. Delivery now
 // goes through extensions/steer.ts bound to the pi object. This test drives the
-// REAL tool_call handler of openrouter-workspace-cost and asserts the steer is
+// REAL tool_call handler of openrouter-workspace-cost and asserts steers are
 // actually delivered (not just recorded), plus:
 //  - bash sleep >=30s is now BLOCKED (stankov worker loophole closed)
 //  - bash sleep <30s still only warns (legit short waits stay usable)
+//  - unattended ladder fires steer LADDER_STEER, NOT the HANDOFF stop-order
+//    (2026-12-07: fresh worker 01a24f2a died after 6 raw calls)
+//  - secret-guard: `process\.env` in command text is not a secret-file read;
+//    real .env denial #2 steers without the sid TDZ crash
 // Run: node --experimental-strip-types tests/test-steer-delivery.mjs
 import assert from "node:assert";
 import guard from "../extensions/openrouter-workspace-cost.ts";
 import { bindSteerSender, deliverSteer } from "../extensions/steer.ts";
+import sg from "../extensions/secret-guard.ts";
 
 const steers = [];
 const fakePi = {
@@ -43,7 +48,7 @@ assert.strictEqual(steers[0].opts.deliverAs, "steer");
 
 // Coalescing: an immediate same-kind fire must NOT stack a second message
 handlers.tool_call({ name: "bash", input: { command: "sleep 2" } }, mkCtx());
-assert.strictEqual(steers.length, 1, "same-kind steers coalesce within 60s");
+assert.strictEqual(steers.length, 1, "same-kind steers coalesce within the window");
 
 // Coalesce window must not suppress LATER distinct fires: different kind steers
 const before = steers.length;
@@ -68,11 +73,28 @@ assert.ok(!(unblocked && unblocked.block === true), "short bash sleep must not b
 
 console.log("steer-delivery: all assertions passed");
 
+// Unattended ladder fire must NOT inject the HANDOFF stop-order (2026-12-07:
+// fresh worker 01a24f2a died after 6 raw calls when this still said "GUARD
+// TRIPPED … stop"). It must steer LADDER_STEER — coach, don't stop.
+process.env.ORCA_TERMINAL_HANDLE = "test"; // isUnattended()
+const ladderHandlers = {};
+guard({
+  on: (n, h) => { ladderHandlers[n] = h; },
+  ui: { notify: () => {} },
+  sendUserMessage: () => { throw new Error("event-ctx sender must NOT be used"); },
+});
+const savedCount = steers.length;
+for (let i = 0; i < 6; i++) {
+  ladderHandlers.tool_call({ name: "bash", input: { command: `grep -rn x src/file${i}.ts` } }, mkCtx());
+}
+assert.ok(steers.length > savedCount, "unattended ladder fire must steer");
+assert.match(steers[steers.length - 1].msg, /GUARD STEER \(discovery ladder/);
+assert.ok(!steers.some((s) => s.msg.includes("GUARD TRIPPED")), "no HANDOFF stop-order from ladder fires");
+console.log("unattended ladder: all assertions passed");
+
 // Secret-guard regressions (2026-12-06, stankov worker): `process\.env` in a
 // command is NOT a secret-file read; real .env denial #2 steers without the
 // sid TDZ crash that poisoned 5 tool calls in session 01a24ca1.
-process.env.ORCA_TERMINAL_HANDLE = "test";
-const { default: sg } = await import("../extensions/secret-guard.ts");
 const sgh = {};
 sg({ on: (n, h) => { sgh[n] = h; }, ui: { notify: () => {} } });
 const sgCtx = () => ({ sessionManager: { getSessionId: () => "sg-steer-test" }, cwd: "/tmp", ui: { confirm: async () => false } });
