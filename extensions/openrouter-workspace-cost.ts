@@ -268,7 +268,10 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           "warning",
         );
         if (isUnattended()) {
-          injectSteering(ctx); // the model must SEE the rule, not just a toast
+          // 2026-12-07: unattended ladder fires used the HANDOFF stop-order —
+          // a fresh worker died after 6 raw calls (session 01a24f2a). Coach,
+          // don't stop: only marathon/churn caps demand a handoff.
+          injectSteering(ctx, LADDER_STEER);
         } else if (l.fires >= 2) {
           // 2026-11-29 evidence: interactive sessions fire the ladder toast 13–28x
           // (bbipharma/impeccable/Dashorca) and keep laddering — the 2nd fire steers.
