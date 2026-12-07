@@ -1,0 +1,14 @@
+import assert from "node:assert";
+import { parseChain, decide, bumpChain } from "../bin/checkpoint-chain.mjs";
+assert.strictEqual(parseChain("plain handoff"), 0, "no marker = 0");
+assert.strictEqual(parseChain("x\ncheckpoint-chain: 2\n"), 2);
+const ok = decide({ handoffText: "H", nowMs: 10_000_000 });
+assert.ok(ok.allow && ok.chain === 1, "fresh handoff allows chain 1");
+assert.strictEqual(decide({ handoffText: "" }).reason, "no-handoff");
+assert.strictEqual(decide({ handoffText: "checkpoint-chain: 3" }).reason, "chain-cap");
+assert.strictEqual(decide({ handoffText: "checkpoint-chain: 2" }).chain, 3);
+assert.strictEqual(decide({ handoffText: "H", lastResumeMs: 9_400_000, nowMs: 10_000_000 }).reason, "min-gap");
+assert.strictEqual(bumpChain("H", 1).includes("checkpoint-chain: 1"), true);
+assert.strictEqual(bumpChain("checkpoint-chain: 1\n", 2).includes("checkpoint-chain: 2"), true);
+assert.ok(!bumpChain("checkpoint-chain: 1\n", 2).includes("checkpoint-chain: 1\ncheckpoint-chain"), "no duplicate markers");
+console.log("checkpoint-chain: all assertions passed");
