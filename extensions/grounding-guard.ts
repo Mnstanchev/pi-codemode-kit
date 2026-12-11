@@ -31,7 +31,9 @@ function conf() {
       cfg = { graphFirst: g.graphFirst !== false, citationRetries: Number.isInteger(g.citationRetries) ? g.citationRetries : 2 };
     } catch { /* keep last good values */ }
   }
-  return cfg;
+  // PI_GROUNDING_GRAPHFIRST=0 is the per-process ablation switch (bin/discovery-eval.js --graph-first off);
+  // it never touches the shared config, so concurrent sessions are unaffected.
+  return process.env.PI_GROUNDING_GRAPHFIRST === "0" ? { ...cfg, graphFirst: false } : cfg;
 }
 
 const sidOf = (ctx: { sessionManager?: { getSessionId?: () => string } }) => {
@@ -57,7 +59,7 @@ export default function (pi: ExtensionAPI) {
     if (!graphActive) return;
     const reason = discoveryBlock(event.toolName, input);
     if (!reason) return;
-    log(sid, "graph-first-block", `${event.toolName}: ${JSON.stringify(input).slice(0, 120)}`);
+    log(sid, "graph-first-block", `cwd=${ctx.cwd} ${event.toolName}: ${JSON.stringify(input).slice(0, 100)}`);
     return { block: true, reason };
   });
 
