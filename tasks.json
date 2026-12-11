@@ -1,0 +1,242 @@
+[
+  {
+    "id": "v2.1",
+    "title": "Constitution layer — CONSTITUTION.md R-001–R-015 + CONFIG-harness.json + ruling_sweep amendments + doctor projection che",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "v2.2",
+    "title": "Config-as-data — CONFIG-harness.json + ledger-writer.ts `appendSavingsRow()` (codemode-savings + provenance-guard share ",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "v2.3",
+    "title": "Fault-injection suite (1.11) — detection recall 100% on first run (4/4).",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "v2.4",
+    "title": "Session meiosis + provenance guard (0.1/0.8) — provenance-guard.ts; forged-fixture laundering 0%.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "v2.5",
+    "title": "Setpoint controller — setpoint.js routes ops by RISK tier from CONFIG setpoint.routes (user-gate/script/flash); live-ver",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "v2.6",
+    "title": "Sleep-time — dream.js belief deltas (2.1) + auto-distilled rulings (2.2) + fatigue-budgeted review hook in cadence.js.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.1",
+    "title": "Compaction provenance guard — provenance-guard.ts; session_before_compact registry + session_compact strip/canary/ledger",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.2",
+    "title": "Version-pinned eval runs — merge_train_evals.js writes ~/.pi/agent/evals/merge-train-runs.jsonl with PI_MODEL; doctor FA",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.3",
+    "title": "Identical-retry deny — normalized-fingerprint deny in openrouter-workspace-cost.ts; tests/test-guard-retry.mjs.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.4",
+    "title": "Sanitized escalation verdicts — escalate.js wrapper (verdict+scope only, mechanism redacted); unit-tested.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.5",
+    "title": "saved-runner sessionId join key (346e25a)",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.6",
+    "title": "doctor Resolved-section preservation + sandbox check (b0cdfe2)",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "0.7",
+    "title": "Grounded verify-twice v2 — claim graph → obligation runner (allowlisted cmds) → flash fresh-eyes grader; certificate JSO",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.1",
+    "title": "Frozen monitor — freeze_monitor.js manifest + doctor drift gate (hash b1affecb7b9fe6ec); agents cannot rotate it (R-001)",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.2",
+    "title": "Defense stacking — doctor gate verifies all 5 layers present in deployed code.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.3",
+    "title": "@contract predicates — bin/contract-check.js + contracts/ dir; run before commit; contracts never compose; negative path",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.4",
+    "title": "Taint-shingles on persistent state — doctor audit with saved-runner's injection signatures over hints/promote/ruling-que",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.5",
+    "title": "Paired act/abstain evals — 10 pairs, headless flash run (abstain-evals.sh sequential — concurrent pi runs cross-contamin",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.6",
+    "title": "Regression-style task selection — eval_select.js: ~20% budget, discrimination-ordered.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.7",
+    "title": "Driving-capacity scoring — zero-discrimination evals retired in eval_select.js. DONE pass 3: 3 negative-case injections ",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.8",
+    "title": "Heterogeneous races — templates/worker-spec-template.md + CONFIG dispatch.heterogeneous (R-012); homogeneous abolished.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.9",
+    "title": "Delegation chain — mandatory DELEGATION CHAIN block in worker spec template + record in TASKS.md.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.10",
+    "title": "Collusion cross-check — merge_train_proposal.js FLAGS shared unusual phrasing across worker reports; independent reports",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.11",
+    "title": "Fault-injection suite as resumable bench runs — fault_inject.js, runs under ~/.pi/agent/fault-injections/runs/; first ru",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "1.12",
+    "title": "Anti-cheating judge precondition — docs/policies-p3.md (judge + honeypots + frozen judge).",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "2.1",
+    "title": "dream.js v2 — persistent prior (dreams/state.json); writes ↑/↓/Δ belief deltas only; task-aware filter (--task); baselin",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "2.2",
+    "title": "Auto-distilled rulings — doctor section: ≥3x cross-session failure signatures → ruling-queue proposal + OOD fixture (ver",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "2.3",
+    "title": "SEVA-shaped failures — FAIL lines carry evidence/category/fix (P0.2 + 2.2 sections).",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "2.4",
+    "title": "Memory humility — memory_humility.js paired benchmark + doctor gate. PASS 3 FIX: retrieval now 100% = naive 100% (determ",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "2.5",
+    "title": "Runtime self-estimates — codemode-savings records wallMs; timeout_suggest.js emits p90×1.25 → @options suggestions.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "3.1",
+    "title": "Harness distillation pilot — blocked by 1.12 per plan (docs/policies-p3.md).",
+    "status": "blocked",
+    "passes": false
+  },
+  {
+    "id": "3.2",
+    "title": "Team-scaling policy — docs/policies-p3.md.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "3.3",
+    "title": "Signed scripts — bin/sign-scripts.sh sha256 manifest; verify FAILs on drift (tamper-tested).",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "3.4",
+    "title": "ZDR + EU AI Act — docs/policies-p3.md (no-PII posture verified by grep).",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "3.5",
+    "title": "Out-of-band runner enforcement — saved-runner denies >120s scripts without HELD_TURN_ALLOW regardless of in-band guards;",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "3.6",
+    "title": "OTel GenAI — otel_export.js emits gen_ai.* spans JSONL; live export verified.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "5.1",
+    "title": "Grounding guard — extensions/grounding-guard.ts + lib/grounding.mjs: graph-first gate (grep/find/cat/read of code blocke",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "5.2",
+    "title": "Discovery gate fixes — tool-call field is `input` not `args` (script-name check never fired; gate opened only via nested",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "5.3",
+    "title": "bin/discovery-eval.js — filesystem-graded discovery eval (6 real + 4 fake), rows in evals/discovery-runs.jsonl.",
+    "status": "done",
+    "passes": true
+  },
+  {
+    "id": "P4",
+    "title": "cadences — cadence.js checker (mark/record + due list); all 6 cadences tracked, state in ~/.pi/agent/cadence/.",
+    "status": "done",
+    "passes": true
+  }
+]

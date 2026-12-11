@@ -641,6 +641,42 @@ else:
         print(f'OK {kpi}')
 PYEOF
 
+echo "== loop safety: spend ceiling + discovery grounding (R-018, loop-engineering 2026) =="
+python3 - <<'PYEOF'
+import os, json, glob, urllib.request, datetime
+home = os.path.expanduser("~")
+key = os.environ.get("OPENROUTER_API_KEY")
+if not key:
+    print("WARN key spend ceiling unverifiable: OPENROUTER_API_KEY not in env [category: no-signal] — fix: export it for the doctor shell")
+else:
+    try:
+        req = urllib.request.Request("https://openrouter.ai/api/v1/key", headers={"Authorization": "Bearer " + key})
+        d = json.load(urllib.request.urlopen(req, timeout=15)).get("data", {})
+        if d.get("limit") is None:
+            print(f"WARN OpenRouter key has NO credit limit (usage ${d.get('usage', 0):.0f} total, ${d.get('usage_daily', 0):.2f} today) [category: unbounded-spend] — fix: set a limit on the key (~3x daily average) so a runaway loop cannot bill thousands; in-agent guards are steer-only + doom-loop stop")
+        else:
+            print(f"OK key credit limit {d['limit']} (remaining {d.get('limit_remaining')})")
+    except Exception as e:
+        print(f"WARN key limit check failed: {str(e)[:80]} [category: no-signal]")
+rows = []
+for f in glob.glob(home + "/pi-codemode-kit/evals/discovery-runs.jsonl"):
+    for raw in open(f):
+        try: r = json.loads(raw)
+        except Exception: continue
+        if r.get("ok") is not None and r.get("graphFirst", "on") == "on": rows.append(r)
+if not rows:
+    print("FAIL discovery eval: no graded rows [category: missing-evidence] — fix: node ~/pi-codemode-kit/bin/discovery-eval.js")
+else:
+    last = max(r["at"] for r in rows)
+    age = (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(last.replace("Z", "+00:00"))).total_seconds() / 86400
+    recent = [r for r in rows if r["at"] >= (datetime.datetime.fromisoformat(last.replace("Z", "+00:00")) - datetime.timedelta(days=2)).isoformat().replace("+00:00", "Z")]
+    rate = sum(1 for r in recent if r["ok"]) / max(len(recent), 1)
+    msg = f"discovery eval {rate:.0%} pass over {len(recent)} recent graded cases, last run {age:.0f}d ago"
+    if age > 30: print(f"FAIL {msg} [category: stale-evidence] — fix: rerun bin/discovery-eval.js (R-018 monthly review)")
+    elif rate < 0.9: print(f"FAIL {msg} [category: kpi-breach] — fix: inspect failing rows in evals/discovery-runs.jsonl")
+    else: print(f"OK {msg}")
+PYEOF
+
 echo "== success metrics roll-up (#5 abstention / #6 stale evals / #10 gap closure) =="
 python3 - <<'PYEOF'
 # Roll-up of plan success metrics #5/#6/#10 into the doctor, same evidence the

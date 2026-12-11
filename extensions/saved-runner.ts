@@ -307,12 +307,12 @@ export default function savedRunner(pi: ExtensionAPI): void {
             }
             const res = await ctx.executeTool(toolName, args, { signal });
             if (dedupeKey) {
-              const innerCache = (res as { result?: { content?: unknown } })?.result ?? res;
+              const innerCache = ((res as { result?: { content?: unknown } })?.result ?? res) as { content?: unknown };
               const asStr = JSON.stringify(innerCache ?? "");
               if (!res?.isError && asStr.length < 50_000) callCache.set(dedupeKey, { content: innerCache?.content ?? "" });
             }
             // executeTool wraps: {toolCall, result: {content, structuredContent, isError}, isError, durationMs}
-            const inner = (res as { result?: { content?: unknown; structuredContent?: unknown; isError?: boolean } })?.result ?? res;
+            const inner = ((res as { result?: { content?: unknown; structuredContent?: unknown; isError?: boolean } })?.result ?? res) as { content?: unknown; structuredContent?: unknown; isError?: boolean };
             const scrubbed = scrubSecrets(inner?.content ?? "");
             const before = JSON.stringify(inner?.content ?? "").length;
             const after = JSON.stringify(scrubbed).length;

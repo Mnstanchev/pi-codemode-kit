@@ -28,7 +28,7 @@ result(true);
 // 3. byte-identical retry DENIED with P0.3 hint
 const deny = call({ command: "npm test" });
 assert(deny?.block === true, "identical retry after failure must be denied");
-assert.match(String(deny?.reason), /Identical-retry deny \(P0.3\)/);
+assert.match(String(deny?.reason), /Identical-retry deny \(P0\.3, 1\/6/);
 // 4. different input passes
 assert(!call({ command: "npm run test -- --bail" }));
 // 5. success clears the denial
@@ -47,5 +47,18 @@ result(false);
 // 7. other tools never leak fingerprints across tools
 call({ command: "echo x" }); result(true);
 assert(!handlers.tool_call({ name: "ctx_execute", input: { code: "echo x", language: "shell" } }, baseCtx()));
+
+// 8. whitespace-only variants share a fingerprint (trailing newline cannot dodge the deny)
+call({ command: "make build" }); result(true);
+assert(call({ command: "make build \n" })?.block === true, "trailing-whitespace variant must be denied");
+
+// 9. doom-loop ladder: 6th consecutive denied identical retry hard-stops with terminate
+let last;
+for (let k = 0; k < 5; k++) last = call({ command: "make build" }); // denies 2..6 (the whitespace variant above was deny #1)
+assert(last?.terminate === true && /DOOM LOOP STOP/.test(last.reason), "6th deny must carry terminate:true");
+result(false); // success resets the streak
+call({ command: "make build" }); result(true);
+const again = call({ command: "make build" });
+assert(again?.block === true && !again.terminate, "streak resets after success");
 
 console.log("test-guard-retry: all assertions passed");

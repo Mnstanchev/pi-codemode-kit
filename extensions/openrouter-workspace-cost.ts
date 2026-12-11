@@ -142,6 +142,8 @@ const repeatCalls = new Map<string, { count: number; steered: boolean }>();
 // limits #60; mt2 2026-11-29) — the model must change the input or approach.
 // Legit flake-retest: vary the command (e.g. --update) or use a fresh session.
 function stableStringify(v: unknown): string {
+  // leading/trailing whitespace never changes what a tool does (trailing-newline variants dodged exact matching in the OpenRouter doom-loop study)
+  if (typeof v === "string") return JSON.stringify(v.trim());
   if (v === null || typeof v !== "object") return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
   const o = v as Record<string, unknown>;
@@ -150,6 +152,10 @@ function stableStringify(v: unknown): string {
 const retryDeny = CFG.identicalRetry?.enabled !== false;
 const lastFailedFp = new Map<string, string>(); // sid:tool -> fingerprint of last failed call
 const pendingFp = new Map<string, string>();   // sid:tool -> fingerprint of the call in flight
+// Doom-loop ladder (OpenRouter 2026-11: observe 2 / block 3 / stop 6): consecutive DENIED retries of one fingerprint.
+// Past stopAt the deny carries terminate:true so the run stops instead of burning a 40-step cap.
+const denyStreak = new Map<string, { fp: string; n: number }>();
+const RETRY_STOP_AT = Number((CFG.identicalRetry as { stopAt?: number } | undefined)?.stopAt) || 6;
 // Verification-split (item 13): a long session whose recent calls are all
 // test/build-shaped is the LangWatch pattern — split into a fresh verification
 // session instead of compaction-recovery.
@@ -186,7 +192,11 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         const fp = `${name}:${stableStringify((event as { input?: unknown }).input ?? {})}`;
         const fk = `${sid}:${name}`;
         if (lastFailedFp.get(fk) === fp) {
-          return { block: true, reason: `Identical-retry deny (P0.3): the previous call to ${name} with byte-identical input FAILED. Retrying the same input cannot succeed — change the arguments or the approach, or record the blocker. (Flaky retests: vary the command, e.g. --update, or verify in a fresh session.)` };
+          const prev = denyStreak.get(fk);
+          const n = prev && prev.fp === fp ? prev.n + 1 : 1;
+          denyStreak.set(fk, { fp, n });
+          if (n >= RETRY_STOP_AT) return { block: true, terminate: true, reason: `DOOM LOOP STOP: ${name} was denied ${n} times in a row with the same failing input. Stop calling it. Report the blocker to the user (what failed, what you tried) and wait.` };
+          return { block: true, reason: `Identical-retry deny (P0.3, ${n}/${RETRY_STOP_AT} before hard stop): the previous call to ${name} with byte-identical input FAILED. Retrying the same input cannot succeed — change the arguments or the approach, or record the blocker. (Flaky retests: vary the command, e.g. --update, or verify in a fresh session.)` };
         }
         pendingFp.set(fk, fp);
       }
@@ -350,7 +360,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (event.message.isError) {
           const pf = pendingFp.get(fk3);
           if (pf) lastFailedFp.set(fk3, pf);
-        } else lastFailedFp.delete(fk3);
+        } else { lastFailedFp.delete(fk3); denyStreak.delete(fk3); }
         const streak = (failureStreak.get(sid3) ?? new Map());
         const n = event.message.isError ? ((streak.get(name3) ?? 0) + 1) : 0;
         streak.set(name3, n);
@@ -387,7 +397,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       const sid = ctx.sessionManager.getSessionId();
       // Claim-checker (item 15): success claims need a recent evidence tool.
       const now = Date.now();
-      const textParts = Array.isArray(event.message.content) ? event.message.content.filter((p: { type?: string }) => p.type === "text") : [];
+      const textParts = (Array.isArray(event.message.content) ? event.message.content.filter((p: { type?: string }) => p.type === "text") : []) as { text?: string }[];
       const claim = textParts.some((p: { text?: string }) => /\b(all )?(tests?|checks?|suite) (pass|passed|green|passing)|\bCI is green\b|\bverified working\b/i.test(p.text ?? ""));
       if (claim && now - (lastEvidence.get(sid) ?? 0) > 120_000) {
         ctx.ui.notify("Success claim without recent evidence: the text asserts tests/CI pass but no bash/ctx_execute ran in the last 120s. Record the exact command and output, or drop the claim (agent-discipline rule 4).", "warning");
@@ -431,7 +441,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           ctx.ui.notify(
             `${kind} cap: ${why}. ` +
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
-            t.level,
+            t.level as "error" | "info" | "warning",
           );
           if (isUnattended()) injectSteering(ctx); // toast is invisible to an unattended session
         }
@@ -441,10 +451,10 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       // never triggers auto-compaction, so sessions grow to 400-800k tokens.
       // Steer once at soft (checkpoint soon), once at hard (checkpoint now).
       // Steer-only - never blocks.
-      const u = (event.message.usage ?? {}) as Record<string, number>;
+      const u = (event.message.usage ?? {}) as unknown as Record<string, number>;
       const ctxLen = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
-      const CTX_SOFT = CFG.cost?.contextBudgetSoft ?? 250_000;
-      const CTX_HARD = CFG.cost?.contextBudgetHard ?? 400_000;
+      const CTX_SOFT = (CFG.cost as { contextBudgetSoft?: number } | undefined)?.contextBudgetSoft ?? 250_000;
+      const CTX_HARD = (CFG.cost as { contextBudgetHard?: number } | undefined)?.contextBudgetHard ?? 400_000;
       if (ctxLen >= CTX_SOFT) {
         const kb = Math.round(ctxLen / 1000);
         if (ctxLen >= CTX_HARD && !g.ctxHard) {
@@ -496,11 +506,10 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
               append({ schema: 1, guardError: `setModel failed: ${(error as Error).message.slice(0, 120)}`, timestamp: new Date().toISOString(), workspace: projectName(ctx.cwd), sessionId: ctx.sessionManager.getSessionId(), model: ctx.model.id, costUsd: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
             }
           }
-          ctx.sendUserMessage?.(
+          // ctx has no sendUserMessage (typecheck + 2026-12-06 probe): this notice was silently dropped. Use the bound steer path.
+          injectSteering(ctx,
             `GUARD ACTED: this session was on ${ctx.model.id} and crossed $${PRIME_COST_WARN.toFixed(2)}. ` +
-            `Switched to ${FLASH_MODEL.id} (OpenRouter flash tier). Continue on flash; escalate to a premium tier ONLY if flash fails a check.`,
-            { deliverAs: "steer" },
-          );
+            `Switched to ${FLASH_MODEL.id} (OpenRouter flash tier). Continue on flash; escalate to a premium tier ONLY if flash fails a check.`);
         }
       }
     }
