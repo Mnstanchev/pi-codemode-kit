@@ -1,5 +1,5 @@
 // @description Session-start hard gate in ONE call: ctx_resume + ctx_search (task as queries) + nearest codebase-memory project check, results stored via store("session_start"). Satisfies the discovery-gate (discovery-gate.ts recognizes this script by name). ARGS: {queries?: string[]}
-// @requires ctx_resume, ctx_search, list_projects, bash
+// @requires ctx_resume, ctx_search, list_projects, bash, ctx_index, detect_changes
 const queries = Array.isArray(ARGS.queries) && ARGS.queries.length ? ARGS.queries : ["current task context"];
 const t0 = Date.now();
 const [resume, search, projects] = await Promise.allSettled([
@@ -42,9 +42,43 @@ function resolveGraphProject(listStr, cwd) {
 const pwdRes = await tools.bash({ command: "pwd", timeout: 10 });
 const cwd = String(typeof pwdRes === "string" ? pwdRes : (pwdRes && pwdRes.output) || "").trim();
 const graphProject = projects.status === "fulfilled" ? resolveGraphProject(String(projects.value), cwd) : null;
+// Project map: flash models fail when cwd (e.g. ~) is not inside an indexed repo —
+// they fall back to blind grep. Give them the map instead: dedupe by root, drop
+// roots that no longer exist, rank by task words, list git repos with no graph.
+const items = (() => { try { const l = JSON.parse(String(projects.value)); return Array.isArray(l) ? l : l.projects || []; } catch { return []; } })();
+const byRoot = new Map();
+for (const p of items) if (p.root_path && !byRoot.has(p.root_path)) byRoot.set(p.root_path, p.name);
+const roots = [...byRoot.keys()];
+const probe = await tools.bash({ timeout: 20, command:
+  `for r in ${roots.map((r) => JSON.stringify(r)).join(" ")}; do [ -d "$r" ] && echo "ok $r"; done; ` +
+  `for d in "$HOME"/orca/projects/*/; do if [ -e "$d/.git" ]; then echo "git \${d%/}"; fi; done; ` +
+  `sed 's/^/yml /' "$HOME/.pi/agent/guard-exceptions.yml" 2>/dev/null || true` });
+const lines = String(typeof probe === "string" ? probe : (probe && probe.output) || "").split("\n");
+const live = new Set(lines.filter((l) => l.startsWith("ok ")).map((l) => l.slice(3)));
+const gitDirs = lines.filter((l) => l.startsWith("git ")).map((l) => l.slice(4));
+const words = queries.join(" ").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+const leaf = (r) => r.split("/").pop();
+const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+const liveProjects = roots.filter((r) => live.has(r)).map((r) => ({ project: byRoot.get(r), root: r }));
+const likely = liveProjects.filter((p) => words.some((w) => norm(leaf(p.root)).includes(w))).slice(0, 5);
+const unindexed = gitDirs.filter((d) => !byRoot.has(d)).map(leaf);
 const graphInfo = graphProject
   ? { graph_project: graphProject, graph_hint: `Use graph tools with project="${graphProject}" FIRST (search_graph, search_code, trace_path) before any grep/read. Then check_index_coverage on evidence paths.` }
-  : { graph_project: null, graph_hint: "NO indexed graph covers this cwd — grep is the fallback. If this repo should be indexed, run index_repository." };
+  : {
+      graph_project: null,
+      graph_hint: likely.length
+        ? `cwd is not inside an indexed repo. Task words match: ${likely.map((p) => p.project).join(", ")} — pass project=<name> to every graph call (search_graph/search_code/trace_path) before any grep/read.`
+        : "cwd is not inside an indexed repo and no task word matched a project. Pick the repo from all_projects (ask the user if ambiguous), then pass project=<name> to every graph call. Do not grep ~ blindly.",
+      likely_projects: likely,
+      all_projects: liveProjects.map((p) => `${p.project} → ${p.root}`),
+    };
+if (unindexed.length) graphInfo.unindexed_repos = unindexed.map((n) => `${n} (index_repository ~/orca/projects/${n} before graph use)`);
+
+// Guard-exception expiry sweep (was dead code after `return`, referencing an undefined `result`, until 2026-12-09).
+const today = new Date().toISOString().slice(0, 10);
+const yml = lines.filter((l) => l.startsWith("yml ")).map((l) => l.slice(4)).join("\n");
+const expired = [...yml.matchAll(/- id: (\S+)[\s\S]*?expires: (\S+)/g)].filter((m) => m[2] < today).map((m) => `${m[1]} (expired ${m[2]})`);
+if (expired.length) store("expired_exceptions", expired);
 
 store("session_start", {
   queries,
@@ -99,23 +133,6 @@ return {
   resume: resume.status === "fulfilled" ? cut(resume.value, 1200) : errOf(resume),
   search_hits: search.status === "fulfilled" ? cut(search.value, 2500) : errOf(search),
   wall_ms: Date.now() - t0,
+  ...(expired.length ? { expired_exceptions: expired, note: "guard exceptions expired — renew or drop via ruling before relying on them" } : {}),
 };
 
-// Item 45: guard-exception expiry sweep — exceptions must not quietly become
-// permanent. Reads ~/.pi/agent/guard-exceptions.yml; expired entries surface
-// in the session-start return as renewal prompts.
-let expired = [];
-try {
-  // codemode sandbox has no fs — read via ctx_execute
-  const regRaw = await tools.ctx_execute({ language: "shell", code: `cat ~/.pi/agent/guard-exceptions.yml 2>/dev/null || true`, timeoutMs: 10000 });
-  const reg = String(regRaw);
-  const today = new Date().toISOString().slice(0, 10);
-  for (const m of reg.matchAll(/- id: (\S+)[\s\S]*?expires: (\S+)/g)) {
-    if (m[2] < today) expired.push(`${m[1]} (expired ${m[2]})`);
-  }
-} catch {}
-if (expired.length) {
-  store("expired_exceptions", expired);
-  result.expired_exceptions = expired;
-  result.note = "guard exceptions expired — renew or drop via ruling before relying on them";
-}
