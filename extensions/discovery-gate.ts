@@ -18,6 +18,8 @@ const REQUIRED = ["ctx_resume", "ctx_search"] as const;
 /** sessionId -> gate tools already called this session */
 const satisfied = new Map<string, Set<string>>();
 const bypassed = new Set<string>();
+// shared with grounding-guard.ts so `/gate off` relaxes both gates
+(globalThis as { __piGateBypassed?: Set<string> }).__piGateBypassed = bypassed;
 
 export default function (pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
@@ -31,21 +33,12 @@ export default function (pi: ExtensionAPI) {
     }
     if ((REQUIRED as readonly string[]).includes(event.toolName)) done.add(event.toolName);
 
-    // One-call gate: run_saved_script("session-start") runs the whole ritual
-    // (ctx_resume + ctx_search + graph project check) inside codemode and
-    // satisfies the gate by construction.
+    // One-call gate: run_saved_script("session-start") opens it up front (its own nested
+    // bash/ctx calls need the gate open) and the tool_result handler below REVOKES it if
+    // the ritual failed — a failed session-start must not leave the gate open.
     if (event.toolName === "run_saved_script") {
-      const a = (event as { args?: unknown }).args;
-      let name = "";
-      if (typeof a === "string") {
-        try { name = String((JSON.parse(a) as { name?: string }).name || ""); } catch { /* not JSON */ }
-      } else if (a && typeof a === "object") {
-        name = String((a as { name?: string }).name || "");
-      }
-      if (name === "session-start") {
-        done.add("ctx_resume");
-        done.add("ctx_search");
-      }
+      const a = (event as { input?: { name?: string } }).input;
+      if (a?.name === "session-start") { done.add("ctx_resume"); done.add("ctx_search"); }
     }
 
     if (bypassed.has(sid) || !GATED.has(event.toolName)) return;
@@ -61,6 +54,13 @@ export default function (pi: ExtensionAPI) {
         (fromScript ? " (from a codemode script: this block is a catchable Error; wrap gated calls in try/catch or run the ctx ritual first)" : ""),
     
     };
+  });
+
+  pi.on("tool_result", (event, ctx) => {
+    if (event.toolName !== "run_saved_script" || !(event as { isError?: boolean }).isError) return;
+    if ((event as { input?: { name?: string } }).input?.name !== "session-start") return;
+    const done = satisfied.get(ctx.sessionManager.getSessionId());
+    done?.delete("ctx_resume"); done?.delete("ctx_search");
   });
 
   pi.registerCommand("gate", {

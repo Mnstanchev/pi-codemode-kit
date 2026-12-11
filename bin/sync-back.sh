@@ -15,6 +15,8 @@ KIT_OWNED=(
   "extensions/secret-guard.ts"
   "extensions/decision-store.ts"
   "extensions/discovery-gate.ts"
+  "extensions/grounding-guard.ts"
+  "extensions/lib/grounding.mjs"
   "extensions/openrouter-workspace-cost.ts"
   "extensions/orca-dashboard-status.ts"
   "bin/code-mode-doctor"
@@ -60,6 +62,8 @@ fi
 # Local verification (replaces the GitHub Actions runner we don't have):
 # same checks ci.yml used to run, executed here before anything is pushed.
 for f in skills/code-mode-saved/scripts/*.js; do
+  # standalone CLIs (shebang) are checked as-is; codemode scripts are wrapped in an async fn
+  if head -1 "$f" | grep -q '^#!'; then node --check "$f" || { echo "SYNTAX FAIL: $f"; exit 1; }; continue; fi
   t=$(mktemp -d)/sbcheck.js; { printf '(async()=>{\n'; cat "$f"; printf '\n})()'; } > "$t"
   node --check "$t" || { echo "SYNTAX FAIL: $f"; rm -f "$t"; exit 1; }
   rm -f "$t"

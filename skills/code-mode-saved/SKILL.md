@@ -54,6 +54,10 @@ store("ns_brief", brief);
 return { cached: Object.keys(brief).length };
 ```
 
+## tier_route (R-005 v2 dispatch helper — run BEFORE spawning workers)
+
+File: scripts/tier_route.js. Classifies tasks: script-only / rote (local→flash ladder) / judgment (prime direct). Quirks: pure heuristic JS (codemode sandbox has no fs); judgment+bulk in one task returns `prime-script` (script the data path, prime the decision).
+
 ## ledger_audit (weekly waste review — run at cost-review sessions)
 
 File: scripts/ledger_audit.js
