@@ -53,6 +53,11 @@ Implement in v2 superseding order: constitution → config-as-data → fault-inj
 - [done] 3.5 Out-of-band runner enforcement — saved-runner denies >120s scripts without HELD_TURN_ALLOW regardless of in-band guards; unit-tested.
 - [done] 3.6 OTel GenAI — otel_export.js emits gen_ai.* spans JSONL; live export verified.
 
+## P5 — discovery grounding (R-018, 2026-12-09)
+- [done] 5.1 Grounding guard — extensions/grounding-guard.ts + lib/grounding.mjs: graph-first gate (grep/find/cat/read of code blocked until one graph call) + end-of-turn citation check (file path and :line must exist; honest "does not exist" sentences exempt). Values in CONFIG-harness.json `grounding`. tests/test-grounding.mjs.
+- [done] 5.2 Discovery gate fixes — tool-call field is `input` not `args` (script-name check never fired; gate opened only via nested ctx calls); failed session-start now REVOKES the gate; session-start throws when all discovery sources fail, reports `degraded`, `graph_project_suggested`, `discovery_contract`.
+- [done] 5.3 bin/discovery-eval.js — filesystem-graded discovery eval (6 real + 4 fake), rows in evals/discovery-runs.jsonl.
+
 ## P4 — quarterly/monthly cadences (operational, not code this pass)
 - [done] P4 cadences — cadence.js checker (mark/record + due list); all 6 cadences tracked, state in ~/.pi/agent/cadence/.
 

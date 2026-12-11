@@ -180,3 +180,9 @@ boot path (file renamed) — not tested live.
 - **R1 ADOPTED as measurement rule:** do NOT lower thresholds yet. Weekly audit reports median post-fire churn; lower unattended thresholds one notch (100/$1.5 -> 75/$1.0) ONLY if median churn >$0.50 for two consecutive audits post-steering-fix. Evidence: $45.15 churn was caused by silent steering (fixed), not late thresholds.
 - **R2 REJECTED:** tighter raw-call cap. Ladder-fired sessions = 5% of spend (F4). Revisit trigger: ladder share >10% for two consecutive audits. Graph-first coaching via delivered steers stays.
 - **Guard hygiene:** steering now actually delivers (steer.ts, sticky pi-bind); bash sleep>=30s blocks under held-turn; contextBudgetSoft/Hard keys read from CONFIG-harness.json (defaults in code).
+
+## Pass 4 — discovery grounding (2026-12-09)
+- Ran: tests/test-grounding.mjs (pass); live `node bin/discovery-eval.js` on z-ai/glm-5.3-flash, headless, sequential: first run 8/10 — 0 graph-first blocks fired (no false blocks); both FAILs (#7, #9) were the citation check firing on honest "X does not exist" answers (the model re-verified after the steer, so the guard itself worked).
+- Fix: negation-aware sentence exemption in lib/grounding.mjs + 3 unit assertions. Re-ran #9 → PASS, #7 → PASS (individually; NOT one consolidated 10/10 run). Eval-rot check caught my own test string "budget-fuse.ts" leaking into the repo (SKIP) — test renamed.
+- Deviation: edited deployed ~/.pi/agent copies before the kit (R-016 violation, caught and reconciled by copying kit→deployed; files identical for grounding-guard/discovery-gate/grounding.mjs). Ruling: R-016 stands; edit the kit first next time.
+- Unverified: tsc (pi types not resolvable in the kit); other flash models; graph-first behaviour for unindexed repos.

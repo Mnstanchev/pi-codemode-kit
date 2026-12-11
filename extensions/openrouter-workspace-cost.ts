@@ -100,14 +100,24 @@ function injectSteering(
   const kind = text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff";
   deliverSteer(sid, kind, msg);
 }
+// 2026-12-09 (stankov.bg worker autopsy): glm-flash read the ladder steer 4x
+// across two sessions and kept stacking raw calls — the steer demanded a
+// behavior change without showing the working form. Now it carries the exact
+// copy-paste shape and the saved scripts that already implement it.
 const LADDER_STEER =
   "GUARD STEER (discovery ladder, again): you keep stacking raw bash/read/grep calls. " +
-  "Batch the lookups into ONE ctx_execute/ctx_batch script (Promise.allSettled, filtered output, <20 lines returned) " +
-  "or go through the codebase-memory graph first. Continue the task — but no more raw-call streaks.";
+  "Working form — ONE call: `await tools.ctx_execute({language:'shell', code:/* all lookups here */, intent:'…'})`, " +
+  "or run_saved_script(name='read_files', args={paths:[…]}) for plain reads, " +
+  "or search_graph for structural lookups. Multi-part: Promise.allSettled, print <20 lines. " +
+  "Copy a tested skeleton from the code-mode-recipes skill. Continue the task — next streak costs a turn.";
+// 2026-12-09 (stankov.bg worker autopsy): the sleep-poll steer described the
+// pattern abstractly; glm-flash then hand-rolled broken detached wrappers for
+// ~4 minutes and lost one aborted turn. The sanctioned pattern already exists
+// as a saved script — name it so any model can comply in one call.
 const SLEEP_STEER =
   "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
-  "Launch the job detached or end the turn, then use ONE ctx_execute that waits for the exit markers " +
-  "INSIDE the script and prints only the final summary.";
+  "Do NOT hand-roll a wrapper. Call run_saved_script(name='wait-for-job', args={cmd:'<your command>', timeoutS:600}) — " +
+  "it launches detached, waits inside the subprocess, and returns only the final summary.";
 const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
@@ -213,12 +223,12 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (process.env.HELD_TURN_ALLOW === "1") {
           try { appendFileSync(join(homedir(), ".pi", "agent", "held-turn-allow.log"), `${new Date().toISOString()} ${name}: ${bashCmd.slice(0, 80)}\n`); } catch {}
         } else if (name === "ctx_execute") {
-          return { block: true, reason: "Held-turn guard: this ctx_execute can block >120s (timeoutMs > 120000). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
+          return { block: true, reason: "Held-turn guard: this ctx_execute can block >120s (timeoutMs > 120000). Use run_saved_script(name='wait-for-job', args={cmd, timeoutS}) — it implements the sanctioned detached+marker pattern in one call — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
         } else if (/\bsleep\s+([3-9]\d|\d{3,})\b/.test(bashCmd)) {
           // 2026-12-06 (stankov worker): bash was toast-only, so the worker
           // routed around blocked ctx_execute calls into `bash … sleep 150`.
           // A bash sleep >=30s holds the turn just the same — block it too.
-          return { block: true, reason: "Held-turn guard: this bash holds the turn >120s (sleep >=30s). Sanctioned pattern: launch the job detached (nohup + marker), END THE TURN, then ONE ctx_execute that polls the marker inside the script and prints only the summary — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
+          return { block: true, reason: "Held-turn guard: this bash holds the turn >120s (sleep >=30s). Use run_saved_script(name='wait-for-job', args={cmd, timeoutS}) — it implements the sanctioned detached+marker pattern in one call — or pass HELD_TURN_ALLOW=1 for a justified long wait." };
         } else {
           l.firedSinceLastRow = true;
           ctx.ui.notify(`Held turn detected: bash with timeout/poll can block >120s. Detach the job, end the turn, check the marker once later.`, "warning");
@@ -399,13 +409,27 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         : MARATHON_THRESHOLDS;
       thresholds.forEach((t, i) => {
         if (g.fired.has(i)) return;
-        if (g.requests >= t.requests || g.costUsd >= t.costUsd) {
+        // 2026-12-09 (stankov.bg autopsy, session 01a25c66): the request rung
+        // fired the HANDOFF stop-order at $0.18 / 24min on glm-5.3-flash — 114
+        // requests at ~$0.002 each crossed `requests >= 100` while spend was
+        // nowhere near the $1.50 the rung was calibrated for. Request counts
+        // exist to catch sessions where cost is UNKNOWN; when cost is actually
+        // reported, the costUsd rung governs alone.
+        const costKnown = g.costUsd > 0;
+        if (g.costUsd >= t.costUsd || (g.requests >= t.requests && !costKnown)) {
           g.fired.add(i);
           guardFired = g.requests;
           costAtFire = g.costUsd; // guard-effectiveness metric: spend AFTER this is churn
           if (i === 0 && !g.costAtFirstFire) g.costAtFirstFire = g.costUsd;
+          // 2026-12-09: the toast said "Marathon session: N requests, $X spent"
+          // even for unattended fires and even when only the request rung fired —
+          // say which cap tripped and why, so the fallback is visible, not silent.
+          const kind = isUnattended() ? "Unattended session" : "Marathon session";
+          const why = g.costUsd >= t.costUsd
+            ? `$${g.costUsd.toFixed(2)} spent (cap $${t.costUsd.toFixed(2)})`
+            : `${g.requests} requests with NO cost data (cap ${t.requests})`;
           ctx.ui.notify(
-            `Marathon session: ${g.requests} requests, $${g.costUsd.toFixed(2)} spent. ` +
+            `${kind} cap: ${why}. ` +
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
             t.level,
           );

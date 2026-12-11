@@ -8,6 +8,11 @@ const [resume, search, projects] = await Promise.allSettled([
   tools.list_projects({}),
 ]);
 
+// Fail loud: if every discovery source is down, guessing is the only thing left — refuse.
+const failed = [["ctx_resume", resume], ["ctx_search", search], ["list_projects", projects]]
+  .filter(([, r]) => r.status !== "fulfilled").map(([n]) => n);
+if (failed.length === 3) throw new Error("session-start: ctx_resume, ctx_search and list_projects ALL failed — discovery is down. Do NOT guess paths or structure; tell the user.");
+
 // Resolve the graph project that covers THIS cwd. Workers sit in Orca
 // worktrees (orca/workspaces/<repo>/<name>) while the index lives at the
 // repo root (orca/projects/<repo> or any indexed path) — match by repo-name
@@ -69,6 +74,7 @@ const graphInfo = graphProject
       graph_hint: likely.length
         ? `cwd is not inside an indexed repo. Task words match: ${likely.map((p) => p.project).join(", ")} — pass project=<name> to every graph call (search_graph/search_code/trace_path) before any grep/read.`
         : "cwd is not inside an indexed repo and no task word matched a project. Pick the repo from all_projects (ask the user if ambiguous), then pass project=<name> to every graph call. Do not grep ~ blindly.",
+      graph_project_suggested: likely.length === 1 ? likely[0].project : null,
       likely_projects: likely,
       all_projects: liveProjects.map((p) => `${p.project} → ${p.root}`),
     };
@@ -128,6 +134,13 @@ if (graphProject) {
 return {
   cwd,
   ...graphInfo,
+  ...(failed.length ? { degraded: failed, degraded_note: `${failed.join(", ")} failed — treat anything they would have told you as UNKNOWN, not as empty.` } : {}),
+  discovery_contract: [
+    "1. Cite only paths/symbols a tool result showed you this session; otherwise say 'unverified'.",
+    "2. Graph first: search_graph/search_code/trace_path with the project above. Grep/read of code is BLOCKED until one graph call is made.",
+    "3. Empty result = say 'not found' and name what you searched. Never fill the gap from memory.",
+    "4. A grounding guard checks every file path (and :line) you cite at turn end and sends you back if one does not exist.",
+  ],
   delta,
   memory_seed: indexed,  // v2.4: deterministic state-file seeding (memory humility)
   resume: resume.status === "fulfilled" ? cut(resume.value, 1200) : errOf(resume),
