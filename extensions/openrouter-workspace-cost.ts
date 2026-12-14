@@ -118,7 +118,32 @@ const SLEEP_STEER =
   "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
   "Do NOT hand-roll a wrapper. Call run_saved_script(name='wait-for-job', args={cmd:'<your command>', timeoutS:600}) — " +
   "it launches detached, waits inside the subprocess, and returns only the final summary.";
-const sessionGuard = new Map<string, { requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
+// Decision A (2026-12-14): a cost/context fire is a CHECKPOINT, not a stop. Per-request cost
+// grows ~7x from request 0 to 700 (ledger), so the guard compacts the session itself and the
+// task continues from a small context. No model compliance needed. Fallback (no ctx.compact,
+// or cooldown): the old HANDOFF stop-order. Attended sessions only auto-compact at ctx hard.
+const CHECKPOINT_COOLDOWN_REQUESTS = 25;
+function autoCompact(
+  rawCtx: object,
+  g: { requests: number; compactedAt?: number },
+  why: string,
+): boolean {
+  const ctx = rawCtx as { compact?: (o: unknown) => void; ui?: { notify?: (m: string, l?: string) => void } };
+  if (typeof ctx.compact !== "function") return false;
+  if (g.compactedAt !== undefined && g.requests - g.compactedAt < CHECKPOINT_COOLDOWN_REQUESTS) return false;
+  g.compactedAt = g.requests;
+  try {
+    ctx.compact({
+      customInstructions: `Guard checkpoint (${why}). Keep: task goal, what is done, what is next, verification evidence (commands + outputs), open questions, exact file paths.`,
+      onComplete: () => { try { ctx.ui?.notify?.(`Guard checkpoint: session compacted (${why}).`, "info"); } catch { /* notify is best-effort */ } },
+      onError: (e: { message?: string }) => { try { ctx.ui?.notify?.(`Guard checkpoint failed: ${e?.message ?? e}`, "error"); } catch { /* best-effort */ } },
+    });
+    return true;
+  } catch { return false; }
+}
+const checkpointSteer = (why: string) =>
+  `GUARD CHECKPOINT (${why}): the session was auto-compacted to cut per-request cost. Continue the assigned task from the summary; re-check state with a tool before relying on it. Do NOT write HANDOFF.md or call worker_done unless the task is verified done.`;
+const sessionGuard = new Map<string, { compactedAt?: number; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
@@ -433,7 +458,9 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
             t.level,
           );
-          if (isUnattended()) injectSteering(ctx); // toast is invisible to an unattended session
+          const compacted = isUnattended() && autoCompact(ctx, g, why);
+          // toast is invisible to an unattended session; compaction succeeded => continue, else old stop-order
+          if (isUnattended()) injectSteering(ctx, compacted ? checkpointSteer(why) : undefined);
         }
       });
       // --- Context-budget guard (PLAN sec 1A): with cache-reads at ~0.1x,
@@ -450,11 +477,15 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (ctxLen >= CTX_HARD && !g.ctxHard) {
           g.ctxHard = true;
           ctx.ui.notify(`Context budget: ${kb}k tokens - every request re-bills all of it. Checkpoint now: /compact or HANDOFF.md + commit.`, "warning");
-          injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
+          const hardWhy = `context ${kb}k`;
+          if (autoCompact(ctx, g, hardWhy)) injectSteering(ctx, checkpointSteer(hardWhy));
+          else injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
         } else if (ctxLen >= CTX_SOFT && !g.ctxSoft) {
           g.ctxSoft = true;
           ctx.ui.notify(`Context budget: ${kb}k tokens - plan to /compact or checkpoint soon.`, "warning");
-          if (isUnattended()) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
+          const softWhy = `context ${kb}k`;
+          if (isUnattended() && autoCompact(ctx, g, softWhy)) injectSteering(ctx, checkpointSteer(softWhy));
+          else if (isUnattended()) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
         }
       }
       // Churn detector (item 9): spend AFTER the first marathon fire is churn the
@@ -496,10 +527,9 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
               append({ schema: 1, guardError: `setModel failed: ${(error as Error).message.slice(0, 120)}`, timestamp: new Date().toISOString(), workspace: projectName(ctx.cwd), sessionId: ctx.sessionManager.getSessionId(), model: ctx.model.id, costUsd: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });
             }
           }
-          ctx.sendUserMessage?.(
+          injectSteering(ctx,
             `GUARD ACTED: this session was on ${ctx.model.id} and crossed $${PRIME_COST_WARN.toFixed(2)}. ` +
             `Switched to ${FLASH_MODEL.id} (OpenRouter flash tier). Continue on flash; escalate to a premium tier ONLY if flash fails a check.`,
-            { deliverAs: "steer" },
           );
         }
       }
