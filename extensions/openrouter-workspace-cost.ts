@@ -41,7 +41,7 @@ function append(row: Record<string, unknown>) {
 // must still boot if config is absent).
 type Threshold = { requests: number; costUsd: number; level?: string };
 type HarnessConfig = {
-  cost?: { marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
+  cost?: { staticThresholdsMode?: string; churn?: { attended?: number; unattended?: number }; contextUtilization?: { soft?: number; hard?: number }; contextBudgetSoft?: number; contextBudgetHard?: number; marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
   identicalRetry?: { enabled?: boolean };
   ladder?: { rawCallLimit?: number };
 };
@@ -125,13 +125,17 @@ const SLEEP_STEER =
 const CHECKPOINT_COOLDOWN_REQUESTS = 25;
 function autoCompact(
   rawCtx: object,
-  g: { requests: number; compactedAt?: number },
+  g: { requests: number; compactedAt?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean },
   why: string,
 ): boolean {
   const ctx = rawCtx as { compact?: (o: unknown) => void; ui?: { notify?: (m: string, l?: string) => void } };
   if (typeof ctx.compact !== "function") return false;
   if (g.compactedAt !== undefined && g.requests - g.compactedAt < CHECKPOINT_COOLDOWN_REQUESTS) return false;
   g.compactedAt = g.requests;
+  // Re-arm: post-fire churn now measures spend since THIS checkpoint (still burning after a
+  // compaction = stuck -> stop-order), and the window churn counter restarts on the small context.
+  if (g.costUsd !== undefined) { g.costAtFirstFire = g.costUsd; g.churnSteered = false; }
+  g.promptTok = 0; g.churnCapFired = false;
   try {
     ctx.compact({
       customInstructions: `Guard checkpoint (${why}). Keep: task goal, what is done, what is next, verification evidence (commands + outputs), open questions, exact file paths.`,
@@ -143,7 +147,7 @@ function autoCompact(
 }
 const checkpointSteer = (why: string) =>
   `GUARD CHECKPOINT (${why}): the session was auto-compacted to cut per-request cost. Continue the assigned task from the summary; re-check state with a tool before relying on it. Do NOT write HANDOFF.md or call worker_done unless the task is verified done.`;
-const sessionGuard = new Map<string, { compactedAt?: number; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
+const sessionGuard = new Map<string, { compactedAt?: number; promptTok?: number; churnCapFired?: boolean; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
@@ -426,13 +430,18 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;
+      { const pu = (event.message.usage ?? {}) as Record<string, number>; g.promptTok = (g.promptTok ?? 0) + (pu.input ?? 0) + (pu.cacheRead ?? 0) + (pu.cacheWrite ?? 0); }
+      // R-010 v2: window-relative guards. Static $/request rungs are FALLBACK only (no window or no usage data).
+      const winTok = (ctx.model as { contextWindow?: number } | undefined)?.contextWindow;
+      const windowKnown = typeof winTok === "number" && winTok > 0;
+      const staticActive = !(CFG.cost?.staticThresholdsMode === "fallback" && windowKnown && (g.promptTok ?? 0) > 0);
       sessionGuard.set(sid, g);
       if (nudgedTool) pendingNudge.delete(sid);
       const premium = PRIME_MODELS.test(ctx.model?.id ?? "");
       const thresholds = isUnattended()
         ? (premium ? PREMIUM_UNATTENDED_THRESHOLDS : UNATTENDED_THRESHOLDS)
         : MARATHON_THRESHOLDS;
-      thresholds.forEach((t, i) => {
+      (staticActive ? thresholds : []).forEach((t, i) => {
         if (g.fired.has(i)) return;
         // 2026-12-09 (stankov.bg autopsy, session 01a25c66): the request rung
         // fired the HANDOFF stop-order at $0.18 / 24min on glm-5.3-flash — 114
@@ -463,6 +472,19 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           if (isUnattended()) injectSteering(ctx, compacted ? checkpointSteer(why) : undefined);
         }
       });
+      // Churn cap (R-010 v2): sum of prompt tokens re-sent / contextWindow. Model- and price-independent.
+      if (windowKnown && !g.churnCapFired) {
+        const factor = (isUnattended() ? CFG.cost?.churn?.unattended : CFG.cost?.churn?.attended) ?? (isUnattended() ? 2 : 4);
+        const eq = (g.promptTok ?? 0) / (winTok as number);
+        if (eq >= factor) {
+          g.churnCapFired = true; g.fired.add(0);
+          guardFired = g.requests; costAtFire = g.costUsd;
+          if (!g.costAtFirstFire) g.costAtFirstFire = g.costUsd;
+          const why = `${eq.toFixed(1)} window-equivalents of prompt tokens re-sent (cap ${factor}x)`;
+          ctx.ui.notify(`Churn cap: ${why}. Context re-sends on every request - compact (/compact), hand off, or split the task.`, "warning");
+          if (isUnattended()) { const compacted = autoCompact(ctx, g, why); injectSteering(ctx, compacted ? checkpointSteer(why) : undefined); }
+        }
+      }
       // --- Context-budget guard (PLAN sec 1A): with cache-reads at ~0.1x,
       // cost per request grows with session context length; the 1M window
       // never triggers auto-compaction, so sessions grow to 400-800k tokens.
@@ -470,19 +492,23 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       // Steer-only - never blocks.
       const u = (event.message.usage ?? {}) as Record<string, number>;
       const ctxLen = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
-      const CTX_SOFT = CFG.cost?.contextBudgetSoft ?? 250_000;
-      const CTX_HARD = CFG.cost?.contextBudgetHard ?? 400_000;
+      const ABS_SOFT = CFG.cost?.contextBudgetSoft ?? 250_000;
+      const ABS_HARD = CFG.cost?.contextBudgetHard ?? 400_000;
+      // window known: min(window ratio, absolute) - cost/request grows with context regardless of window size
+      const CTX_SOFT = windowKnown ? Math.min(ABS_SOFT, Math.round((winTok as number) * (CFG.cost?.contextUtilization?.soft ?? 0.65))) : ABS_SOFT;
+      const CTX_HARD = windowKnown ? Math.min(ABS_HARD, Math.round((winTok as number) * (CFG.cost?.contextUtilization?.hard ?? 0.85))) : ABS_HARD;
+      const ctxTag = windowKnown ? `${Math.round((100 * ctxLen) / (winTok as number))}% of window` : "absolute budget";
       if (ctxLen >= CTX_SOFT) {
         const kb = Math.round(ctxLen / 1000);
         if (ctxLen >= CTX_HARD && !g.ctxHard) {
           g.ctxHard = true;
-          ctx.ui.notify(`Context budget: ${kb}k tokens - every request re-bills all of it. Checkpoint now: /compact or HANDOFF.md + commit.`, "warning");
+          ctx.ui.notify(`Context budget: ${kb}k tokens (${ctxTag}) - every request re-bills all of it. Checkpoint now: /compact or HANDOFF.md + commit.`, "warning");
           const hardWhy = `context ${kb}k`;
           if (autoCompact(ctx, g, hardWhy)) injectSteering(ctx, checkpointSteer(hardWhy));
           else injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
         } else if (ctxLen >= CTX_SOFT && !g.ctxSoft) {
           g.ctxSoft = true;
-          ctx.ui.notify(`Context budget: ${kb}k tokens - plan to /compact or checkpoint soon.`, "warning");
+          ctx.ui.notify(`Context budget: ${kb}k tokens (${ctxTag}) - plan to /compact or checkpoint soon.`, "warning");
           const softWhy = `context ${kb}k`;
           if (isUnattended() && autoCompact(ctx, g, softWhy)) injectSteering(ctx, checkpointSteer(softWhy));
           else if (isUnattended()) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
@@ -492,12 +518,15 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       // guard failed to prevent — mt4 crossed $1 at fire and ended at $4.17.
       if (g.fired.size > 0 && g.fired.has(0)) {
         const afterFire = g.costUsd - (g.costAtFirstFire ?? g.costUsd);
-        if (afterFire > 0.75 && !g.churnSteered) {
+        // B (2026-12-14): a declared task budget (PI_TASK_BUDGET_USD, set by the coordinator in the worker
+        // spec) replaces the $0.75 post-checkpoint stop-order: stop only when the budget is spent.
+        const budget = Number(process.env.PI_TASK_BUDGET_USD) || 0;
+        if ((budget > 0 ? g.costUsd >= budget : afterFire > 0.75) && !g.churnSteered) {
           g.churnSteered = true;
           churnSteered = true;
-          const msg = `CHURN: $${afterFire.toFixed(2)} spent since the marathon guard fired. Do not keep working in this session: compact NOW, or write HANDOFF.md (state + evidence + next steps), commit it, and stop. A fresh session resumes from the artifacts.`;
+          const msg = `${budget > 0 ? `BUDGET: $${g.costUsd.toFixed(2)} of the declared $${budget.toFixed(2)} task budget is spent.` : `CHURN: $${afterFire.toFixed(2)} spent since the marathon guard fired.`} Do not keep working in this session: compact NOW, or write HANDOFF.md (state + evidence + next steps), commit it, and stop. A fresh session resumes from the artifacts.`;
           ctx.ui.notify(`Churn detected: $${afterFire.toFixed(2)} spent after guard fire`, "warning");
-          injectSteering(ctx, isUnattended() ? undefined : msg);
+          injectSteering(ctx, isUnattended() && budget <= 0 ? undefined : msg);
         }
       }
       // Prime-tier cost guard: expensive model on a long session = mis-selected tier.

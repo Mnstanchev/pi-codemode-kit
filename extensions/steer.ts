@@ -17,7 +17,7 @@ const COALESCE_MS = 600_000; // 10 min per kind — 60s made a stuck streak re-s
 const MAX_STEERS_PER_HOUR = 6; // flood cap per session for ordinary steers
 // 2026-12-14: 981 of 1010 steer-errors were RATE-CAPPED, mostly ladder/identical-call steers
 // starving ctx-budget and handoff steers. Critical kinds get their own lane.
-const CRITICAL = /^(handoff|churn|guard-checkpoint|guard-steer-ctx-budget)/;
+const CRITICAL = /^(handoff|churn|guard-checkpoint|guard-steer-ctx-budget|budget)/;
 const sentTimes = new Map<string, number[]>();
 
 export function bindSteerSender(pi: unknown): void {
