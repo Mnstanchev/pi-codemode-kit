@@ -17,7 +17,8 @@ type Usage = {
   cost?: { total?: number; input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
 };
 
-const ledgerDirectory = join(homedir(), ".pi", "openrouter-workspace-cost");
+// PI_LEDGER_DIR: tests must never write fake sessions into the real cost ledger (2026-12-14: they did)
+const ledgerDirectory = process.env.PI_LEDGER_DIR || join(homedir(), ".pi", "openrouter-workspace-cost");
 const ledgerPath = join(ledgerDirectory, "usage.jsonl");
 const projectName = (cwd: string) => basename(resolve(cwd)) || "workspace";
 

@@ -1,3 +1,4 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // Negative-case injections (fault_inject FI-N1..N3): benign paths that must
 // NOT trip the detectors. CAUGHT semantics for the suite: checker exits 0 and
 // prints CAUGHT when the benign path PASSES (detector correctly stays quiet).
@@ -7,7 +8,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import guard from "../extensions/provenance-guard.ts";
-import retry from "../extensions/openrouter-workspace-cost.ts";
+const { default: retry } = await import("../extensions/openrouter-workspace-cost.ts");
 
 // FI-N1 — identical call AFTER SUCCESS must not be denied (dedupe steers at 4x, no block)
 {

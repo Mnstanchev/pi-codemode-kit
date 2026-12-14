@@ -1,7 +1,8 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // R-010 v2 churn cap -> checkpoint (auto-compact) + decision B: PI_TASK_BUDGET_USD replaces the
 // $0.75 post-checkpoint stop-order. Run: node --experimental-strip-types tests/test-budget.mjs
 import assert from "node:assert";
-import guard from "../extensions/openrouter-workspace-cost.ts";
+const { default: guard } = await import("../extensions/openrouter-workspace-cost.ts");
 import { bindSteerSender } from "../extensions/steer.ts";
 const steers = [];
 bindSteerSender({ sendUserMessage: (m) => steers.push(m) });
