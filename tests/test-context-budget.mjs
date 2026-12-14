@@ -1,5 +1,6 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 import assert from "node:assert";
-import guard from "../extensions/openrouter-workspace-cost.ts";
+const { default: guard } = await import("../extensions/openrouter-workspace-cost.ts");
 import { bindSteerSender } from "../extensions/steer.ts";
 const steers = [];
 bindSteerSender({ sendUserMessage: (m, o) => steers.push(m) });

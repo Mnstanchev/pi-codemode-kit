@@ -1,3 +1,4 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // Smoke test for R-010 v2: churn guard (window-equivalents) + window-relative context budget.
 // Run: node --experimental-strip-types tests/test-churn-guard.mjs
 import { pathToFileURL } from "node:url";

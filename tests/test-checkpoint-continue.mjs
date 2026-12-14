@@ -1,8 +1,9 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // Decision A (2026-12-14): a cost/context fire is a CHECKPOINT (auto-compact + continue), not a stop.
 // Also: critical steers keep their own rate-limit lane so ladder/identical-call floods cannot starve them.
 // Run: node --experimental-strip-types tests/test-checkpoint-continue.mjs
 import assert from "node:assert";
-import guard from "../extensions/openrouter-workspace-cost.ts";
+const { default: guard } = await import("../extensions/openrouter-workspace-cost.ts");
 import { bindSteerSender, deliverSteer } from "../extensions/steer.ts";
 
 const steers = [];

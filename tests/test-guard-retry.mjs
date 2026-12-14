@@ -1,8 +1,9 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // P0.3 identical-retry deny — drives the REAL extension handlers (pi.on contract)
 // through a fake host. Run: node --experimental-strip-types tests/test-guard-retry.mjs
 import assert from "node:assert";
 import { tmpdir } from "node:os";
-import ext from "../extensions/openrouter-workspace-cost.ts";
+const { default: ext } = await import("../extensions/openrouter-workspace-cost.ts");
 
 const handlers = {};
 const fakePi = { on: (name, h) => { handlers[name] = h; }, ui: { notify: () => {} } };

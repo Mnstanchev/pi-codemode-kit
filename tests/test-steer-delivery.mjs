@@ -1,3 +1,4 @@
+process.env.PI_LEDGER_DIR = "/tmp/pi-ledger-test-" + process.pid; // never write the real cost ledger
 // Steer delivery + held-turn + secret-guard regression tests (2026-12-06/07).
 // Background: event ctxs expose NO sendUserMessage — the old
 // `ctx.sendUserMessage?.()` silently no-op'd 983 recorded steers. Delivery now
@@ -12,7 +13,7 @@
 //    real .env denial #2 steers without the sid TDZ crash
 // Run: node --experimental-strip-types tests/test-steer-delivery.mjs
 import assert from "node:assert";
-import guard from "../extensions/openrouter-workspace-cost.ts";
+const { default: guard } = await import("../extensions/openrouter-workspace-cost.ts");
 import { bindSteerSender, deliverSteer } from "../extensions/steer.ts";
 import sg from "../extensions/secret-guard.ts";
 
