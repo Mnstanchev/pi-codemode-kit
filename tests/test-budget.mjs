@@ -16,9 +16,9 @@ const mk = (sid) => ({
   ui: { notify: () => {} }, compact: () => { compacts++; },
 });
 const msg = (tok, cost) => ({ role: "assistant", usage: { input: tok, cacheRead: 0, cost: { total: cost } } });
-async function toChurnCap(sid) { for (let i = 0; i < 10; i++) await handlers.message_end({ message: msg(200_000, 0.01) }, mk(sid)); }
+async function toChurnCap(sid) { for (let i = 0; i < 25; i++) await handlers.message_end({ message: msg(200_000, 0.01) }, mk(sid)); }
 
-// 1) unattended: 2 window-equivalents -> auto-compact + checkpoint steer (no static $ rung involved)
+// 1) unattended: 4 window-equivalents -> auto-compact + checkpoint steer (no static $ rung involved)
 await toChurnCap("b-1");
 assert.strictEqual(compacts, 1, "churn cap must auto-compact");
 assert.ok(steers.at(-1).startsWith("GUARD CHECKPOINT"), steers.at(-1)?.slice(0, 60));
@@ -39,4 +39,17 @@ await handlers.message_end({ message: msg(1000, 2.5) }, mk("b-2"));
 assert.ok(steers.at(-1).startsWith("BUDGET:"), "budget spent -> BUDGET steer: " + steers.at(-1)?.slice(0, 50));
 console.log("PASS budget: allowed within, stop when spent");
 delete process.env.PI_TASK_BUDGET_USD;
+
+// 4) floor (2026-12-14): small contexts never trip the churn cap, however many requests
+const c0 = compacts;
+for (let i = 0; i < 400; i++) await handlers.message_end({ message: msg(40_000, 0.001) }, mk("b-small"));
+assert.strictEqual(compacts, c0, "40k-context session must never churn-fire");
+console.log("PASS small context never fires");
+// 5) at most 3 auto-compactions per session, then the stop-order takes over
+const c1 = compacts; let notes = 0;
+const mkN = () => ({ ...mk("b-loop"), ui: { notify: (m) => { if (String(m).startsWith("Churn cap")) notes++; } } });
+for (let i = 0; i < 400; i++) await handlers.message_end({ message: msg(200_000, 0.001) }, mkN());
+assert.strictEqual(compacts - c1, 3, "auto-compactions capped at 3, got " + (compacts - c1));
+assert.strictEqual(notes, 4, "3 compact-fires + 1 stop-order fire expected, got " + notes);
+console.log("PASS compaction cap -> stop-order");
 console.log("budget: all assertions passed");

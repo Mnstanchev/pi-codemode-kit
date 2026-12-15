@@ -42,7 +42,7 @@ function append(row: Record<string, unknown>) {
 // must still boot if config is absent).
 type Threshold = { requests: number; costUsd: number; level?: string };
 type HarnessConfig = {
-  cost?: { staticThresholdsMode?: string; churn?: { attended?: number; unattended?: number }; contextUtilization?: { soft?: number; hard?: number }; contextBudgetSoft?: number; contextBudgetHard?: number; marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
+  cost?: { staticThresholdsMode?: string; churn?: { attended?: number; unattended?: number; minContextTokens?: number }; contextUtilization?: { soft?: number; hard?: number }; contextBudgetSoft?: number; contextBudgetHard?: number; marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
   identicalRetry?: { enabled?: boolean };
   ladder?: { rawCallLimit?: number };
 };
@@ -124,14 +124,18 @@ const SLEEP_STEER =
 // task continues from a small context. No model compliance needed. Fallback (no ctx.compact,
 // or cooldown): the old HANDOFF stop-order. Attended sessions only auto-compact at ctx hard.
 const CHECKPOINT_COOLDOWN_REQUESTS = 25;
+const MAX_AUTO_COMPACTS = 3;
 function autoCompact(
   rawCtx: object,
-  g: { requests: number; compactedAt?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean },
+  g: { requests: number; compactedAt?: number; compactCount?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean },
   why: string,
 ): boolean {
   const ctx = rawCtx as { compact?: (o: unknown) => void; ui?: { notify?: (m: string, l?: string) => void } };
   if (typeof ctx.compact !== "function") return false;
   if (g.compactedAt !== undefined && g.requests - g.compactedAt < CHECKPOINT_COOLDOWN_REQUESTS) return false;
+  // 2026-12-14: a compaction that does not shrink the context must not loop - after 3 the stop-order takes over.
+  if ((g.compactCount ?? 0) >= MAX_AUTO_COMPACTS) return false;
+  g.compactCount = (g.compactCount ?? 0) + 1;
   g.compactedAt = g.requests;
   // Re-arm: post-fire churn now measures spend since THIS checkpoint (still burning after a
   // compaction = stuck -> stop-order), and the window churn counter restarts on the small context.
@@ -148,7 +152,7 @@ function autoCompact(
 }
 const checkpointSteer = (why: string) =>
   `GUARD CHECKPOINT (${why}): the session was auto-compacted to cut per-request cost. Continue the assigned task from the summary; re-check state with a tool before relying on it. Do NOT write HANDOFF.md or call worker_done unless the task is verified done.`;
-const sessionGuard = new Map<string, { compactedAt?: number; promptTok?: number; churnCapFired?: boolean; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
+const sessionGuard = new Map<string, { compactCount?: number; compactedAt?: number; promptTok?: number; churnCapFired?: boolean; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
@@ -431,7 +435,10 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;
-      { const pu = (event.message.usage ?? {}) as Record<string, number>; g.promptTok = (g.promptTok ?? 0) + (pu.input ?? 0) + (pu.cacheRead ?? 0) + (pu.cacheWrite ?? 0); }
+      { const pu = (event.message.usage ?? {}) as Record<string, number>; const ctxN = (pu.input ?? 0) + (pu.cacheRead ?? 0) + (pu.cacheWrite ?? 0);
+        // 2026-12-14: ledger sim - at 2x with no floor the cap fired at a median $0.28 / 43k avg context. Re-sends of a
+        // small context are cheap and compaction cannot save money there, so only count requests >= minContextTokens.
+        if (ctxN >= (CFG.cost?.churn?.minContextTokens ?? 100_000)) g.promptTok = (g.promptTok ?? 0) + ctxN; }
       // R-010 v2: window-relative guards. Static $/request rungs are FALLBACK only (no window or no usage data).
       const winTok = (ctx.model as { contextWindow?: number } | undefined)?.contextWindow;
       const windowKnown = typeof winTok === "number" && winTok > 0;
@@ -475,9 +482,11 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       });
       // Churn cap (R-010 v2): sum of prompt tokens re-sent / contextWindow. Model- and price-independent.
       if (windowKnown && !g.churnCapFired) {
-        const factor = (isUnattended() ? CFG.cost?.churn?.unattended : CFG.cost?.churn?.attended) ?? (isUnattended() ? 2 : 4);
+        const factor = (isUnattended() ? CFG.cost?.churn?.unattended : CFG.cost?.churn?.attended) ?? (isUnattended() ? 4 : 8);
         const eq = (g.promptTok ?? 0) / (winTok as number);
-        if (eq >= factor) {
+        // cooldown DEFERS the fire (retry next request); it must not escalate to the stop-order
+        const coolingDown = g.compactedAt !== undefined && g.requests - g.compactedAt < CHECKPOINT_COOLDOWN_REQUESTS;
+        if (eq >= factor && !coolingDown) {
           g.churnCapFired = true; g.fired.add(0);
           guardFired = g.requests; costAtFire = g.costUsd;
           if (!g.costAtFirstFire) g.costAtFirstFire = g.costUsd;
