@@ -1,23 +1,22 @@
-// pz-verify — example-app pricing verification, ONE call (gap analysis +
-// composite-eligibility + final counts). Replaces the ~40 one-question-per-turn
-// probes that cost 5× in tokens (2026-12-08: 49 turns / $0.088 for what this
-// script answers in 1 turn). Source probes: /tmp/pz-gap-analysis.cjs,
-// /tmp/pz-comp-eligible.cjs (worker-built, verified 2026-12-08).
-// ARGS: { importId?: "<import id; default = latest>" }
-// @tools: ctx_execute (shell)
-const code = `
-for f in /tmp/pz-gap-analysis.cjs /tmp/pz-comp-eligible.cjs; do
-  [ -f "$f" ] && { echo "## $f"; node "$f" 2>&1 | tail -5; } || echo "MISSING $f"
-done
-echo "## final counts"
-docker --context staging exec example-app-postgres-1 psql -U example-app -d example_db -tAc "
-SELECT 'live_products='||count(*) FROM warehouse.products WHERE code ~ '^[0-9]+$' AND NOT deleted;
-SELECT 'priced='||count(*) FROM warehouse.products WHERE code ~ '^[0-9]+$' AND NOT deleted AND price > 0;
-SELECT 'zero_priced='||count(*) FROM warehouse.products WHERE code ~ '^[0-9]+$' AND NOT deleted AND price = 0;" 2>&1
+// pz-verify — ExampleApp price-list state in ONE call (example production DB example_db).
+// Latest published import: rows / resolved / unresolved / firmware price versions,
+// ExampleApp products & models counters, and the unresolved (raw_model | raw_variant) list.
+// ARGS: { importId?: "<import id; default = latest published>" }
+// @tools: mcp__example_mcp__ssh_execute
+const FIRM = "6915b9b5-441a-5422-a819-7827ea9aa495";
+const importExpr = ARGS.importId
+  ? `'${String(ARGS.importId).replace(/[^a-z0-9-]/gi, "")}'`
+  : `(SELECT import_id FROM warehouse.price_list_imports WHERE firm_id='${FIRM}' AND status='published' ORDER BY version_no DESC LIMIT 1)`;
+const sql = `
+SELECT 'import='||i.version_no||' '||i.import_id||' rows='||count(*)||' resolved='||count(r.product_id)||' unresolved='||count(*) FILTER (WHERE r.product_id IS NULL)||' prices='||count(v.row_id)
+  FROM warehouse.price_list_imports i
+  JOIN warehouse.price_list_rows r USING(import_id)
+  LEFT JOIN warehouse.firm_price_versions v ON v.row_id=r.row_id AND v.valid_to IS NULL
+ WHERE i.import_id=${importExpr} GROUP BY i.version_no, i.import_id;
+SELECT 'products='||count(*)||' active='||count(*) FILTER (WHERE NOT deleted) FROM warehouse.products WHERE firm_id='${FIRM}';
+SELECT 'models='||count(*)||' active='||count(*) FILTER (WHERE NOT deleted) FROM warehouse.models WHERE firm_id='${FIRM}';
+SELECT 'unresolved='||raw_model||' | '||raw_variant||' x'||count(*) FROM warehouse.price_list_rows WHERE import_id=${importExpr} AND product_id IS NULL GROUP BY raw_model, raw_variant;
 `;
-const r = await tools.ctx_execute({
-  language: "shell", code,
-  timeoutMs: 120000,
-  intent: "example-app pricing verification: gaps, composite eligibility, final counts",
-});
-return r;
+const cmd = `docker exec example-app-postgres-1 psql -U example-app -d example_db -Atc "${sql.replace(/"/g, '\\"')}" | tr '\\n' ';' | cut -c1-1200`;
+const r = await tools.mcp__example_mcp__ssh_execute({ command: cmd, timeoutMs: 60000 });
+return typeof r === "string" ? r : JSON.stringify(r).slice(0, 1500);

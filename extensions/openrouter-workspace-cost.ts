@@ -94,11 +94,14 @@ const HANDOFF_INSTRUCTION =
 function injectSteering(
   ctx: { sessionManager?: { getSessionId?: () => string } },
   text?: string,
+  kindOverride?: string,
 ): void {
   const msg = text ?? HANDOFF_INSTRUCTION;
   let sid = "";
   try { sid = ctx.sessionManager?.getSessionId?.() ?? ""; } catch { /* sid is best-effort */ }
-  const kind = text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff";
+  // 2026-12-16: the derived kind embedded the varying WHY text, so two fires with different
+  // numbers never coalesced and each burned a rate-cap slot. Guard steers pass a stable kind.
+  const kind = kindOverride ?? (text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff");
   deliverSteer(sid, kind, msg);
 }
 // 2026-12-09 (example-app worker autopsy): glm-flash read the ladder steer 4x
@@ -125,6 +128,9 @@ const SLEEP_STEER =
 // or cooldown): the old HANDOFF stop-order. Attended sessions only auto-compact at ctx hard.
 const CHECKPOINT_COOLDOWN_REQUESTS = 25;
 const MAX_AUTO_COMPACTS = 3;
+function sessionIdOf(rawCtx: object): string {
+  try { return (rawCtx as { sessionManager?: { getSessionId?: () => string } }).sessionManager?.getSessionId?.() ?? ""; } catch { return ""; }
+}
 function autoCompact(
   rawCtx: object,
   g: { requests: number; compactedAt?: number; compactCount?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean },
@@ -142,10 +148,24 @@ function autoCompact(
   if (g.costUsd !== undefined) { g.costAtFirstFire = g.costUsd; g.churnSteered = false; }
   g.promptTok = 0; g.churnCapFired = false;
   try {
+    // 2026-12-16: the checkpoint steer used to be delivered on the ACCEPT of ctx.compact, not
+    // on the fact of it — a failed or lost compaction still told the model "the session was
+    // auto-compacted. Continue from the summary" with no summary and nothing to continue
+    // (live: that steer landed as prompt #1 of a fresh session, 0.008 USD of work to recover).
+    // Deliver from onComplete, and only while the pane is still in the session that fired.
+    const sidAtFire = sessionIdOf(rawCtx);
+    const stillHere = () => sessionIdOf(rawCtx) === sidAtFire;
     ctx.compact({
       customInstructions: `Guard checkpoint (${why}). Keep: task goal, what is done, what is next, verification evidence (commands + outputs), open questions, exact file paths.`,
-      onComplete: () => { try { ctx.ui?.notify?.(`Guard checkpoint: session compacted (${why}).`, "info"); } catch { /* notify is best-effort */ } },
-      onError: (e: { message?: string }) => { try { ctx.ui?.notify?.(`Guard checkpoint failed: ${e?.message ?? e}`, "error"); } catch { /* best-effort */ } },
+      onComplete: () => {
+        if (stillHere()) injectSteering(rawCtx as { sessionManager?: { getSessionId?: () => string } }, checkpointSteer(why), "guard-checkpoint");
+        try { ctx.ui?.notify?.(stillHere() ? `Guard checkpoint: session compacted (${why}).` : `Guard checkpoint: session changed, stale steer dropped (${why}).`, "info"); } catch { /* notify is best-effort */ }
+      },
+      // compaction failed => the honest order is the stop-order, never "continue from the summary"
+      onError: (e: { message?: string }) => {
+        if (stillHere()) injectSteering(rawCtx as { sessionManager?: { getSessionId?: () => string } }, undefined, "handoff");
+        try { ctx.ui?.notify?.(`Guard checkpoint failed: ${e?.message ?? e}`, "error"); } catch { /* best-effort */ }
+      },
     });
     return true;
   } catch { return false; }
@@ -475,9 +495,9 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
             t.level,
           );
-          const compacted = isUnattended() && autoCompact(ctx, g, why);
-          // toast is invisible to an unattended session; compaction succeeded => continue, else old stop-order
-          if (isUnattended()) injectSteering(ctx, compacted ? checkpointSteer(why) : undefined);
+          // toast is invisible to an unattended session; autoCompact steers on the FACT of
+          // compaction (onComplete) and falls back to the stop-order itself (onError).
+          if (isUnattended() && !autoCompact(ctx, g, why)) injectSteering(ctx);
         }
       });
       // Churn cap (R-010 v2): sum of prompt tokens re-sent / contextWindow. Model- and price-independent.
@@ -492,7 +512,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           if (!g.costAtFirstFire) g.costAtFirstFire = g.costUsd;
           const why = `${eq.toFixed(1)} window-equivalents of prompt tokens re-sent (cap ${factor}x)`;
           ctx.ui.notify(`Churn cap: ${why}. Context re-sends on every request - compact (/compact), hand off, or split the task.`, "warning");
-          if (isUnattended()) { const compacted = autoCompact(ctx, g, why); injectSteering(ctx, compacted ? checkpointSteer(why) : undefined); }
+          if (isUnattended() && !autoCompact(ctx, g, why)) injectSteering(ctx);
         }
       }
       // --- Context-budget guard (PLAN sec 1A): with cache-reads at ~0.1x,
@@ -514,14 +534,12 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           g.ctxHard = true;
           ctx.ui.notify(`Context budget: ${kb}k tokens (${ctxTag}) - every request re-bills all of it. Checkpoint now: /compact or HANDOFF.md + commit.`, "warning");
           const hardWhy = `context ${kb}k`;
-          if (autoCompact(ctx, g, hardWhy)) injectSteering(ctx, checkpointSteer(hardWhy));
-          else injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
+          if (!autoCompact(ctx, g, hardWhy)) injectSteering(ctx, "GUARD STEER (ctx budget hard): session context is >400k tokens - every request now re-bills all of it. Checkpoint NOW: finish the current step, then /compact (single-thread work) or write HANDOFF.md + commit and end the session (task boundary) - a fresh session resumes from it. Do not start new investigation threads in this session.");
         } else if (ctxLen >= CTX_SOFT && !g.ctxSoft) {
           g.ctxSoft = true;
           ctx.ui.notify(`Context budget: ${kb}k tokens (${ctxTag}) - plan to /compact or checkpoint soon.`, "warning");
           const softWhy = `context ${kb}k`;
-          if (isUnattended() && autoCompact(ctx, g, softWhy)) injectSteering(ctx, checkpointSteer(softWhy));
-          else if (isUnattended()) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
+          if (isUnattended() && !autoCompact(ctx, g, softWhy)) injectSteering(ctx, "GUARD STEER (ctx budget soft): context >250k - finish the current step, then /compact or checkpoint. Keep batches small.");
         }
       }
       // Churn detector (item 9): spend AFTER the first marathon fire is churn the
