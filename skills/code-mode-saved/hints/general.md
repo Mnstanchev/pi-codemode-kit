@@ -8,3 +8,7 @@ Long `edit`/`write`/heredoc payloads containing template literals (${...}, backt
 It is NOT truncated (verified `truncated:false`) - call it directly, do not wrap it in a node/ctx_execute stub.
 PRIME-TIER now reads CONFIG-harness.json modelTiers.primeAliases (the old `'prime' in model` test never matched
 real model ids); NON-FLASH by model line explains the "other" share.
+
+wait-for-job: pass timeoutS <= 100. The script sets ctx_execute timeoutMs = timeoutS+15s; the held-turn guard
+rejects anything > 120000, so timeoutS=110 and 600 both fail with "Held-turn guard...". timeoutS=100 works and
+returns "TIMEOUT after 100s (still running, pid=...)" which lets you loop with short checks.
