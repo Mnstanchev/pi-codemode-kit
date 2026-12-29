@@ -12,8 +12,10 @@ bash "$KIT/bin/typecheck.sh" || fail=1
 echo "== unit tests"
 pass=0; failn=0
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+# tests run against a sandbox HOME so decision-store / steer-errors / ledger writes never touch the real ~/.pi/agent
+mkdir -p "$TMP/home/.pi/agent/skills/code-mode-saved/scripts"; cp "${HOME}/.pi/agent/CONFIG-harness.json" "$TMP/home/.pi/agent/" 2>/dev/null || true
 for t in "$KIT"/tests/test-*.mjs; do
-  if node --experimental-strip-types "$t" >"$TMP/out" 2>&1; then
+  if HOME="$TMP/home" node --experimental-strip-types "$t" >"$TMP/out" 2>&1; then
     pass=$((pass+1))
   else
     failn=$((failn+1)); fail=1
