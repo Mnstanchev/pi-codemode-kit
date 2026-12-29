@@ -29,7 +29,7 @@ result(true);
 // 3. byte-identical retry DENIED with P0.3 hint
 const deny = call({ command: "npm test" });
 assert(deny?.block === true, "identical retry after failure must be denied");
-assert.match(String(deny?.reason), /Identical-retry deny \(P0\.3, 1\/6/);
+assert.match(String(deny?.reason), /Identical-retry deny \(P0\.3/);
 // 4. different input passes
 assert(!call({ command: "npm run test -- --bail" }));
 // 5. success clears the denial

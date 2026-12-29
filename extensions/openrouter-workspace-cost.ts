@@ -196,6 +196,7 @@ const repeatCalls = new Map<string, { count: number; steered: boolean }>();
 // limits #60; mt2 2026-11-29) — the model must change the input or approach.
 // Legit flake-retest: vary the command (e.g. --update) or use a fresh session.
 function stableStringify(v: unknown): string {
+  if (typeof v === "string") return JSON.stringify(v.trim());
   if (v === null || typeof v !== "object") return JSON.stringify(v);
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
   const o = v as Record<string, unknown>;
@@ -204,6 +205,7 @@ function stableStringify(v: unknown): string {
 const retryDeny = CFG.identicalRetry?.enabled !== false;
 const lastFailedFp = new Map<string, string>(); // sid:tool -> fingerprint of last failed call
 const pendingFp = new Map<string, string>();   // sid:tool -> fingerprint of the call in flight
+const retryDenyStreak = new Map<string, number>(); // sid:tool -> consecutive identical-retry denials
 // Verification-split (item 13): a long session whose recent calls are all
 // test/build-shaped is the LangWatch pattern — split into a fresh verification
 // session instead of compaction-recovery.
@@ -240,8 +242,13 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         const fp = `${name}:${stableStringify((event as { input?: unknown }).input ?? {})}`;
         const fk = `${sid}:${name}`;
         if (lastFailedFp.get(fk) === fp) {
-          return { block: true, reason: `Identical-retry deny (P0.3): the previous call to ${name} with byte-identical input FAILED. Retrying the same input cannot succeed — change the arguments or the approach, or record the blocker. (Flaky retests: vary the command, e.g. --update, or verify in a fresh session.)` };
+          const n = (retryDenyStreak.get(fk) ?? 0) + 1;
+          retryDenyStreak.set(fk, n);
+          const stopAt = CFG.identicalRetry?.stopAt ?? 6;
+          if (n >= stopAt) return { block: true, terminate: true, reason: `DOOM LOOP STOP: ${name} was denied ${n} times in a row with the same failing input. Stop calling it. Report the blocker to the user (what failed, what you tried) and wait.` };
+          return { block: true, reason: `Identical-retry deny (P0.3, ${n}/${stopAt}): the previous call to ${name} with byte-identical input FAILED. Retrying the same input cannot succeed — change the arguments or the approach, or record the blocker. (Flaky retests: vary the command, e.g. --update, or verify in a fresh session.)` };
         }
+        retryDenyStreak.delete(fk);
         pendingFp.set(fk, fp);
       }
     } catch { /* retry-deny must never break the call */ }
@@ -404,7 +411,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         if (event.message.isError) {
           const pf = pendingFp.get(fk3);
           if (pf) lastFailedFp.set(fk3, pf);
-        } else lastFailedFp.delete(fk3);
+        } else { lastFailedFp.delete(fk3); retryDenyStreak.delete(fk3); }
         const streak = (failureStreak.get(sid3) ?? new Map());
         const n = event.message.isError ? ((streak.get(name3) ?? 0) + 1) : 0;
         streak.set(name3, n);
