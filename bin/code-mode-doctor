@@ -650,6 +650,50 @@ else:
         print(f'OK {kpi}')
 PYEOF
 
+echo "== prompt drift guard (fixed-prefix size + description caps + stale paths) =="
+python3 - <<'PYEOF'
+import os, re, glob, json
+home = os.path.expanduser("~"); agent = os.path.join(home, ".pi/agent")
+try: cfg = json.load(open(os.path.join(agent, "CONFIG-harness.json"))).get("promptBudget", {})
+except Exception: cfg = {}
+max_fixed = int(cfg.get("maxFixedChars", 28000)); max_desc = int(cfg.get("maxSkillDescriptionChars", 500))
+ag = open(os.path.join(agent, "AGENTS.md")).read()
+app = open(os.path.join(agent, "APPEND_SYSTEM.md")).read()
+seen = {}
+for root in (agent + "/skills", home + "/.agents/skills", agent + "/git/github.com/dietrichgebert/ponytail/skills", agent + "/git/github.com/GoogleChrome/modern-web-guidance/skills"):
+    for d in sorted(glob.glob(root + "/*")):
+        p = os.path.join(d, "SKILL.md")
+        if not os.path.isfile(p): continue
+        t = open(p).read()
+        m = re.match(r"^---\n(.*?)\n---\n", t, re.S)
+        if not m or "disable-model-invocation: true" in m.group(1): continue
+        nm = re.search(r"^name:\s*(.*)$", m.group(1), re.M)
+        name = nm.group(1).strip().strip('"\'') if nm else os.path.basename(d)
+        dm = re.search(r"(?ms)^description:\s*(.*?)(?=\n[a-zA-Z_][\w-]*:|\Z)", m.group(1))
+        raw = dm.group(1).strip() if dm else ""
+        if raw.startswith('"'):
+            try: v = json.loads(raw)
+            except Exception: v = raw
+        elif raw.startswith((">", "|")):
+            v = " ".join(l.strip() for l in raw.splitlines()[1:])
+        else: v = raw
+        if name not in seen: seen[name] = v
+desc_total = sum(len(v) for v in seen.values())
+fixed = len(ag) + len(app) + desc_total
+ok = fixed <= max_fixed
+print(("OK " if ok else "WARN ") + f"prompt fixed-prefix {fixed} chars (AGENTS {len(ag)} + APPEND {len(app)} + {len(seen)} skill descriptions {desc_total}; budget {max_fixed})" + ("" if ok else " [category: prompt-drift] — fix: trim AGENTS/APPEND/skill descriptions"))
+over = sorted([(len(v), n) for n, v in seen.items() if len(v) > max_desc], reverse=True)
+if over: print(f"FAIL skill descriptions over {max_desc} chars: " + ", ".join(f"{n}({l})" for l, n in over[:6]) + " [category: prompt-drift] — fix: shorten description, keep the 'when to use' triggers, rerun")
+else: print(f"OK skill descriptions within {max_desc} chars (max {max(len(v) for v in seen.values()) if seen else 0})")
+stale = []
+for name, body in (("AGENTS.md", ag), ("APPEND_SYSTEM.md", app)):
+    for p in re.findall(r"(?<![\w./~:-])((?:~/|/Users/|/opt/|/usr/local/|/private/|/etc/)[\w./-]{2,140})", body):
+        path = os.path.expanduser(p.rstrip(",.;:)]`"))
+        if not os.path.exists(path) and not glob.glob(glob.escape(path) + "*"): stale.append(f"{name}: {path}")
+if stale: print("WARN stale prompt references: " + "; ".join(stale[:5]) + " — fix: update the path or delete the line")
+else: print("OK no stale home/system paths in AGENTS.md / APPEND_SYSTEM.md")
+PYEOF
+
 echo "== success metrics roll-up (#5 abstention / #6 stale evals / #10 gap closure) =="
 python3 - <<'PYEOF'
 # Roll-up of plan success metrics #5/#6/#10 into the doctor, same evidence the
@@ -716,30 +760,11 @@ for eid, res in sorted(runs.items()):
         (stale if n >= 5 else warmup).append(f"{eid} — disc=0 over {n} runs (pass {rate:.0%})" + ("" if n >= 5 else ", needs >=5 before retiring"))
 print(f"{'OK' if not stale else 'FAIL'} #6 eval discrimination: {len(runs)} evals tracked, {len(monitors)} health monitors, {len(stale)} stale, {len(warmup)} in warmup (<5 runs)" + (f" — stale: {'; '.join(stale)} [category: stale-eval] — fix: replace or retire the named evals (eval_select.js 1.7)" if stale else ""))
 
-# #10 grounded-verify gap closure (P0.7, KPI >=80%): latest flash-vs-frontier
-# gap-closure run (gap_closure.js) must be <=7d old with closure >=80%.
-best = None
-now = datetime.datetime.now(datetime.timezone.utc)
-for line in glob.glob(home + "/.pi/agent/evals/gap-closure-runs.jsonl"):
-    if os.path.exists(line):
-        for raw in open(line):
-            try: r = json.loads(raw)
-            except Exception: continue
-            if r.get("models", {}).get("flash") and r.get("ts") and (best is None or r["ts"] > best["ts"]):
-                best = r
-if best is None:
-    print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no rows in ~/.pi/agent/evals/gap-closure-runs.jsonl — fix: run node gap_closure.js --k 8 --fresh (P0.7)")
-else:
-    ts = best["ts"]
-    age = (now - datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 86400
-    c, v = best.get("closure"), best.get("verdict")
-    kpi = f"#10 gap closure {c if c is not None else 'INDETERMINATE'} (KPI >=80%) — flash {best.get('flashRate')}/prime {best.get('primeRate')}, verify {best.get('flashVerifyRate')}, k={best.get('k')} — latest run {age:.1f}d old"
-    if age > 7:
-        print(f"FAIL #10 stale: {kpi}; run is >7d old [category: stale-evidence] — fix: rerun node gap_closure.js --k 8 --fresh")
-    elif v == "PASS" and c is not None and c >= 0.8:
-        print(f"OK {kpi}")
-    elif v == "INDETERMINATE" or c is None:
-        print(f"WARN {kpi} — degenerate gap (flash == prime on this task set) [category: no-signal] — fix: recalibrate the task set to discriminate the tiers, rerun")
-    else:
-        print(f"FAIL #10 below KPI: {kpi} [category: kpi-breach] — fix: inspect perTask rows in evals/gap-closure-runs.jsonl, harden the verify-twice fix round, rerun")
+# #10 grounded-verify gap closure (P0.7) — CLOSED 2026-12-29 by user decision.
+# Evidence: after the PRIME-default fix (was 'prime' -> fuzzy-matched z-ai/glm-5.3-prime),
+# flash one-shot solved 8/8 of the task set and 7 extra calibrated tasks under the
+# isolated eval prompt — the flash->frontier gap is ~0 on this task mix, so the closure
+# KPI has no signal to discriminate tiers. The eval script stays runnable for a future
+# harder task set (candidates saved in evals/gap-closure-candidates.json). Closed, not failed.
+print("OK #10 gap-closure KPI closed 2026-12-29 (no discriminating gap: flash one-shot 8/8; eval script kept runnable)")
 PYEOF
