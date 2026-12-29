@@ -61,6 +61,8 @@ cd pi-codemode-kit && ./install.sh      # copies 6 extensions + 2 skills + docto
 ~/.pi/agent/bin/code-mode-doctor        # green = ready
 ```
 
+Contributing: `npm install` once (dev-only types), then `bin/verify.sh` runs the gate (typecheck + unit tests + doctor).
+
 Then ask your agent: *"Use codemode to list every connected MCP server and ping the safe ones in parallel."*
 One script. Every server. One summary. That's the whole idea.
 

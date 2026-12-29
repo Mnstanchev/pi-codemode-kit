@@ -6,6 +6,7 @@ KIT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KIT"
 fail=0
 
+if [ ! -d "$KIT/node_modules" ]; then (cd "$KIT" && npm install --silent) || echo "npm install failed — typecheck will fail"; fi
 echo "== typecheck"
 bash "$KIT/bin/typecheck.sh" || fail=1
 
