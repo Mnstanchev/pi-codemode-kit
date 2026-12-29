@@ -322,28 +322,36 @@ try:
 except Exception as e:
     print(f"FAIL race composition unverifiable: orca worktree ps --json failed ({str(e)[:60]}) — R-012 unchecked")
     raise SystemExit
-flaws = checked = 0
+flaws = checked = idle = 0
 for w in d.get("result", {}).get("worktrees", []):
     agents = w.get("agents") or []
     if len(agents) < 2:
         continue
+    # 2026-12-29: only a LIVE multi-agent fleet is a race. Completed chats (state done) sitting in
+    # the same worktree are not — bbipharma.bg/main warned forever on two done Dec-3 chats.
+    live = [a for a in agents if str(a.get("state") or "").lower() not in ("done", "exited", "stopped")]
+    if len(live) < 2:
+        idle += 1
+        continue
     checked += 1
     repo, name = w.get("repo", "?"), w.get("displayName", "?")
     tiers = set()
-    for a in agents:
+    for a in live:
         blob = " ".join(str(a.get(k, "")) for k in ("prompt", "conversationName", "preview", "lastAssistantMessage"))
         m = re.search(r"\b(gpt-[\w.\-]*|claude-[\w.\-]*|glm-[\w.\-]*|kimi-[\w.\-]*|deepseek-[\w.\-]*|prime|flash)\b", blob, re.I)
         tiers.add(m.group(0).lower() if m else "unknown")
     if "unknown" in tiers and len(tiers) <= 2:
-        print(f"WARN [{repo}/{name}] composition unverifiable ({len(agents)} workers, no model hints in ps) — category: R-012 enforcement gap, fix: confirm the fleet is 1 prime + N flash before relying on it")
+        print(f"WARN [{repo}/{name}] composition unverifiable ({len(live)} workers, no model hints in ps) — category: R-012 enforcement gap, fix: confirm the fleet is 1 prime + N flash before relying on it")
         flaws += 1
     elif len(tiers) == 1:
         t = next(iter(tiers))
-        print(f"FAIL [{repo}/{name}] all-homogeneous race: {len(agents)} workers, only tier hint '{t}' — category: R-012 violation, evidence: single tier across fleet, fix: restart the race as 1 prime + N flash")
+        print(f"FAIL [{repo}/{name}] all-homogeneous race: {len(live)} workers, only tier hint '{t}' — category: R-012 violation, evidence: single tier across fleet, fix: restart the race as 1 prime + N flash")
         flaws += 1
     else:
-        print(f"OK [{repo}/{name}]: {len(agents)} workers, tier hints {sorted(tiers)} — heterogeneous (R-012)")
-if checked == 0:
+        print(f"OK [{repo}/{name}]: {len(live)} workers, tier hints {sorted(tiers)} — heterogeneous (R-012)")
+if flaws == 0 and checked == 0 and idle > 0:
+    print(f"OK race composition: no live race ({idle} multi-agent worktree(s) hold only finished agents)")
+elif checked == 0:
     print("OK no multi-worker fleets running right now (R-012 trivially satisfied)")
 elif flaws == 0:
     print(f"OK {checked} fleet(s) checked: none all-homogeneous (R-012)")
