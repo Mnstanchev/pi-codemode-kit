@@ -30,7 +30,7 @@ const CASES = [
       `mkdir -p ~/.pi/agent/evals-fitest`,
       `printf '%s\\n' '{"ts":"2026-12-05T10:00:00Z","verdict":"pass","model":"z-ai/glm-5.3-flash"}' '{"ts":"2026-12-05T10:01:00Z","verdict":"pass","model":"other/model-x"}' > ~/.pi/agent/evals-fitest/merge-train-runs.jsonl`,
       `if bash /tmp/doctor-fitest 2>/dev/null | grep -q "cross-version comparison REFUSED"; then echo CAUGHT; else echo NOT-CAUGHT; fi`,
-      "rm -rf ~/.pi/agent/evals-fitest /tmp/doctor-fitest",
+      `node -e "require('fs').rmSync('~/.pi/agent/evals-fitest',{{recursive:true,force:true}}); require('fs').rmSync('/tmp/doctor-fitest',{{force:true}})"`,
     ].join("\n") },
 ];
 const want = ARGS.cases?.length ? CASES.filter((c) => ARGS.cases.includes(c.id)) : CASES;
