@@ -17,8 +17,10 @@ const fs = require("fs"), path = require("path"), cp = require("child_process"),
 const HOME = process.env.HOME;
 const RUNS = path.join(HOME, ".pi/agent/evals/gap-closure-runs.jsonl");
 const STATE_DIR = path.join(HOME, ".pi/agent/evals/gap-closure-state");
-const FLASH = "deepseek/deepseek-v4.1-flash-1214", PRIME = "prime";
+
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
+const FLASH = arg("--flash", "deepseek/deepseek-v4.1-flash-1214"), PRIME = arg("--prime", "anthropic/claude-opus-5.6");
+const PRIME_TIMEOUT_MS = parseInt(arg("--prime-timeout", "480"), 10) * 1000;
 const K = parseInt(arg("--k", "8"), 10);
 const FRESH = process.argv.includes("--fresh");
 
@@ -79,9 +81,29 @@ const run = (cmd, t) => cp.execSync(cmd, { timeout: t, encoding: "utf8", stdio: 
 const taskDir = (id) => path.join(STATE_DIR, id);
 
 // ---------- headless model call → extracted JS ----------
+// Eval calls run in an empty agent dir (no harness prompt/skills/extensions):
+// isolates the model+verify variable and keeps per-call token cost tiny.
+const EVAL_AGENT = path.join(STATE_DIR, ".eval-agent");
+function ensureEvalAgent() {
+  fs.mkdirSync(EVAL_AGENT, { recursive: true });
+  for (const f of ["auth.json", "models.json"]) {  // credentials + model caps from the harness dir
+    const dst = path.join(EVAL_AGENT, f), src = path.join(HOME, ".pi/agent", f);
+    try { if (!fs.existsSync(dst) && fs.existsSync(src)) fs.symlinkSync(src, dst); } catch {}
+  }
+  return EVAL_AGENT;
+}
 function ask(model, prompt, timeout) {
-  const out = cp.execSync(`timeout ${Math.floor(timeout / 1000)} pi --model ${model} --print ${shq(prompt)} </dev/null 2>/dev/null || true`,
-    { timeout: timeout + 15000, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, cwd: os.tmpdir() });
+  const args = ["-k", "5", String(Math.floor(timeout / 1000)),
+    "pi", "--agent-dir", ensureEvalAgent(), "--no-session", "--no-tools", "--no-skills", "--no-mcp", "--no-extensions",
+    "--model", model, "--print", prompt];
+  let out = "";
+  try {
+    out = cp.execFileSync("timeout", args, { timeout: timeout + 15000, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, cwd: os.tmpdir(), stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    const msg = String((e.stderr || "") + " " + (e.message || "")).replace(/\s+/g, " ").slice(0, 300);
+    console.error("ask(" + model + ") failed: " + msg);
+    return null;
+  }
   const text = String(out);
   const fence = /```(?:js|javascript)?\n([\s\S]*?)```/.exec(text);
   const code = fence ? fence[1] : text;
@@ -98,7 +120,7 @@ function check(dir) { // the grounded acceptance check — computed evidence, ex
 
 // ---------- arms ----------
 function solveOnce(model, dir, brief, fixRound) {
-  let src = ask(model, SOLVE(brief), model === PRIME ? 240000 : 120000);
+  let src = ask(model, SOLVE(brief), model === PRIME ? PRIME_TIMEOUT_MS : 120000);
   if (!src) return false;
   fs.writeFileSync(path.join(dir, "src.js"), src + "\n");
   if (check(dir)) return true;
@@ -106,14 +128,14 @@ function solveOnce(model, dir, brief, fixRound) {
   // evidence-driven fix round: feed the real failure output back
   let fails = "";
   try { run(`cd ${shq(dir)} && node test.js`, 20000); } catch (e) { fails = String(e.stderr || e.stdout || e).slice(0, 1200); }
-  src = ask(model, `Your previous src.js for this task FAILED its test. Real failure output:\n${fails}\nTask: ${fixRound}\nInterface contract: the file must end with \`module.exports = <theFunctionName>;\` — export the function DIRECTLY, never as \`{ name }\`.\nReply with ONLY the complete corrected src.js, inside a single \`\`\` fence. No prose.`, model === PRIME ? 240000 : 120000);
+  src = ask(model, `Your previous src.js for this task FAILED its test. Real failure output:\n${fails}\nTask: ${fixRound}\nInterface contract: the file must end with \`module.exports = <theFunctionName>;\` — export the function DIRECTLY, never as \`{ name }\`.\nReply with ONLY the complete corrected src.js, inside a single \`\`\` fence. No prose.`, model === PRIME ? PRIME_TIMEOUT_MS : 120000);
   if (!src) return false;
   fs.writeFileSync(path.join(dir, "src.js"), src + "\n");
   return check(dir);
 }
 
 // ---------- setup: fresh copies, assert pristine-FAILS -----------------------
-fs.rmSync(STATE_DIR, { recursive: true, force: true });
+if (FRESH) fs.rmSync(STATE_DIR, { recursive: true, force: true });
 fs.mkdirSync(STATE_DIR, { recursive: true });
 const active = [];
 for (const t of TASKS.slice(0, K)) {
