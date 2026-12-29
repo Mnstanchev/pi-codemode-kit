@@ -179,9 +179,11 @@ and refuses to claim savings it did not measure.
 - [x] Injection canaries + permission manifests (`@requires` headers) — see SECURITY.md
 - [x] Compaction-proof permission state (hash-chained decision store)
 - [x] Cross-agent export (Claude/Codex drop-ins + ledger reader, `templates/`)
+- [x] Tool-hints system (E1: `hints/<server>.md` surfaced on the first `describeNamespace`, agent-proposed edits on error) + typed cheat sheets (E2: `gen-cheatsheet.js` emits a `.d.ts`-style sheet from `ALL_TOOLS`)
+- [x] Signed saved-script manifest (`bin/sign-scripts.sh` sign/verify) + `bin/sync-back.sh` keeping kit ↔ harness aligned
+- [x] Prompt drift guard in the doctor: fixed-prefix budget + skill-description cap + stale home/system-path check (`CONFIG-harness.json` → `promptBudget`)
 - [ ] Repo-health workflow recipe (stale branches, failing CI fan-out)
 - [ ] Browser fan-out recipe (screenshot N pages, verdicts only)
-- [ ] Tool-hints system + typed cheat sheets (plan-v2 E1/E2)
 
 ## Contributing
 
