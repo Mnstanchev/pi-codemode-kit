@@ -57,7 +57,7 @@ Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Re
 
 ```bash
 git clone https://github.com/Mnstanchev/pi-codemode-kit.git
-cd pi-codemode-kit && ./install.sh      # copies 10 extensions + 2 skills + doctor + contract-check, prints config snippets
+cd pi-codemode-kit && ./install.sh      # copies 11 extensions + 2 skills + doctor + contract-check, prints config snippets
 ~/.pi/agent/bin/code-mode-doctor        # green = ready
 ```
 
@@ -133,7 +133,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 <details open>
 <summary><b>Step by step</b></summary>
 
-1. **Install** — `./install.sh` (copies 10 extensions + `extensions/lib/`, 2 skills, the doctor and `bin/contract-check.js` into `~/.pi/agent/`; never edits your config, prints the snippets)
+1. **Install** — `./install.sh` (copies 11 extensions + `extensions/lib/`, 2 skills, the doctor and `bin/contract-check.js` into `~/.pi/agent/`; never edits your config, prints the snippets)
 2. **Enable** — in `~/.pi/agent/settings.json`:
    ```json
    { "defaultTools": ["+codemode"], "codemode": { "inlineBudget": 1500 } }
