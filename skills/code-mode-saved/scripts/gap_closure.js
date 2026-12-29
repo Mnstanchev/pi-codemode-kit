@@ -17,7 +17,7 @@ const fs = require("fs"), path = require("path"), cp = require("child_process");
 const HOME = process.env.HOME;
 const RUNS = path.join(HOME, ".pi/agent/evals/gap-closure-runs.jsonl");
 const STATE_DIR = path.join(HOME, ".pi/agent/evals/gap-closure-state");
-const FLASH = "z-ai/glm-5.3-flash", PRIME = "prime";
+const FLASH = "deepseek/deepseek-v4.1-flash-1214", PRIME = "prime";
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const K = parseInt(arg("--k", "4"), 10);
 const FRESH = process.argv.includes("--fresh");

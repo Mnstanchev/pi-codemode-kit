@@ -9,10 +9,10 @@ PI_TYPES="$(ls -d "$HOME"/.pi/agent/install/releases/*/node_modules/@earendil-wo
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 run() { # $1 = JSON array of files
   cat > "$TMP/tsconfig.json" <<JSON
-{ "compilerOptions": { "strictNullChecks": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler",
+{ "compilerOptions": { "strictNullChecks": true, "noImplicitAny": false, "noEmit": true, "module": "esnext", "moduleResolution": "bundler",
   "skipLibCheck": true, "allowImportingTsExtensions": true, "allowJs": true, "checkJs": false, "types": ["node"],
   "typeRoots": ["$KIT/node_modules/@types"],
-  "paths": { "@earendil-works/pi-coding-agent": ["$PI_TYPES"] } },
+  "paths": { "@earendil-works/pi-coding-agent": ["$PI_TYPES"], "typebox": ["$KIT/node_modules/typebox"], "@sinclair/typebox": ["$KIT/node_modules/typebox"] } },
   "files": $1 }
 JSON
   (cd "$KIT" && npx tsc -p "$TMP/tsconfig.json" 2>&1)
