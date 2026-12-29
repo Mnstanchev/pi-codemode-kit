@@ -728,14 +728,14 @@ for line in glob.glob(home + "/.pi/agent/evals/gap-closure-runs.jsonl"):
             if r.get("models", {}).get("flash") and r.get("ts") and (best is None or r["ts"] > best["ts"]):
                 best = r
 if best is None:
-    print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no rows in ~/.pi/agent/evals/gap-closure-runs.jsonl — fix: run node gap_closure.js --k 4 --fresh (P0.7)")
+    print("FAIL #10 grounded-verify gap closure: no flash-vs-frontier comparison run found [category: missing-evidence] evidence: no rows in ~/.pi/agent/evals/gap-closure-runs.jsonl — fix: run node gap_closure.js --k 8 --fresh (P0.7)")
 else:
     ts = best["ts"]
     age = (now - datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))).total_seconds() / 86400
     c, v = best.get("closure"), best.get("verdict")
     kpi = f"#10 gap closure {c if c is not None else 'INDETERMINATE'} (KPI >=80%) — flash {best.get('flashRate')}/prime {best.get('primeRate')}, verify {best.get('flashVerifyRate')}, k={best.get('k')} — latest run {age:.1f}d old"
     if age > 7:
-        print(f"FAIL #10 stale: {kpi}; run is >7d old [category: stale-evidence] — fix: rerun node gap_closure.js --k 4 --fresh")
+        print(f"FAIL #10 stale: {kpi}; run is >7d old [category: stale-evidence] — fix: rerun node gap_closure.js --k 8 --fresh")
     elif v == "PASS" and c is not None and c >= 0.8:
         print(f"OK {kpi}")
     elif v == "INDETERMINATE" or c is None:
