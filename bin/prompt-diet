@@ -98,10 +98,14 @@ def main():
     # stale references: absolute/home paths mentioned that don't exist
     stale = []
     for kind, name, body, _, _ in parsed:
-        for p in re.findall(r"([~/][\w./-]{6,120})", body):
-            path = os.path.expanduser(p.split()[0].rstrip(",.;:)"))
-            if os.path.sep in path and not os.path.exists(path):
-                stale.append((name, path))
+        # token-anchored: the path must start a token (not the tail of one like
+        # "extensions/discovery-gate.ts"), and bare /x refs resolve agent-dir-first.
+        # only home/system absolute paths (the comment above): relative and
+        # template tokens like <skill>/scripts/x or https:// are not "stale".
+        for p in re.findall(r"(?<![\w./~:-])((?:~/|/Users/|/opt/|/usr/local/|/private/|/etc/)[\w./-]{2,140})", body):
+            path = os.path.expanduser(p.rstrip(",.;:)]`"))
+            # a prefix match covers paths cut at a space ("Application Support")
+            if not os.path.exists(path) and not glob.glob(glob.escape(path) + "*"): stale.append((name, path))
     if stale:
         print("\nstale references (paths named in the prompt that don't exist):")
         for n, p in stale[:8]: print(f"  {n[:40]}: {p}")
