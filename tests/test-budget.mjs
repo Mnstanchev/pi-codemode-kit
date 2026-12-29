@@ -13,7 +13,7 @@ let compacts = 0;
 const mk = (sid) => ({
   sessionManager: { getSessionId: () => sid }, cwd: "/tmp",
   model: { provider: "openrouter", id: "z-ai/glm-5.3-flash", contextWindow: 1_000_000 },
-  ui: { notify: () => {} }, compact: () => { compacts++; },
+  ui: { notify: () => {} }, compact: (o) => { compacts++; o?.onComplete?.(); },
 });
 const msg = (tok, cost) => ({ role: "assistant", usage: { input: tok, cacheRead: 0, cost: { total: cost } } });
 async function toChurnCap(sid) { for (let i = 0; i < 25; i++) await handlers.message_end({ message: msg(200_000, 0.01) }, mk(sid)); }

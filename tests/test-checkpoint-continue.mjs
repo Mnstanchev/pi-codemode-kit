@@ -17,7 +17,7 @@ const mkCtx = (sid, withCompact) => ({
   cwd: "/tmp",
   model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" },
   ui: { notify: () => {} },
-  ...(withCompact ? { compact: (o) => { compacts++; assert.ok(o.customInstructions.includes("Keep:")); } } : {}),
+  ...(withCompact ? { compact: (o) => { compacts++; assert.ok(o.customInstructions.includes("Keep:")); o?.onComplete?.(); } } : {}),
 });
 const msg = (cost) => ({ role: "assistant", usage: { input: 10, cacheRead: 1000, cost: { total: cost } } });
 

@@ -452,8 +452,9 @@ import json, os, subprocess
 mp = os.path.expanduser("~/.pi/agent/frozen-monitor.json")
 src_kit = os.path.expanduser("~/pi-codemode-kit/extensions/openrouter-workspace-cost.ts")
 try:
-    block = subprocess.run(["sed", "-n", "/^const MARATHON_THRESHOLDS/,/^const FLASH_MODEL/p", src_kit],
-                           capture_output=True, text=True).stdout
+    src_frozen = os.path.expanduser("~/pi-codemode-kit/extensions/lib/guard-config.ts")
+    block = subprocess.run(["sed", "-n", "/^export const MARATHON_THRESHOLDS/,/^export const FLASH_MODEL/p", src_frozen],
+                           capture_output=True, text=True).stdout.replace("export const ", "const ")
     h = subprocess.run(["shasum", "-a", "256"], input=block, capture_output=True, text=True).stdout[:16]
 except Exception:
     h = "unavailable"

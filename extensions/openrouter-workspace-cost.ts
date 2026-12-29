@@ -1,133 +1,17 @@
 // Global OpenRouter workspace-cost attribution for Pi.
 // Records only completed OpenRouter model responses; no prompts, credentials, or tool data.
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { recordDecision } from "./decision-store.ts";
-import { bindSteerSender, deliverSteer } from "./steer.ts";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { bindSteerSender } from "./steer.ts";
+import { join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  append, projectName, type Usage, CFG, MARATHON_THRESHOLDS, UNATTENDED_THRESHOLDS, PRIME_COST_WARN,
+  PRIME_MODELS, FLASH_MODEL, PREMIUM_UNATTENDED_THRESHOLDS, isUnattended, HANDOFF_INSTRUCTION,
+  injectSteering, LADDER_STEER, SLEEP_STEER, CHECKPOINT_COOLDOWN_REQUESTS, MAX_AUTO_COMPACTS,
+} from "./lib/guard-config.ts";
 
-type Usage = {
-  input?: number;
-  output?: number;
-  cacheRead?: number;
-  cacheWrite?: number;
-  totalTokens?: number;
-  cost?: { total?: number; input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
-};
-
-// PI_LEDGER_DIR: tests must never write fake sessions into the real cost ledger (2026-12-14: they did)
-const ledgerDirectory = process.env.PI_LEDGER_DIR || join(homedir(), ".pi", "openrouter-workspace-cost");
-const ledgerPath = join(ledgerDirectory, "usage.jsonl");
-const projectName = (cwd: string) => basename(resolve(cwd)) || "workspace";
-
-function append(row: Record<string, unknown>) {
-  try {
-    mkdirSync(ledgerDirectory, { recursive: true, mode: 0o700 });
-    appendFileSync(ledgerPath, `${JSON.stringify(row)}\n`, { encoding: "utf8", mode: 0o600 });
-  } catch (error) {
-    // Attribution must never interrupt an agent request.
-    console.warn(`[openrouter-workspace-cost] unable to write usage ledger: ${(error as Error).message}`);
-  }
-}
-
-// Marathon-session guard: a session that keeps growing context re-sends its
-// whole history as cache-read on every request — the dominant cost (90% of
-// spend on 2026-11-26..28). Warn once per threshold so the agent (or user)
-// stops, compacts, or hands off instead of churning.
-// Config-as-data (PLAN-self-calibrating.md v2.2): guard thresholds, model
-// tiers and policies live in CONFIG-harness.json with provenance; guard change
-// = reviewable config diff. Missing file = embedded defaults below (the guard
-// must still boot if config is absent).
-type Threshold = { requests: number; costUsd: number; level?: string };
-type HarnessConfig = {
-  cost?: { staticThresholdsMode?: string; churn?: { attended?: number; unattended?: number; minContextTokens?: number }; contextUtilization?: { soft?: number; hard?: number }; contextBudgetSoft?: number; contextBudgetHard?: number; marathon?: Threshold[]; unattended?: Threshold[]; premiumUnattended?: Threshold[]; primeWarnUsd?: number; flashModel?: { provider: string; id: string } };
-  identicalRetry?: { enabled?: boolean };
-  ladder?: { rawCallLimit?: number };
-};
-let CFG: HarnessConfig = {};
-try { CFG = JSON.parse(readFileSync(join(homedir(), ".pi", "agent", "CONFIG-harness.json"), "utf8")) as HarnessConfig; } catch { /* missing config = defaults */ }
-const MARATHON_THRESHOLDS: Threshold[] = CFG.cost?.marathon ?? [
-  { requests: 150, costUsd: 2.0 },
-  { requests: 300, costUsd: 5.0 },
-];
-// Tighter caps for unattended Orca sessions (workers/coordinators): no human
-// will read a toast, so the guard must act. Fires the steering injection below.
-const UNATTENDED_THRESHOLDS: Threshold[] = CFG.cost?.unattended ?? [
-  { requests: 100, costUsd: 1.5 },
-  { requests: 200, costUsd: 3.0 },
-];
-// Prime is 11x flash — a session that keeps burning prime past this cost has
-// almost certainly mis-selected the model tier. In unattended sessions the
-// guard ACTS: switches the session to the flash tier on OpenRouter (pi.setModel)
-// and steers the model. OpenRouter ids: z-ai/glm-5.3-flash (default cheap tier).
-// PRIME_GUARD_WARN_USD overrides the threshold — acceptance tests only.
-const PRIME_COST_WARN = Number(process.env.PRIME_GUARD_WARN_USD) || CFG.cost?.primeWarnUsd || 1.0;
-const PRIME_MODELS = /prime|opus|claude-4-1|gpt-5/;
-const FLASH_MODEL = CFG.cost?.flashModel ?? { provider: "openrouter", id: "z-ai/glm-5.3-flash" };
-// Model-aware marathon caps: flash can run long (cheap), premium tiers stop
-// much earlier. Cost thresholds are the same ordering; requests scaled by tier.
-const PREMIUM_UNATTENDED_THRESHOLDS: Threshold[] = CFG.cost?.premiumUnattended ?? [
-  { requests: 60, costUsd: 0.75 },
-  { requests: 120, costUsd: 1.5 },
-];
-const isUnattended = () =>
-  typeof process !== "undefined" &&
-  !!(process.env.ORCA_PANE_KEY || process.env.ORCA_TERMINAL_HANDLE || process.env.ORCA_DISPATCH_ID);
-
-const HANDOFF_INSTRUCTION =
-  "GUARD TRIPPED (unattended session): context/cost cap reached. Do NOT continue working. " +
-  "Immediately write HANDOFF.md in the worktree with: task state, what is done, what is next, " +
-  "verification evidence (commands + outputs), and open questions. Commit it, then send " +
-  "`orca orchestration worker_done --outcome <succeeded|failed> --taskId <id> --dispatchId <id>` " +
-  "and END THE SESSION - a fresh session resumes from it via ctx_search. Do not start new work lines."; 
-
-// Inject a steering message the model sees on its next turn. Falls back
-// silently if the session is shutting down. Every steer is recorded in the
-// hash-chained decision store so a later turn cannot honestly claim it was
-// never told (2026-11-29 item 18; survives compaction).
-// 2026-12-06: the event ctx has NO sendUserMessage (typeof undefined — probe
-// evidence); the old `ctx.sendUserMessage?.()` silently no-op'd every steer.
-// Delivery now goes through steer.ts bound to the pi object; same-kind steers
-// coalesce (60s) so a flood of fires cannot stack 48 messages.
-function injectSteering(
-  ctx: { sessionManager?: { getSessionId?: () => string } },
-  text?: string,
-  kindOverride?: string,
-): void {
-  const msg = text ?? HANDOFF_INSTRUCTION;
-  let sid = "";
-  try { sid = ctx.sessionManager?.getSessionId?.() ?? ""; } catch { /* sid is best-effort */ }
-  // 2026-12-16: the derived kind embedded the varying WHY text, so two fires with different
-  // numbers never coalesced and each burned a rate-cap slot. Guard steers pass a stable kind.
-  const kind = kindOverride ?? (text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff");
-  deliverSteer(sid, kind, msg);
-}
-// 2026-12-09 (example-app worker autopsy): glm-flash read the ladder steer 4x
-// across two sessions and kept stacking raw calls — the steer demanded a
-// behavior change without showing the working form. Now it carries the exact
-// copy-paste shape and the saved scripts that already implement it.
-const LADDER_STEER =
-  "GUARD STEER (discovery ladder, again): you keep stacking raw bash/read/grep calls. " +
-  "Working form — ONE call: `await tools.ctx_execute({language:'shell', code:/* all lookups here */, intent:'…'})`, " +
-  "or run_saved_script(name='read_files', args={paths:[…]}) for plain reads, " +
-  "or search_graph for structural lookups. Multi-part: Promise.allSettled, print <20 lines. " +
-  "Copy a tested skeleton from the code-mode-recipes skill. Continue the task — next streak costs a turn.";
-// 2026-12-09 (example-app worker autopsy): the sleep-poll steer described the
-// pattern abstractly; glm-flash then hand-rolled broken detached wrappers for
-// ~4 minutes and lost one aborted turn. The sanctioned pattern already exists
-// as a saved script — name it so any model can comply in one call.
-const SLEEP_STEER =
-  "GUARD STEER (sleep-poll): you are holding a model turn while a background job runs. " +
-  "Do NOT hand-roll a wrapper. Call run_saved_script(name='wait-for-job', args={cmd:'<your command>', timeoutS:600}) — " +
-  "it launches detached, waits inside the subprocess, and returns only the final summary.";
-// Decision A (2026-12-14): a cost/context fire is a CHECKPOINT, not a stop. Per-request cost
-// grows ~7x from request 0 to 700 (ledger), so the guard compacts the session itself and the
-// task continues from a small context. No model compliance needed. Fallback (no ctx.compact,
-// or cooldown): the old HANDOFF stop-order. Attended sessions only auto-compact at ctx hard.
-const CHECKPOINT_COOLDOWN_REQUESTS = 25;
-const MAX_AUTO_COMPACTS = 3;
 function sessionIdOf(rawCtx: object): string {
   try { return (rawCtx as { sessionManager?: { getSessionId?: () => string } }).sessionManager?.getSessionId?.() ?? ""; } catch { return ""; }
 }
@@ -451,7 +335,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       const sid = ctx.sessionManager.getSessionId();
       // Claim-checker (item 15): success claims need a recent evidence tool.
       const now = Date.now();
-      const textParts = Array.isArray(event.message.content) ? event.message.content.filter((p: { type?: string }) => p.type === "text") : [];
+      const textParts = Array.isArray(event.message.content) ? (event.message.content as Array<{ type?: string; text?: string }>).filter((p) => p.type === "text") : [];
       const claim = textParts.some((p: { text?: string }) => /\b(all )?(tests?|checks?|suite) (pass|passed|green|passing)|\bCI is green\b|\bverified working\b/i.test(p.text ?? ""));
       if (claim && now - (lastEvidence.get(sid) ?? 0) > 120_000) {
         ctx.ui.notify("Success claim without recent evidence: the text asserts tests/CI pass but no bash/ctx_execute ran in the last 120s. Record the exact command and output, or drop the claim (agent-discipline rule 4).", "warning");
@@ -465,7 +349,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       nudgedTool = pendingNudge.get(sid);
       g.requests += 1;
       g.costUsd += event.message.usage?.cost?.total ?? 0;
-      { const pu = (event.message.usage ?? {}) as Record<string, number>; const ctxN = (pu.input ?? 0) + (pu.cacheRead ?? 0) + (pu.cacheWrite ?? 0);
+      { const pu = (event.message.usage ?? {}) as unknown as Record<string, number>; const ctxN = (pu.input ?? 0) + (pu.cacheRead ?? 0) + (pu.cacheWrite ?? 0);
         // 2026-12-14: ledger sim - at 2x with no floor the cap fired at a median $0.28 / 43k avg context. Re-sends of a
         // small context are cheap and compaction cannot save money there, so only count requests >= minContextTokens.
         if (ctxN >= (CFG.cost?.churn?.minContextTokens ?? 100_000)) g.promptTok = (g.promptTok ?? 0) + ctxN; }
@@ -503,7 +387,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           ctx.ui.notify(
             `${kind} cap: ${why}. ` +
             `Context re-sends on every request — compact (/compact), hand off, or split the task.`,
-            t.level,
+            t.level as "error" | "info" | "warning" | undefined,
           );
           // toast is invisible to an unattended session; autoCompact steers on the FACT of
           // compaction (onComplete) and falls back to the stop-order itself (onError).
@@ -530,7 +414,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
       // never triggers auto-compaction, so sessions grow to 400-800k tokens.
       // Steer once at soft (checkpoint soon), once at hard (checkpoint now).
       // Steer-only - never blocks.
-      const u = (event.message.usage ?? {}) as Record<string, number>;
+      const u = (event.message.usage ?? {}) as unknown as Record<string, number>;
       const ctxLen = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
       const ABS_SOFT = CFG.cost?.contextBudgetSoft ?? 250_000;
       const ABS_HARD = CFG.cost?.contextBudgetHard ?? 400_000;

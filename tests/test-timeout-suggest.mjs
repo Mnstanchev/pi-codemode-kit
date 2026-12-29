@@ -3,11 +3,12 @@ import assert from "node:assert";
 import { runScript } from "./run-script.mjs";
 import { writeFileSync } from "node:fs";
 
+const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const rows = [
-  { ts: "2026-12-04T10:00:00Z", scriptHash: "aaaa0000bbbb", wallMs: 1000, runner: "session-start" },
-  { ts: "2026-12-04T10:00:01Z", scriptHash: "aaaa0000bbbb", wallMs: 2000, runner: "session-start" },
-  { ts: "2026-12-04T10:00:02Z", scriptHash: "aaaa0000bbbb", wallMs: 10000, runner: "session-start" },
-  { ts: "2026-12-04T10:00:03Z", scriptHash: "cccc0000dddd", wallMs: 500, runner: "ruling_sweep" },
+  { ts: ago(4), scriptHash: "aaaa0000bbbb", wallMs: 1000, runner: "session-start" },
+  { ts: ago(3), scriptHash: "aaaa0000bbbb", wallMs: 2000, runner: "session-start" },
+  { ts: ago(2), scriptHash: "aaaa0000bbbb", wallMs: 10000, runner: "session-start" },
+  { ts: ago(1), scriptHash: "cccc0000dddd", wallMs: 500, runner: "ruling_sweep" },
 ];
 const tmp = "/tmp/timeout-suggest-test.jsonl";
 writeFileSync(tmp, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
