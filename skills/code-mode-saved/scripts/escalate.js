@@ -18,7 +18,7 @@ const out = String(raw);
 let archivePath = null;
 try {
   const fs = await import("node:fs");
-  const dir = "~/.pi/agent/escalations";
+  const dir = (typeof process !== "undefined" && process.env && process.env.ESCALATIONS_DIR) || "~/.pi/agent/escalations";
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   archivePath = `${dir}/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   fs.writeFileSync(archivePath, JSON.stringify({ question: q, run: ARGS.run ?? null, reply: out.slice(0, 4000), ts: new Date().toISOString() }, null, 2), { mode: 0o600 });

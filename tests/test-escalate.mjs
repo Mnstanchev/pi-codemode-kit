@@ -1,7 +1,12 @@
 // P0.4 escalate.js — sanitization unit: with a VERDICT-carrying reply, the
 // mechanism/reason text must not leak into the return value.
 import assert from "node:assert";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runScript } from "./run-script.mjs";
+// 2026-12-29: the test used to drop fixture files into the real ~/.pi/agent/escalations queue.
+process.env.ESCALATIONS_DIR = mkdtempSync(join(tmpdir(), "escalate-test-"));
 
 const REPLY = `VERDICT: REJECT
 SCOPE: merge of branch mt-99
