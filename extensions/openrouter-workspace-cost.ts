@@ -133,14 +133,17 @@ function sessionIdOf(rawCtx: object): string {
 }
 function autoCompact(
   rawCtx: object,
-  g: { requests: number; compactedAt?: number; compactCount?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean },
+  g: { requests: number; compactedAt?: number; compactCount?: number; costUsd?: number; costAtFirstFire?: number; churnSteered?: boolean; promptTok?: number; churnCapFired?: boolean; pendingCompact?: string },
   why: string,
 ): boolean {
-  const ctx = rawCtx as { compact?: (o: unknown) => void; ui?: { notify?: (m: string, l?: string) => void } };
+  const ctx = rawCtx as { compact?: (o: unknown) => void; isIdle?: () => boolean; ui?: { notify?: (m: string, l?: string) => void } };
   if (typeof ctx.compact !== "function") return false;
   if (g.compactedAt !== undefined && g.requests - g.compactedAt < CHECKPOINT_COOLDOWN_REQUESTS) return false;
   // 2026-12-14: a compaction that does not shrink the context must not loop - after 3 the stop-order takes over.
   if ((g.compactCount ?? 0) >= MAX_AUTO_COMPACTS) return false;
+  // 2026-12-29: compacting while a run is in flight aborts the running operation ("Operation aborted").
+  // Defer to agent_settled (idle) instead of hard-stopping mid-task.
+  if (typeof ctx.isIdle === "function" && !ctx.isIdle()) { g.pendingCompact = why; return true; }
   g.compactCount = (g.compactCount ?? 0) + 1;
   g.compactedAt = g.requests;
   // Re-arm: post-fire churn now measures spend since THIS checkpoint (still burning after a
@@ -172,7 +175,7 @@ function autoCompact(
 }
 const checkpointSteer = (why: string) =>
   `GUARD CHECKPOINT (${why}): the session was auto-compacted to cut per-request cost. Continue the assigned task from the summary; re-check state with a tool before relying on it. Do NOT write HANDOFF.md or call worker_done unless the task is verified done.`;
-const sessionGuard = new Map<string, { compactCount?: number; compactedAt?: number; promptTok?: number; churnCapFired?: boolean; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
+const sessionGuard = new Map<string, { compactCount?: number; compactedAt?: number; promptTok?: number; churnCapFired?: boolean; pendingCompact?: string; requests: number; costUsd: number; fired: Set<number | string>; costAtFirstFire: number; churnSteered: boolean; ctxSoft: boolean; ctxHard: boolean; }>();
 
 // Discovery-ladder guard: the Code Mode rubric (AGENTS.md) bans raw sequential
 // discovery — grep/find/read ladders and one-by-one MCP probes re-bill the full
@@ -625,5 +628,17 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         total: usage?.totalTokens ?? 0,
       },
     });
+  });
+
+  // Deferred checkpoint: compaction requested while busy runs once Pi is idle.
+  pi.on("agent_settled", (_event, ctx) => {
+    try {
+      const sid = sessionIdOf(ctx);
+      const g = sessionGuard.get(sid);
+      const why = g?.pendingCompact;
+      if (!g || !why) return;
+      g.pendingCompact = undefined;
+      autoCompact(ctx, g, why);
+    } catch { /* deferred compaction must never break settle */ }
   });
 }
