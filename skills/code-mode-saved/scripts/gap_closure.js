@@ -13,7 +13,7 @@
 //
 // Usage: node gap_closure.js [--k 4] [--flash <model>] [--prime <model>] [--fresh]
 // Writes one row per run to ~/.pi/agent/evals/gap-closure-runs.jsonl.
-const fs = require("fs"), path = require("path"), cp = require("child_process");
+const fs = require("fs"), path = require("path"), cp = require("child_process"), os = require("os");
 const HOME = process.env.HOME;
 const RUNS = path.join(HOME, ".pi/agent/evals/gap-closure-runs.jsonl");
 const STATE_DIR = path.join(HOME, ".pi/agent/evals/gap-closure-state");
@@ -57,7 +57,7 @@ const taskDir = (id) => path.join(STATE_DIR, id);
 // ---------- headless model call → extracted JS ----------
 function ask(model, prompt, timeout) {
   const out = cp.execSync(`timeout ${Math.floor(timeout / 1000)} pi --model ${model} --print ${shq(prompt)} </dev/null 2>/dev/null || true`,
-    { timeout: timeout + 15000, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+    { timeout: timeout + 15000, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, cwd: os.tmpdir() });
   const text = String(out);
   const fence = /```(?:js|javascript)?\n([\s\S]*?)```/.exec(text);
   const code = fence ? fence[1] : text;
