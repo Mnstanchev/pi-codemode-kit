@@ -57,7 +57,7 @@ Unsteered (no strategy hint), the model chose code mode itself in 18/18 runs. Re
 
 ```bash
 git clone https://github.com/Mnstanchev/pi-codemode-kit.git
-cd pi-codemode-kit && ./install.sh      # copies 6 extensions + 2 skills + doctor + sync-back, prints config snippets
+cd pi-codemode-kit && ./install.sh      # copies 10 extensions + 2 skills + doctor + contract-check, prints config snippets
 ~/.pi/agent/bin/code-mode-doctor        # green = ready
 ```
 
@@ -79,7 +79,7 @@ model → writes ONE script (JavaScript) → sandbox
   └─ return value only → model context
 ```
 
-**The four pieces**
+**The core pieces**
 
 | Piece | What it does |
 |---|---|
@@ -89,8 +89,12 @@ model → writes ONE script (JavaScript) → sandbox
 | `secret-guard` | User-level credential stores hard-blocked; repo `.env`/`.pem`/`.key` ask first |
 | `discovery-gate` + `openrouter-workspace-cost` | Session-start hard gate + discovery-ladder / sleep-poll / marathon / prime-tier cost guards — the discipline that makes the savings stick |
 | `decision-store` + `saved-runner` | Hash-chained permission state survives compaction; vetted scripts run as first-class tools |
+| `ledger-writer` | Single append-only owner for `savings.jsonl` (0600, never throws) — every guard audits through it |
+| `provenance-guard` | Blocks forged-instruction laundering: compaction summaries are traced to real user turns; untraceable imperatives stripped |
+| `grounding-guard` | Anti-hallucination: graph-first gate before reading code + citation check that every cited path exists on disk |
+| `orca-dashboard-status` | One status-strip line: workspace · worktrees · today's cost · what the discipline saved |
 
-Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage, SSH probes, fleet sweeps, classifier triage) and a **saved-script library with 11 shipped starter scripts** (session-start gate, ladder-safe multi-file read, weekly cost-ledger audit, ruling sweep, graph delta refresh) — working instances, fix-in-place, inherited by every future session.
+Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage, SSH probes, fleet sweeps, classifier triage) and a **saved-script library of 41 shipped scripts** (session-start gate, ladder-safe multi-file read, weekly cost-ledger audit, ruling sweep, graph delta refresh, verify-twice, session audit, …) — working instances, fix-in-place, inherited by every future session.
 
 ## The honest math
 
@@ -129,7 +133,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 <details open>
 <summary><b>Step by step</b></summary>
 
-1. **Install** — `./install.sh` (copies 6 extensions, 2 skills, the doctor and `bin/sync-back.sh` into `~/.pi/agent/`; never edits your config, prints the snippets)
+1. **Install** — `./install.sh` (copies 10 extensions + `extensions/lib/`, 2 skills, the doctor and `bin/contract-check.js` into `~/.pi/agent/`; never edits your config, prints the snippets)
 2. **Enable** — in `~/.pi/agent/settings.json`:
    ```json
    { "defaultTools": ["+codemode"], "codemode": { "inlineBudget": 1500 } }
@@ -137,7 +141,7 @@ For the full threat model — loop guard (200-call budget), secret scrubber on t
 3. **Point MCP servers at codemode exposure** — `templates/mcp.example.json` shows the shape; give every server a one-line `description`
 4. **Add the rubric** — paste `templates/AGENTS-rubric.md` into your `AGENTS.md` (highest-leverage paste)
 5. **Work normally** — bulk tasks become one script; recurring tasks become one `run_saved_script` call
-6. **Measure** — `~/.pi/agent/bin/spend-report.sh` (actual spend vs counterfactuals: same tokens on other OpenRouter models at live prices, and no-cache discipline; per-model), `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`), plus `bin/waste-audit`, `bin/prompt-diet` (fixed-prefix cost + dead weight), `bin/flight-extract` + `bin/counterfactual` (replayable fixtures + "what would direct have cost" simulation), `bin/price-index` (the [MCP Token Price Index](docs/mcp-token-price-index.md) of your own servers)
+6. **Measure** — `~/.pi/agent/bin/spend-report.sh` (actual spend vs counterfactuals: same tokens on other OpenRouter models at live prices, and no-cache discipline; per-model), `~/.pi/agent/bin/code-mode-doctor` (config, cost trajectory, cache economics, per-script ledger, waste audit: `code-mode-doctor --waste-audit <session.jsonl>`, prompt drift guard: fixed-prefix budget + skill-description cap + stale-path check), plus `bin/waste-audit`, `bin/prompt-diet` (fixed-prefix cost + dead weight), `bin/flight-extract` + `bin/counterfactual` (replayable fixtures + "what would direct have cost" simulation), `bin/price-index` (the [MCP Token Price Index](docs/mcp-token-price-index.md) of your own servers)
 7. **Benchmark honestly** — `bench/bench-run.sh 3` runs 6 trap-laden tasks with and without code mode and grades correctness, tokens, billed cost, cache traffic, and round trips
 
 </details>
