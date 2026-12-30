@@ -23,6 +23,7 @@ KIT_OWNED=(
   "extensions/lib/guard-config.ts"
   "extensions/lib/taint-guard.ts"
   "extensions/openrouter-workspace-cost.ts"
+  "extensions/lessons-inject.ts"
   "bin/code-mode-doctor"
 )
 KIT_OWNED_DIRS=("skills/code-mode-recipes" "skills/code-mode-saved")
