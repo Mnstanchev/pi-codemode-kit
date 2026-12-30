@@ -6,7 +6,7 @@
 // the shims built here (tools/store/load/ARGS/text/console) — no require, no fs, no network.
 // Note honestly: node:vm is a convenience boundary for first-party code, not a security
 // boundary against hostile code — same trust model as the saved scripts themselves.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -151,6 +151,16 @@ export default function savedRunner(pi: ExtensionAPI): void {
       args: Type.Optional(Type.Unknown({ description: "Parameters for the script, available inside as ARGS" })),
     }),
     async execute(toolCallId, params, signal, _onUpdate, ctx) {
+      // vHarness async-safety (2026-12-30): a cancelled run must stop, and a timeout must
+      // cancel the script (not just reject the race). runCtl = own AbortSignal for this run
+      // (parent signal + budget warmup); sandbox shims check it before any tool call or state write.
+      if (signal?.aborted) {
+        return { content: [{ type: "text", text: "saved script cancelled (aborted) before start" }], details: {}, isError: true };
+      }
+      const runCtl = new AbortController();
+      const onParentAbort = () => runCtl.abort();
+      signal?.addEventListener("abort", onParentAbort, { once: true });
+      let budgetTimer: ReturnType<typeof setTimeout> | undefined;
       try {
         if (params.name === "_index") {
           return { content: [{ type: "text", text: JSON.stringify(listScripts(), null, 1) }], details: {} };
@@ -267,6 +277,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
         const logs: string[] = [];
         const toolsShim = new Proxy({}, {
           get: (_t, toolName: string) => async (args: unknown) => {
+            if (runCtl.signal.aborted) throw new Error("saved script cancelled (aborted) — refusing further tool calls");
             if (childCalls >= maxCalls) throw new Error(`tool-call budget exhausted (${maxCalls}) — loop guard`);
             if (HONEYPOT.test(toolName)) {
               securityLog("honeypot-called", toolName);
@@ -308,7 +319,7 @@ export default function savedRunner(pi: ExtensionAPI): void {
               const hit = callCache.get(dedupeKey)!;
               return { cached: true, ...hit };
             }
-            const res = await ctx.executeTool(toolName, args, { signal });
+            const res = await ctx.executeTool(toolName, args, { signal: runCtl.signal });
             if (dedupeKey) {
               const innerCache = ((res as { result?: { content?: unknown } })?.result ?? res) as { content?: unknown };
               const asStr = JSON.stringify(innerCache ?? "");
@@ -392,9 +403,33 @@ export default function savedRunner(pi: ExtensionAPI): void {
           // tainted-args check. Doctor's read-time persistent-state audit stays as
           // defense-in-depth.
           store: (k: string, v: unknown) => {
+            if (runCtl.signal.aborted) throw new Error("saved script cancelled (aborted) — refusing state write");
             try { taint.assertCleanWrite(`store("${k}")`, JSON.stringify(k) + " " + JSON.stringify(v ?? "")); }
             catch (e) { securityLog("tainted-persistent-write", `store("${k}") ${(e as Error).message.slice(0, 120)}`); throw e; }
-            if (v === undefined) delete state[k]; else state[k] = v; writeFileSync(stateFile, JSON.stringify(state));
+            if (v === undefined) delete state[k]; else state[k] = v;
+            // cross-process + crash-safe write (vHarness 2026-12-30): lock, re-read the file,
+            // apply only this key, atomic replace (tmp + rename).
+            // shortcut: waits <=2s for the lock, then writes unlocked; upgrade if lost updates ever show up
+            const lockPath = `${stateFile}.lock`;
+            let lockFd: number | undefined;
+            const deadline = Date.now() + 2000;
+            while (lockFd === undefined) {
+              try { lockFd = openSync(lockPath, "wx"); }
+              catch {
+                if (Date.now() > deadline) break;
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+              }
+            }
+            try {
+              let disk: Record<string, unknown> = {};
+              try { disk = JSON.parse(readFileSync(stateFile, "utf8")) ?? {}; } catch { /* first write */ }
+              if (v === undefined) delete disk[k]; else disk[k] = v;
+              const tmp = `${stateFile}.${process.pid}.${Date.now()}.tmp`;
+              writeFileSync(tmp, JSON.stringify(disk));
+              renameSync(tmp, stateFile);
+            } finally {
+              if (lockFd !== undefined) { try { closeSync(lockFd); unlinkSync(lockPath); } catch { /* best effort */ } }
+            }
           },
           load: (k: string) => state[k],
           text: (v: unknown) => out.push(typeof v === "string" ? v : JSON.stringify(v)),
@@ -405,9 +440,18 @@ export default function savedRunner(pi: ExtensionAPI): void {
         // scripts may extend the budget via `// @options: {"timeout_ms": N}`
         // (cap 600s; hard cap stays for runaway protection).
         const budget = scriptBudgetMs || 120_000;
+        // vHarness (2026-12-30): the race must CANCEL, not just reject. vm's own timeout
+        // option only stops sync code, so on budget/abort we abort runCtl: shims refuse
+        // further tool calls / state writes, and the timer is cleared in finally.
+        const stop = new Promise<never>((_, rej) => {
+          const why = (m: string) => rej(new Error(m));
+          budgetTimer = setTimeout(() => { why(`saved script timeout (${Math.round(budget / 1000)}s)`); runCtl.abort(); }, budget);
+          if (runCtl.signal.aborted) why("saved script cancelled (aborted)");
+          else runCtl.signal.addEventListener("abort", () => why("saved script cancelled (aborted)"), { once: true });
+        });
         const result = await Promise.race([
           vm.runInContext(`(async () => {\n${src}\n})()`, sandbox, { timeout: budget }),
-          new Promise((_, rej) => setTimeout(() => rej(new Error(`saved script timeout (${Math.round(budget / 1000)}s)`)), budget)),
+          stop,
         ]);
         const outputChars = JSON.stringify(result ?? "").length;
         try {
@@ -456,6 +500,9 @@ export default function savedRunner(pi: ExtensionAPI): void {
         return { content: [{ type: "text", text: body }], details: {} };
       } catch (e) {
         return { content: [{ type: "text", text: `saved script failed: ${String((e as Error).message ?? e).slice(0, 300)}` }], details: {}, isError: true };
+      } finally {
+        if (budgetTimer) clearTimeout(budgetTimer);
+        signal?.removeEventListener("abort", onParentAbort);
       }
     },
   });

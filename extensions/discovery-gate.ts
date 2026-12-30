@@ -15,11 +15,14 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const GATED = new Set(["bash", "read"]);
 const REQUIRED = ["ctx_resume", "ctx_search"] as const;
 
+// vHarness (2026-12-30): keep gate state on globalThis so an in-process extension reload
+// does not re-close an already-satisfied session (a fresh process still starts closed).
+// __piGateBypassed is shared with grounding-guard.ts so `/gate off` relaxes both gates.
+type GateGlobals = { __piGateBypassed?: Set<string>; __piGateSatisfied?: Map<string, Set<string>> };
+const gg = globalThis as GateGlobals;
 /** sessionId -> gate tools already called this session */
-const satisfied = new Map<string, Set<string>>();
-const bypassed = new Set<string>();
-// shared with grounding-guard.ts so `/gate off` relaxes both gates
-(globalThis as { __piGateBypassed?: Set<string> }).__piGateBypassed = bypassed;
+const satisfied = gg.__piGateSatisfied ?? (gg.__piGateSatisfied = new Map<string, Set<string>>());
+const bypassed = gg.__piGateBypassed ?? (gg.__piGateBypassed = new Set<string>());
 
 export default function (pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {

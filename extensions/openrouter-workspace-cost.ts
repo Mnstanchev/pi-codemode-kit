@@ -123,6 +123,21 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     const name = e.toolName ?? e.name ?? "";
     const sid = (() => { try { return ctx.sessionManager.getSessionId(); } catch { return ""; } })();
     if (!sid) return;
+    // Post-churn stop enforcement (guard-landing 2026-12-30): once the churn stop-order has
+    // fired, only the exit path is allowed — write HANDOFF.md, commit it, send worker_done.
+    // (measured: only 3/25 fired sessions stopped promptly; a steer alone does not land.)
+    const _sg = sessionGuard.get(sid);
+    if (_sg?.churnSteered) {
+      const input = (event as { input?: unknown }).input ?? {};
+      const cmd = String((input as { command?: string }).command ?? "");
+      const isHandoff = /HANDOFF/i.test(JSON.stringify(input));
+      const allowed =
+        ((name === "write" || name === "edit") && isHandoff) ||
+        (name === "bash" && (/git\s+(add|commit)/.test(cmd) || /worker_done/.test(cmd) || isHandoff));
+      if (!allowed) {
+        return { block: true, reason: "Stop-order (churn guard): the churn cap fired and you were told to write HANDOFF.md, commit it and send worker_done. Only those calls are allowed now: write/edit HANDOFF.md, git add/commit, or `orca orchestration worker_done`. End the session after that. If the task is verified done, send worker_done `--outcome succeeded` first." };
+      }
+    }
     // --- Identical-retry deny (P0.3) ---
     try {
       if (retryDeny) {

@@ -8,7 +8,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { appendSavingsRow } from "./ledger-writer.ts";
+import { appendSavingsRow, classifyError } from "./ledger-writer.ts";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const ledgerDir = join(homedir(), ".pi", "codemode-savings");
@@ -94,6 +94,7 @@ export default function codemodeSavings(pi: ExtensionAPI): void {
         keptOutChars,
         tokensEst: Math.round(keptOutChars / 4),
         isError: !!e.isError,
+        ...(e.isError ? { errorClass: classifyError(JSON.stringify(e.content ?? "").slice(0, 500)) } : {}),
         sessionId: s.sessionId,
         toolCallId: s.toolCallId,
         scriptHash: s.hash,

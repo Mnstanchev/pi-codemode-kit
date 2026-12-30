@@ -19,7 +19,9 @@ import { recordDecision } from "./decision-store.ts";
 import { checkCitations, discoveryBlock, isGraphCall } from "./lib/grounding.mjs";
 
 type St = { graph: boolean; lastText: string; retries: number; seen: Set<string> };
-const states = new Map<string, St>();
+// vHarness (2026-12-30): survive an in-process extension reload (same globalThis contract as the gate)
+const gg = globalThis as { __piGroundingStates?: Map<string, St> };
+const states = gg.__piGroundingStates ?? (gg.__piGroundingStates = new Map<string, St>());
 // R-018 values live in CONFIG-harness.json `grounding` (config-as-data); defaults if unreadable.
 let cfg = { graphFirst: true, citationRetries: 2 };
 let cfgAt = 0;
