@@ -232,6 +232,6 @@ const lines = [
   `signatures=${signatures.length} ruleMatched=${records.length} replayVerified=${verified.length}/${records.length} cap=${CAP}`,
   `out: ${outFile}`,
   ...verified.slice(0, 12).map(r => `  ✓ ${r.id} ${r.signature.slice(0, 52)} (${r.n_occurrences}×)`),
-  ...records.filter(r => !r.replay.verified).slice(0, 8).map(r => `  ✗ ${r.id} ${r.signature.slice(0, 40)}: ${String(r.replay.reason).slice(0, 80)}`),
+  ...records.filter(r => r.replay && !r.replay.verified).slice(0, 8).map(r => `  ✗ ${r.id} ${r.signature.slice(0, 40)}: ${String(r.replay.reason).slice(0, 80)}`),
 ];
 console.log(lines.join("\n"));
