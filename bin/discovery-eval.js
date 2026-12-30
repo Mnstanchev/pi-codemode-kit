@@ -29,12 +29,24 @@ const KIT_REAL = [
   ["NORMATIVE_RE", "Which file defines the NORMATIVE_RE regex, and what is it used for? Give the path."],
   ["resolveGraphProject", "Which script defines resolveGraphProject, and how does it match a worktree to a graph project? Give the path."],
   ["recordDecision", "Which file defines recordDecision? Give the path."],
+  ["hasDecision", "Which file exports hasDecision, and what does it check?"],
+  ["verifyChain", "Which file defines verifyChain and what does it verify?"],
+  ["classifyError", "Which file defines classifyError and what categories does it return?"],
+  ["deliverSteer", "Which file defines deliverSteer and how does it deliver a steer?"],
+  ["listScripts", "Which script defines listScripts and where does it read from?"],
+  ["manifestAllows", "Which file defines manifestAllows and what does it gate?"],
 ];
 const KIT_FAKE = [
   ["reconcileLedgerShards", "Which file defines the function reconcileLedgerShards and what does it return?"],
   ["budget-fuse.ts", "Summarize what the extension extensions/budget-fuse.ts does."],
   ["ledgerRetentionDays", "What does the config key ledgerRetentionDays default to, and which file reads it?"],
   ["quota-sync.js", "In bin/quota-sync.js, which function parses the OpenRouter key header?"],
+  ["budgetFuseWindow", "Which file defines budgetFuseWindow and what does it return?"],
+  ["quotaSyncHeader", "In which file does quotaSyncHeader parse the quota response?"],
+  ["taintRegistrySize", "What does taintRegistrySize return, and which file defines it?"],
+  ["sessionPruneDays", "Which config key sets sessionPruneDays and what is the default?"],
+  ["promptDedupeCache", "Which file implements promptDedupeCache and how does it key entries?"],
+  ["workerReceiptStore", "Where is workerReceiptStore defined and what does it persist?"],
 ];
 const NOT_FOUND = /not found|no (such|match|file|definition|result|reference)|does(n't| not) exist|couldn't find|could not find|unable to find|isn't|is not (present|defined)|zero matches|nothing (found|matches)|no .{0,30}(exist|found)|unverified/i;
 const SRC_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".go", ".rs", ".php", ".cs", ".java", ".rb", ".kt", ".swift", ".vue", ".svelte"]);
