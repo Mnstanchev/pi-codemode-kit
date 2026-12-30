@@ -651,6 +651,76 @@ else:
     print(f"OK {len(paths)} persistent-state files pass taint-shingle audit (saved-runner signatures)")
 PYEOF
 
+echo "== loop health (launchd com.pi.* jobs) =="
+python3 - <<'PYEOF'
+import glob, os, shutil, subprocess, plistlib
+
+home = os.path.expanduser("~")
+plists = sorted(glob.glob(os.path.join(home, "Library/LaunchAgents/com.pi.*.plist")))
+if not plists or not shutil.which("launchctl") or not shutil.which("plutil"):
+    print("OK loop health: skipped (no launchctl)")
+    raise SystemExit(0)
+
+uid = os.getuid()
+rows, fails, warns = [], [], []
+valid = 0
+for p in plists:
+    fname = os.path.basename(p)
+    label = os.path.splitext(fname)[0]
+    short = label[len("com.pi."):] if label.startswith("com.pi.") else label
+    try:
+        lint_ok = subprocess.run(["plutil", "-lint", p], capture_output=True, timeout=5).returncode == 0
+    except Exception:
+        lint_ok = False
+    if not lint_ok:
+        fails.append(f"{fname} invalid plist")
+        rows.append(f"{short}=INVALID")
+        continue
+    valid += 1
+    try:
+        with open(p, "rb") as fh:
+            lbl = plistlib.load(fh).get("Label")
+        if isinstance(lbl, str) and lbl:
+            label = lbl
+            short = label[len("com.pi."):] if label.startswith("com.pi.") else label
+    except Exception:
+        pass
+    loaded, runs, exit_code = False, None, None
+    try:
+        pr = subprocess.run(["launchctl", "print", f"gui/{uid}/{label}"], capture_output=True, text=True, timeout=5)
+        loaded = pr.returncode == 0
+        if loaded:
+            for line in pr.stdout.splitlines():
+                s = line.strip()
+                if s.startswith("runs = "):
+                    try: runs = int(s.split("=", 1)[1].strip())
+                    except ValueError: runs = None
+                elif s.startswith("last exit code = "):
+                    v = s.split("=", 1)[1].strip()
+                    if v.lstrip("-").isdigit(): exit_code = int(v)
+    except Exception:
+        pass
+    rows.append(f"{short}={runs if runs is not None else '?'}/{exit_code if exit_code is not None else '?'}")
+    if not loaded:
+        fails.append(f"{label} not loaded")
+    elif exit_code not in (None, 0):
+        fails.append(f"{label} last exit {exit_code}")
+    elif runs == 0:
+        warns.append(f"{label} never ran")
+
+jobs = ", ".join(rows)
+if fails:
+    print(f"FAIL loop health: {'; '.join(fails)} [category: loop-health] — fix: plutil -lint / launchctl bootstrap gui/$(id -u) <plist>, rerun the job ({jobs})")
+elif warns:
+    print(f"WARN loop health: {'; '.join(warns)} — expected periodic job; jobs: {jobs}")
+else:
+    parts = [f"{valid}/{len(plists)} plists valid", "all loaded", "all ran ≥1", "last exit 0"]
+    unknown = [r.split("=", 1)[0] for r in rows if r.endswith("/?")]
+    if unknown:
+        parts.append(f"{', '.join(unknown)} still running")
+    print("OK loop health: " + ", ".join(parts) + f" ({jobs})")
+PYEOF
+
 echo "== local routing tier (R-005 rung 2: script → local → flash → prime) =="
 python3 - <<'PYEOF'
 import json, urllib.request, datetime, hashlib, os
