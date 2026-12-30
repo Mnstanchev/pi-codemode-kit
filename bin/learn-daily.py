@@ -76,10 +76,13 @@ def collect(cut):
     except FileNotFoundError:
         pass
 
+    ART = re.compile(r"(/[A-Za-z0-9_./-]+/[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+[.](?:js|ts|tsx|cjs|mjs|py|sh|json|md|yml|yaml|html|css|svelte|log|txt)|(?:npm|node|git|bash|python3?|curl|uv|orca|pi|mlx_lm))", re.I)
     for c in load_jsonl(home(".pi", "agent", "evals", "correction-candidates.jsonl")):
         if c.get("status") != "candidate":
             continue
         raw = c.get("text") or c.get("hash") or "?"
+        if not ART.search(str(c.get("text") or "")):
+            continue
         key = re.sub(r"[^a-z0-9]+", " ", str(raw).lower()).strip()[:120]
         add("user-correction", key or str(c.get("hash") or "?"), c.get("session"), c.get("ts"),
             "prescriptive-rule-plus-eval")
