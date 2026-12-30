@@ -117,15 +117,13 @@ def main():
     os.makedirs(home(".pi", "agent", "rulings"), exist_ok=True)
 
     ledger = home(".pi", "agent", "evals", "mistake-ledger.jsonl")
-    seen_today = set()
+    seen_all = set()
     if os.path.exists(ledger):
         for r in load_jsonl(ledger):
-            if r.get("date") == stamp:
-                seen_today.add(r.get("signature"))
+            seen_all.add(r.get("signature"))
+    new_rows = [c for c in cands if c["signature"] not in seen_all]
     with open(ledger, "a") as f:
-        for c in cands:
-            if c["signature"] in seen_today:
-                continue
+        for c in new_rows:
             f.write(json.dumps({"date": stamp, **c, "sessions": c["sessions"][:10]}) + "\n")
 
     reg_path = home(".pi", "agent", "rulings", "candidates.json")
@@ -136,10 +134,15 @@ def main():
         pass
     rules = reg.get("candidates", {}) if isinstance(reg, dict) else {}
     for c in cands:
-        rules[c["signature"]] = {**c, "last_seen": stamp, "status": "candidate",
-                                 "eval_id": None, "expires": None}
+        prev = rules.get(c["signature"], {})
+        rules[c["signature"]] = {**prev, **c, "last_seen": stamp,
+                                 "status": prev.get("status", "candidate"),
+                                 "promoted_at": prev.get("promoted_at"),
+                                 "rule": prev.get("rule"),
+                                 "eval_id": prev.get("eval_id"),
+                                 "expires": prev.get("expires")}
     json.dump({"updated": stamp, "candidates": rules}, open(reg_path, "w"), indent=2)
-    print(f"learn-daily: {len(cands)} candidates, {len(seen_today - set(c['signature'] for c in cands))} existing today")
+    print(f"learn-daily: {len(cands)} candidates, {len(new_rows)} new ledger rows")
 
     if a.regress:
         import subprocess

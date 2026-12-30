@@ -58,7 +58,8 @@ const probe = await tools.bash({ timeout: 20, command:
   `for r in ${roots.map((r) => JSON.stringify(r)).join(" ")}; do [ -d "$r" ] && echo "ok $r"; done; ` +
   `for d in "$HOME"/orca/projects/*/; do if [ -e "$d/.git" ]; then echo "git \${d%/}"; fi; done; ` +
   `sed 's/^/yml /' "$HOME/.pi/agent/guard-exceptions.yml" 2>/dev/null || true; ` +
-  `python3 -c "import json,os,datetime; p=os.path.expanduser('~/.pi/agent/evals/guard-rotation.jsonl'); last=None\nfor l in open(p):\n l=l.strip()\n if l: last=json.loads(l)\nprint('rotage', int((datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(last['ts'].replace('Z','+00:00'))).total_seconds()/86400))" 2>/dev/null || true` });
+  `python3 -c "import json,os,datetime; p=os.path.expanduser('~/.pi/agent/evals/guard-rotation.jsonl'); last=None\nfor l in open(p):\n l=l.strip()\n if l: last=json.loads(l)\nprint('rotage', int((datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(last['ts'].replace('Z','+00:00'))).total_seconds()/86400))" 2>/dev/null || true; ` +
+  `python3 -c "import json,os; p=os.path.expanduser('~/.pi/agent/evals/mistake-ledger.jsonl'); d=''\nfor l in open(p) if os.path.exists(p) else []:\n l=l.strip()\n if l: d=json.loads(l).get('date','')\nprint('ledger', d)" 2>/dev/null || true` });
 const lines = String(typeof probe === "string" ? probe : (probe && probe.output) || "").split("\n");
 const live = new Set(lines.filter((l) => l.startsWith("ok ")).map((l) => l.slice(3)));
 const gitDirs = lines.filter((l) => l.startsWith("git ")).map((l) => l.slice(4));
@@ -89,6 +90,17 @@ if (expired.length) store("expired_exceptions", expired);
 const rotLine = lines.find((l) => l.startsWith("rotage "));
 const rotAge = rotLine ? parseInt(rotLine.split(" ")[1], 10) : null;
 if (rotAge !== null && rotAge > 35) store("guard_rotation_stale", rotAge);
+// Learning catch-up: if today's ledger date is missing, run the daily loop once.
+const ledLine = lines.find((l) => l.startsWith("ledger "));
+const ledDate = ledLine ? ledLine.slice(7).trim() : "";
+let learned = null;
+if (ledDate !== today) {
+  try {
+    const lr = await tools.bash({ command: "bash $HOME/.pi/agent/bin/daily-learn.sh", timeout: 60 });
+    learned = String(typeof lr === "string" ? lr : (lr && lr.output) || "").split("\n").slice(0, 3).join(" | ");
+  } catch (e) { learned = "ERR " + (e?.message ?? e); }
+  store("learning_stale", { last_ledger_date: ledDate || null, caught_up: learned });
+}
 
 store("session_start", {
   queries,
@@ -152,5 +164,6 @@ return {
   wall_ms: Date.now() - t0,
   ...(expired.length ? { expired_exceptions: expired, note: "guard exceptions expired — renew or drop via ruling before relying on them" } : {}),
   ...(rotAge !== null && rotAge > 35 ? { guard_rotation_stale_days: rotAge, rotation_note: "guard rotation is >35d old — run run_saved_script(guard_rotation)" } : {}),
+  ...(learned ? { learning_catch_up: { last_ledger_date: ledDate || null, result: learned } } : {}),
 };
 
