@@ -988,6 +988,14 @@ else:
     print(f"OK codemode error classes: {top}")
 PYEOF
 
+echo "== lesson store =="
+BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$BIN_DIR/lesson-store.py" ]; then
+  python3 "$BIN_DIR/lesson-store.py" check || true
+else
+  echo "FAIL lesson store: bin/lesson-store.py missing"
+fi
+
 echo "== cost guardrail reminder =="
 python3 - <<'PYEOF'
 # The only hard loop-safety guard is the OpenRouter key credit limit — a user decision, tracked here.
