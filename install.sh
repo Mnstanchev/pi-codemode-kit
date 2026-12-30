@@ -23,11 +23,14 @@ mkdir -p "$PI_DIR/extensions/lib"
 cp "$KIT_DIR/extensions/lib/"*.ts "$KIT_DIR/extensions/lib/"*.mjs "$PI_DIR/extensions/lib/"
 cp -r "$KIT_DIR/skills/code-mode-recipes"     "$PI_DIR/skills/"
 cp -r "$KIT_DIR/skills/code-mode-saved"       "$PI_DIR/skills/"
-cp "$KIT_DIR/bin/code-mode-doctor"            "$PI_DIR/bin/"
-cp "$KIT_DIR/bin/contract-check.js"           "$PI_DIR/bin/"
-chmod +x "$PI_DIR/bin/code-mode-doctor" "$PI_DIR/bin/contract-check.js"
+# every kit script goes to the bin dir — one home per tool, no partial installs
+for f in "$KIT_DIR"/bin/*; do
+  [ -f "$f" ] || continue
+  cp "$f" "$PI_DIR/bin/"
+done
+chmod +x "$PI_DIR/bin/"* 2>/dev/null || true
 
-echo "Copied: 11 extensions (+ lib/), 2 skills, doctor + contract-check -> $PI_DIR"
+echo "Copied: 11 extensions (+ lib/), 2 skills, all kit bin scripts -> $PI_DIR"
 echo
 echo "Next steps:"
 echo "1. Make sure codemode is enabled in $PI_DIR/settings.json:"

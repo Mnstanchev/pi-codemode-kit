@@ -23,7 +23,7 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     if (isRead || isGraph) calls.push({ name, args: p.arguments ?? {}, callId: p.id });
   }
 }
-let cwd = "~";
+let cwd = process.env.HOME || process.cwd();
 {
   const first = fs.readFileSync(file, "utf8").split("\n")[0] || "";
   try { cwd = JSON.parse(first).cwd || cwd; } catch {}

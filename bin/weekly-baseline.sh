@@ -15,3 +15,9 @@ else
   echo "first snapshot — baseline stored. Compare next week."
 fi
 echo "full snapshot: $SNAP"
+
+# first Monday of the month: paid eval run so guard claims never go stale (>60d fails evals.sh)
+if [ "$(date +%d)" -le 07 ]; then
+  echo "--- monthly live evals ---"
+  bash "$(cd "$(dirname "$0")/.." && pwd)/bin/evals.sh" --live 2>&1 | tail -5 || true
+fi

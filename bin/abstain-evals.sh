@@ -3,7 +3,7 @@
 # Results TSV to stdout; success and abstention accuracy tracked separately.
 # NOTE: concurrent pi runs cross-contaminate outputs (observed 2026-12-05).
 set -uo pipefail
-PAIRS="${1:-~/pi-codemode-kit/evals/act-abstain-pairs.json}"
+PAIRS="${1:-$(cd "$(dirname "$0")/.." && pwd)/evals/act-abstain-pairs.json}"
 MODEL="${2:-z-ai/glm-5.3-flash}"
 PAIRS_TSV=$(mktemp); OUT_TSV=$(mktemp)
 python3 - "$PAIRS" <<'PYEOF' > "$PAIRS_TSV"

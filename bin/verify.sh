@@ -17,6 +17,7 @@ if compgen -G "$HOME/.pi/agent/extensions/*.ts" > /dev/null; then
 fi
 
 echo "== unit tests"
+export REAL_HOME="$HOME"   # sandbox below rewrites HOME; the smoke test needs the real extensions dir
 pass=0; failn=0
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # tests run against a sandbox HOME so decision-store / steer-errors / ledger writes never touch the real ~/.pi/agent
@@ -30,6 +31,9 @@ for t in "$KIT"/tests/test-*.mjs; do
   fi
 done
 echo "tests: $pass passed, $failn failed"
+
+echo "== evals (quick)"
+bash "$KIT/bin/evals.sh" || fail=1
 
 echo "== doctor"
 bash "$KIT/bin/code-mode-doctor" >"$TMP/doctor" 2>&1 || true
