@@ -1,7 +1,6 @@
 # Security model — what the kit guards, what it can't
 
-Written 2026-11-27, informed by the 2026 field research in
-[`docs/research-and-plan-2026-11.md`](./research-and-plan-2026-11.md) — including
+Written 2026-11-27, informed by 2026 field research — including
 Check Point Research's published exploit chain against Cloudflare's Code Mode
 ("When Agentic Glue Melts", Nov 2026) and the compaction-laundering risk reported
 alongside the NVIDIA short-context study (Nov 2026).

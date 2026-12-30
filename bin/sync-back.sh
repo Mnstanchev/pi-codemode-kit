@@ -28,14 +28,18 @@ KIT_OWNED=(
 KIT_OWNED_DIRS=("skills/code-mode-recipes" "skills/code-mode-saved")
 
 changed=0
+HOME_TAG=$(printf '%s' "$HOME" | sed 's#^/##; s#/#-#g')
+scrub() { sed -e "s#$HOME#~#g" -e "s#$HOME_TAG#Users-user#g" "$1"; }
 for f in "${KIT_OWNED[@]}"; do
   if [ -f "$PI_DIR/$f" ]; then
-    if ! cmp -s "$PI_DIR/$f" "$KIT_DIR/$f" 2>/dev/null; then
+    tmp=$(mktemp); scrub "$PI_DIR/$f" > "$tmp"
+    if ! cmp -s "$tmp" "$KIT_DIR/$f" 2>/dev/null; then
       mkdir -p "$(dirname "$KIT_DIR/$f")"
-      cp "$PI_DIR/$f" "$KIT_DIR/$f"
+      cp "$tmp" "$KIT_DIR/$f"
       echo "updated: $f"
       changed=1
     fi
+    rm -f "$tmp"
   elif [ -f "$KIT_DIR/$f" ]; then
     echo "WARN: $f missing in $PI_DIR (left kit copy untouched)"
   fi
@@ -53,7 +57,9 @@ for d in "${KIT_OWNED_DIRS[@]}"; do
      rel="${f#./}"
      dest="$KIT_DIR/$d/$rel"
      mkdir -p "$(dirname "$dest")"
-     cmp -s "$PI_DIR/$d/$f" "$dest" || { cp "$PI_DIR/$d/$f" "$dest"; echo "updated: $d/$rel"; changed=1; }
+     tmp=$(mktemp); scrub "$PI_DIR/$d/$f" > "$tmp"
+     if ! cmp -s "$tmp" "$dest" 2>/dev/null; then cp "$tmp" "$dest"; echo "updated: $d/$rel"; changed=1; fi
+     rm -f "$tmp"
    done < <(cd "$PI_DIR/$d" && find . -type f ! -name SKILL.md $(for o in "${OURS_ONLY[@]:-}"; do [ -n "$o" ] && printf ' ! -name %s' "$o"; done))
 done
 
@@ -81,9 +87,19 @@ test -x "$TESTDIR/.pi/agent/bin/code-mode-doctor" && echo "verify: OK" || { echo
 
 # typecheck + task-list lock (R-019): a broken extension or unresolved task blocks sync
 bash bin/typecheck.sh || { echo "verify FAILED — typecheck"; exit 1; }
-node bin/tasks.mjs check || { echo "verify FAILED — tasks check"; exit 1; }
+if [ -f TASKS.md ] && [ -f tasks.json ]; then
+  node bin/tasks.mjs check || { echo "verify FAILED — tasks check"; exit 1; }
+else
+  echo "tasks check skipped (no TASKS.md/tasks.json in the kit)"
+fi
 cd "$KIT_DIR"
-git add -A
+# Never sweep untracked internal files into a public repo: only tracked edits + kit-owned paths.
+git add -u
+for f in "${KIT_OWNED[@]}" "${KIT_OWNED_DIRS[@]}"; do [ -e "$f" ] && git add "$f"; done
+if [ -f .sync-markers ] && git diff --cached --name-only | xargs grep -Flf .sync-markers 2>/dev/null | grep -q .; then
+  echo "BLOCKED: personal markers in staged files — fix before commit"; git reset -q; exit 1
+fi
+if git diff --cached --quiet; then echo "sync-back: nothing to commit"; exit 0; fi
 git commit -q -m "sync-back from working pi agent dir ($(date +%F))"
 git push origin HEAD
 echo "sync-back: committed and pushed."

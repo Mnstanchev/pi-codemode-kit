@@ -137,6 +137,9 @@ PYEOF
 RC=$?
 if [ $RC -eq 0 ]; then
   git add README.md index.html assets/context.svg docs/site/context.svg
+  if [ -f .sync-markers ] && git diff --cached --name-only | xargs grep -Flf .sync-markers 2>/dev/null | grep -q .; then
+    echo "BLOCKED: personal markers in metrics output — not committing"; git reset -q; exit 1
+  fi
   git commit -q -m "metrics: refresh all live slots from the ledgers ($(date +%F))"
   git push origin HEAD
   echo "refresh-metrics: committed and pushed."

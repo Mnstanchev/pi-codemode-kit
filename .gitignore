@@ -1,2 +1,13 @@
 .codebase-memory/
 node_modules/
+# internal notes / machine files — never in the public repo
+HANDOFF.md
+SESSION-SUMMARY.md
+VERIFICATION.md
+TASKS.md
+tasks.json
+.impeccable/
+**/.taste-skill/
+evals/discovery-runs.jsonl
+bin/*.plist
+.sync-markers
