@@ -23,7 +23,6 @@ KIT_OWNED=(
   "extensions/lib/guard-config.ts"
   "extensions/lib/taint-guard.ts"
   "extensions/openrouter-workspace-cost.ts"
-  "extensions/orca-dashboard-status.ts"
   "bin/code-mode-doctor"
 )
 KIT_OWNED_DIRS=("skills/code-mode-recipes" "skills/code-mode-saved")
@@ -41,7 +40,7 @@ for f in "${KIT_OWNED[@]}"; do
     echo "WARN: $f missing in $PI_DIR (left kit copy untouched)"
   fi
 done
-OURS_ONLY=(orca_state_audit.js worker-prompt-sweep.js web-research.js orca_dashboard.js)
+OURS_ONLY=(orca_state_audit.js worker-prompt-sweep.js web-research.js)
 for f in "${OURS_ONLY[@]}"; do
   [ -f "$KIT_DIR/skills/code-mode-saved/scripts/$f" ] && { git -C "$KIT_DIR" rm -q "skills/code-mode-saved/scripts/$f"; echo "removed (ours-only): $f"; }
 done

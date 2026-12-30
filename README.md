@@ -92,7 +92,6 @@ model → writes ONE script (JavaScript) → sandbox
 | `ledger-writer` | Single append-only owner for `savings.jsonl` (0600, never throws) — every guard audits through it |
 | `provenance-guard` | Blocks forged-instruction laundering: compaction summaries are traced to real user turns; untraceable imperatives stripped |
 | `grounding-guard` | Anti-hallucination: graph-first gate before reading code + citation check that every cited path exists on disk |
-| `orca-dashboard-status` | One status-strip line: workspace · worktrees · today's cost · what the discipline saved |
 
 Plus: **10 tested recipes** (evidence chains, SQL filter→counts, GitHub triage, SSH probes, fleet sweeps, classifier triage) and a **saved-script library of 37 shipped scripts** (+ 4 Node-CLI evals/builders as `.cjs`, not sandbox-runnable) (session-start gate, ladder-safe multi-file read, weekly cost-ledger audit, ruling sweep, graph delta refresh, verify-twice, session audit, …) — working instances, fix-in-place, inherited by every future session.
 

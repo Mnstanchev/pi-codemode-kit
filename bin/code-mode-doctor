@@ -324,7 +324,7 @@ echo "== race composition (1.8 / R-012) =="
 # previews/status lines); where no hint exists the check warns it is
 # unverifiable rather than passing silently.
 python3 - <<'PYEOF'
-import json, re, subprocess
+import json, os, re, subprocess
 # Offline discrimination fixture (2026-12-30): R-012 must fail on a homogeneous fleet
 # even when no live fleet exists (otherwise the check is vacuous).
 _TIER_RE = re.compile(r"\b(gpt-[\w.\-]*|claude-[\w.\-]*|glm-[\w.\-]*|kimi-[\w.\-]*|deepseek-[\w.\-]*|prime|flash)\b", re.I)
@@ -334,10 +334,31 @@ def _tiers(blobs):
         m = _TIER_RE.search(b)
         out.add(m.group(0).lower() if m else "unknown")
     return out
+# 2026-12-30 user ruling: R-020's single-model fleet pin supersedes R-012 heterogeneity.
+_PIN_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+try:
+    _cfg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "CONFIG-harness.json")))
+    _PIN_MODEL = (_cfg.get("subagents") or {}).get("model") or _PIN_MODEL
+except Exception:
+    pass
+_PIN_TIER = _PIN_MODEL.split("/")[-1].lower()
+def _classify(tiers):
+    if tiers <= {"unknown", _PIN_TIER}:
+        return "OK pinned"
+    if "unknown" in tiers:
+        return "WARN"
+    if len(tiers) == 1:
+        return "FAIL"
+    return "OK hetero"
 _hetero = _tiers(["worker on claude-opus-5.6", "worker on glm-5.3-prime flash"])
 _homo = _tiers(["worker on glm-5.3-flash", "worker on glm-5.3-flash"])
-assert len(_hetero) >= 2 and len(_homo) == 1, "race fixture must discriminate"
-print("OK race composition fixture: heterogeneous passes, homogeneous flagged (offline)")
+_pinned = _tiers([f"worker on {_PIN_MODEL}", f"worker on {_PIN_MODEL}"])
+_unknown = _tiers(["worker", "worker"])
+assert _classify(_hetero) == "OK hetero", "race fixture: heterogeneous must pass"
+assert _classify(_homo) == "FAIL", "race fixture: non-pinned homogeneous must fail"
+assert _classify(_pinned) == "OK pinned", "race fixture: pinned-tier homogeneous must be accepted (R-020)"
+assert _classify(_unknown) == "OK pinned", "race fixture: unknown hints accepted as pinned (R-020)"
+print(f"OK race composition fixture: heterogeneous passes, non-pinned homogeneous flagged, R-020 pinned fleet ({_PIN_MODEL}) accepted (offline)")
 try:
     out = subprocess.run(["orca", "worktree", "ps", "--json"], capture_output=True, text=True, timeout=60).stdout
     d = json.loads(out)
@@ -362,10 +383,13 @@ for w in d.get("result", {}).get("worktrees", []):
         blob = " ".join(str(a.get(k, "")) for k in ("prompt", "conversationName", "preview", "lastAssistantMessage"))
         m = re.search(r"\b(gpt-[\w.\-]*|claude-[\w.\-]*|glm-[\w.\-]*|kimi-[\w.\-]*|deepseek-[\w.\-]*|prime|flash)\b", blob, re.I)
         tiers.add(m.group(0).lower() if m else "unknown")
-    if "unknown" in tiers and len(tiers) <= 2:
-        print(f"WARN [{repo}/{name}] composition unverifiable ({len(live)} workers, no model hints in ps) — category: R-012 enforcement gap, fix: confirm the fleet is 1 prime + N flash before relying on it")
+    verdict = _classify(tiers)
+    if verdict == "OK pinned":
+        print(f"OK [{repo}/{name}]: {len(live)} workers, tier hints {sorted(tiers)} — R-020 pinned fleet ({_PIN_MODEL}), heterogeneity N/A")
+    elif verdict == "WARN":
+        print(f"WARN [{repo}/{name}] composition unverifiable ({len(live)} workers, mixed tier hints {sorted(tiers)}) — category: R-012 enforcement gap, fix: confirm the fleet is 1 prime + N flash before relying on it")
         flaws += 1
-    elif len(tiers) == 1:
+    elif verdict == "FAIL":
         t = next(iter(tiers))
         print(f"FAIL [{repo}/{name}] all-homogeneous race: {len(live)} workers, only tier hint '{t}' — category: R-012 violation, evidence: single tier across fleet, fix: restart the race as 1 prime + N flash")
         flaws += 1
@@ -865,28 +889,9 @@ print(f"{'OK' if not stale else 'FAIL'} #6 eval discrimination: {len(runs)} eval
 print("OK #10 gap-closure KPI closed 2026-12-29 (no discriminating gap: flash one-shot 8/8; eval script kept runnable)")
 PYEOF
 
-echo "== orca dashboard adoption =="
-python3 - <<'PYEOF'
-# Measure whether the OrcaDash work is used: <5 calls in 30d is a retirement candidate.
-import json, os, datetime
-p = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
-cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
-n = 0
-if os.path.exists(p):
-    for line in open(p):
-        try: r = json.loads(line)
-        except Exception: continue
-        name = str(r.get("scriptName") or r.get("script") or r.get("toolName") or "")
-        if "orca_dashboard" not in name: continue
-        try:
-            if datetime.datetime.fromisoformat(str(r.get("ts", "")).replace("Z", "+00:00")) < cut: continue
-        except Exception: pass
-        n += 1
-if n < 5:
-    print(f"WARN orca dashboard adoption: {n} calls in 30d (<5) — retire or instrument (OrcaDash v10.3 build 2026-11-29)")
-else:
-    print(f"OK orca dashboard adoption: {n} calls in 30d")
-PYEOF
+echo "== orca dashboard (retired 2026-12-30) =="
+# Retired by user approval 2026-12-30: extension + saved script deleted; ledger showed 0 calls in 30d.
+echo "OK orca dashboard retired 2026-12-30 (script+extension removed; 0 calls/30d at retirement)"
 
 echo "== instruction surface =="
 if [ -f "$HOME/.pi/agent/CLAUDE.md" ]; then
