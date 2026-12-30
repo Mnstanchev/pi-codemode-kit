@@ -79,7 +79,9 @@ def collect(cut):
     for c in load_jsonl(home(".pi", "agent", "evals", "correction-candidates.jsonl")):
         if c.get("status") != "candidate":
             continue
-        add("user-correction", str(c.get("hash") or "?"), c.get("session"), c.get("ts"),
+        raw = c.get("text") or c.get("hash") or "?"
+        key = re.sub(r"[^a-z0-9]+", " ", str(raw).lower()).strip()[:120]
+        add("user-correction", key or str(c.get("hash") or "?"), c.get("session"), c.get("ts"),
             "prescriptive-rule-plus-eval")
 
     for r in load_jsonl(home("pi-codemode-kit", "evals", "discovery-runs.jsonl")):
@@ -89,8 +91,19 @@ def collect(cut):
             r.get("session") or "eval", r.get("at") or r.get("ts"), "grader-fix-or-eval-case")
 
     out = []
+    now = datetime.datetime.now(datetime.timezone.utc)
     for sid, s in sigs.items():
-        qualifies = (s["count"] >= 2 and len(s["sessions"]) >= 2) or s["source"] == "user-correction"
+        if s["source"] == "user-correction":
+            # collapse repeats; a lone correction survives only 14 days
+            last = s["last"]
+            recent = False
+            try:
+                recent = (now - datetime.datetime.fromisoformat(str(last).replace("Z", "+00:00"))) <= datetime.timedelta(days=14)
+            except Exception:
+                recent = False
+            qualifies = s["count"] >= 2 or recent
+        else:
+            qualifies = s["count"] >= 2 and len(s["sessions"]) >= 2
         if not qualifies:
             continue
         out.append({**s, "signature": sid, "sessions": sorted(s["sessions"]),
