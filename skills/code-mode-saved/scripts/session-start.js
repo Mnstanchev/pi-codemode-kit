@@ -57,7 +57,8 @@ const roots = [...byRoot.keys()];
 const probe = await tools.bash({ timeout: 20, command:
   `for r in ${roots.map((r) => JSON.stringify(r)).join(" ")}; do [ -d "$r" ] && echo "ok $r"; done; ` +
   `for d in "$HOME"/orca/projects/*/; do if [ -e "$d/.git" ]; then echo "git \${d%/}"; fi; done; ` +
-  `sed 's/^/yml /' "$HOME/.pi/agent/guard-exceptions.yml" 2>/dev/null || true` });
+  `sed 's/^/yml /' "$HOME/.pi/agent/guard-exceptions.yml" 2>/dev/null || true; ` +
+  `python3 -c "import json,os,datetime; p=os.path.expanduser('~/.pi/agent/evals/guard-rotation.jsonl'); last=None\nfor l in open(p):\n l=l.strip()\n if l: last=json.loads(l)\nprint('rotage', int((datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(last['ts'].replace('Z','+00:00'))).total_seconds()/86400))" 2>/dev/null || true` });
 const lines = String(typeof probe === "string" ? probe : (probe && probe.output) || "").split("\n");
 const live = new Set(lines.filter((l) => l.startsWith("ok ")).map((l) => l.slice(3)));
 const gitDirs = lines.filter((l) => l.startsWith("git ")).map((l) => l.slice(4));
@@ -85,6 +86,9 @@ const today = new Date().toISOString().slice(0, 10);
 const yml = lines.filter((l) => l.startsWith("yml ")).map((l) => l.slice(4)).join("\n");
 const expired = [...yml.matchAll(/- id: (\S+)[\s\S]*?expires: (\S+)/g)].filter((m) => m[2] < today).map((m) => `${m[1]} (expired ${m[2]})`);
 if (expired.length) store("expired_exceptions", expired);
+const rotLine = lines.find((l) => l.startsWith("rotage "));
+const rotAge = rotLine ? parseInt(rotLine.split(" ")[1], 10) : null;
+if (rotAge !== null && rotAge > 35) store("guard_rotation_stale", rotAge);
 
 store("session_start", {
   queries,
@@ -147,5 +151,6 @@ return {
   search_hits: search.status === "fulfilled" ? cut(search.value, 2500) : errOf(search),
   wall_ms: Date.now() - t0,
   ...(expired.length ? { expired_exceptions: expired, note: "guard exceptions expired — renew or drop via ruling before relying on them" } : {}),
+  ...(rotAge !== null && rotAge > 35 ? { guard_rotation_stale_days: rotAge, rotation_note: "guard rotation is >35d old — run run_saved_script(guard_rotation)" } : {}),
 };
 

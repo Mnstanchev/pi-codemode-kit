@@ -145,3 +145,15 @@ Use `grep` for surgical reads of big files; omit it to cat small files whole.
 The fix-then-verify pattern: patch N files with `edit`, then ONE read_files
 call greps the edit markers across all N files as the verification pass.
 ARGS: { paths:["a","b",...], grep?: "<regex>", context?: 3, maxBytes?: 20000 }
+## where (one-call "where is X" — graph first)
+File: scripts/where.js
+Wraps search_graph and returns only the top path:line rows. Call this BEFORE grep/read for any where/what/which-defines question. ARGS: { project, query? | name_pattern?, file_pattern?, limit? }
+## file_api (one-call list of a file's symbols)
+File: scripts/file_api.js
+Lists the symbols defined in one file from the graph (no full read). ARGS: { project, path, limit? }
+## trace_calls (one-call callers/callees)
+File: scripts/trace_calls.js
+Wraps trace_path for inbound/outbound/both directions. ARGS: { project, function_name, direction?, depth?, limit? }
+## repo_map (one-call architecture map)
+File: scripts/repo_map.js
+Returns the compact architecture map (entry points, modules) from the graph. Use after a reindex or when a session needs the repo layout in one call. ARGS: { project, path? }

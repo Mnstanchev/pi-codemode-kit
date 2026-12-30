@@ -32,6 +32,9 @@ for t in "$KIT"/tests/test-*.mjs; do
 done
 echo "tests: $pass passed, $failn failed"
 
+echo "== deploy drift"
+bash "$KIT/bin/deploy-drift.sh" || true
+
 echo "== evals (quick)"
 bash "$KIT/bin/evals.sh" || fail=1
 

@@ -261,6 +261,11 @@ if os.path.exists(prop):
         resolved_text = txt.split("## Resolved", 1)[1].rstrip() + "\n"
         resolved_hashes = {w for w in resolved_text.split() if len(w) == 12 and all(c in "0123456789abcdef" for c in w)}
 repeats = {h: n for h, n in repeats.items() if h not in resolved_hashes}
+# 2026-12-30: a shape re-authored with 0 kept-out chars saves no tokens — discard, do not promote
+zero = {h for h, n in repeats.items() if sum(r.get('keptOutChars', 0) for r in rows if r.get('scriptHash') == h) == 0}
+if zero:
+    resolved_text += "".join(f"- scriptHash {h}: DISCARDED 2026-12-30 — re-authored {repeats[h]}× with 0 kept-out chars (no token savings)\n" for h in zero)
+    repeats = {h: n for h, n in repeats.items() if h not in zero}
 if repeats:
     lines = [f"- scriptHash {h}: written {n}× — promote to a saved script (measured kept-out: "
              f"{sum(r.get('keptOutChars',0) for r in rows if r.get('scriptHash')==h):,} chars)" for h, n in repeats.items()]
@@ -320,6 +325,19 @@ echo "== race composition (1.8 / R-012) =="
 # unverifiable rather than passing silently.
 python3 - <<'PYEOF'
 import json, re, subprocess
+# Offline discrimination fixture (2026-12-30): R-012 must fail on a homogeneous fleet
+# even when no live fleet exists (otherwise the check is vacuous).
+_TIER_RE = re.compile(r"\b(gpt-[\w.\-]*|claude-[\w.\-]*|glm-[\w.\-]*|kimi-[\w.\-]*|deepseek-[\w.\-]*|prime|flash)\b", re.I)
+def _tiers(blobs):
+    out = set()
+    for b in blobs:
+        m = _TIER_RE.search(b)
+        out.add(m.group(0).lower() if m else "unknown")
+    return out
+_hetero = _tiers(["worker on claude-opus-5.6", "worker on glm-5.3-prime flash"])
+_homo = _tiers(["worker on glm-5.3-flash", "worker on glm-5.3-flash"])
+assert len(_hetero) >= 2 and len(_homo) == 1, "race fixture must discriminate"
+print("OK race composition fixture: heterogeneous passes, homogeneous flagged (offline)")
 try:
     out = subprocess.run(["orca", "worktree", "ps", "--json"], capture_output=True, text=True, timeout=60).stdout
     d = json.loads(out)
@@ -356,7 +374,7 @@ for w in d.get("result", {}).get("worktrees", []):
 if flaws == 0 and checked == 0 and idle > 0:
     print(f"OK race composition: no live race ({idle} multi-agent worktree(s) hold only finished agents)")
 elif checked == 0:
-    print("OK no multi-worker fleets running right now (R-012 trivially satisfied)")
+    print("WARN race composition vacuous: no multi-worker fleet in this window — R-012 is unchecked, run a 2-hetero + 1-homo fixture to make it discriminate")
 elif flaws == 0:
     print(f"OK {checked} fleet(s) checked: none all-homogeneous (R-012)")
 PYEOF
@@ -396,6 +414,7 @@ python3 - <<'PYEOF'
 # 2.3: every FAIL here is SEVA-shaped — {evidence, category, fix}.
 import json, os, glob, hashlib, collections, datetime
 ledger = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)
 sigs = collections.Counter(); details = {}
 sessions = collections.defaultdict(set)
 try:
@@ -403,18 +422,38 @@ try:
         try: r = json.loads(line)
         except Exception: continue
         if r.get("isError") and r.get("sessionId"):
+            ts = str(r.get("ts") or "")
+            try:
+                if datetime.datetime.fromisoformat(ts.replace("Z", "+00:00")) < cut: continue
+            except Exception: pass
             key = (r.get("toolName") or "?", r.get("model") or "?", str(r.get("scriptHash") or "")[:8])
             sigs[key] += 1; sessions[key].add(r["sessionId"])
-            details.setdefault(key, []).append(r.get("ts"))
+            details.setdefault(key, []).append(ts)
 except FileNotFoundError:
-    print("OK no savings ledger yet — nothing to distill"); raise SystemExit
-hot = [(k, v) for k, v in sigs.items() if v >= 3 and len(sessions[k]) >= 2]
-if not hot:
-    print("OK no failure signature reached ≥3x across ≥2 sessions — nothing to distill"); raise SystemExit
+    pass
+# explicit user corrections are always queueable — they are not statistics
+try:
+    for line in open(os.path.expanduser("~/.pi/agent/evals/correction-candidates.jsonl")):
+        try: c = json.loads(line)
+        except Exception: continue
+        if c.get("status") == "candidate":
+            key = ("user-correction", str(c.get("hash") or "?"), "")
+            sigs[key] += 1; sessions[key].add(str(c.get("session") or "?"))
+            details.setdefault(key, []).append(c.get("ts") or "")
+            if c.get("text"): details.setdefault(key + ("text",), []).append(c["text"][:260])
+except FileNotFoundError:
+    pass
+hot = [(k, v) for k, v in sigs.items() if k[0] != "user-correction" and v >= 2 and len(sessions[k]) >= 2]
+corr = [(k, v) for k, v in sigs.items() if k[0] == "user-correction"]
+if not hot and not corr:
+    print("OK no failure signature reached ≥2x in 7d across ≥2 sessions — nothing to distill"); raise SystemExit
 queue = os.path.expanduser("~/.pi/agent/ruling-queue.md")
 stamp = datetime.date.today().isoformat()
+existing = open(queue).read() if os.path.exists(queue) else ""
+queued = 0
 with open(queue, "a") as q:
     for (tool, model, shash), n in hot[:5]:
+        if shash and shash in existing: continue  # already queued on an earlier run
         e_first, e_last = details[(tool, model, shash)][0], details[(tool, model, shash)][-1]
         evid = f"ledger: {n} errors, sessions={len(sessions[(tool, model, shash)])}, first={e_first}, last={e_last}"
         cat = "guard-gap" if tool in ("bash", "ctx_execute") else "tool-reliability"
@@ -425,7 +464,60 @@ with open(queue, "a") as q:
         if not os.path.exists(fx):
             with open(fx, "w") as f:
                 json.dump({"type": "ood-regression", "tool": tool, "model": model, "count": n, "first": e_first, "last": e_last, "fixture": "reproduce the signature headless and assert the guard fires"}, f, indent=2)
-        print(f"FAIL {cat} ≥3x cross-session failure signature: tool={tool} model={model} — evidence: {evid} — fix: {fix} (proposal queued in ruling-queue.md, OOD fixture {fx})")
+        queued += 1
+        print(f"WARN {cat} ≥2x in 7d failure signature: tool={tool} model={model} — evidence: {evid} — fix: {fix} (proposal queued in ruling-queue.md, OOD fixture {fx})")
+    for (_, chash, _), n in corr[:20]:
+        if chash and chash in existing: continue
+        e = details.get(("user-correction", chash, ""), ["?"])[0]
+        q.write(f"- [{stamp}] user-correction candidate hash={chash} x1 — category=user-correction, fix=prescriptive rule (CONSTITUTION) + eval case; never conditional wording [evidence: first={e}]\n")
+        queued += 1
+if corr:
+    print(f"WARN user-corrections: {len(corr)} candidate(s), new queued={queued} — promote only with a reproducing eval (fail-before/pass-after)")
+PYEOF
+
+echo "== steer delivery health =="
+python3 - <<'PYEOF'
+import os, datetime
+p = os.path.expanduser("~/.pi/agent/steer-errors.log")
+cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=7)
+bad = total = 0
+if os.path.exists(p):
+    for line in open(p):
+        try: ts = datetime.datetime.fromisoformat(line.split(" ", 1)[0].replace("Z", "+00:00"))
+        except Exception: continue
+        if ts < cut: continue
+        total += 1
+        if "NO-SENDER" in line and "test" not in line: bad += 1
+if bad:
+    print(f"FAIL steer delivery: {bad}/{total} recent steer errors are NO-SENDER [category: guard-gap] evidence: {p} — fix: wire/repair the steer sender before enabling new guards")
+else:
+    print(f"OK steer delivery: no NO-SENDER in the last 7d ({total} logged rows)")
+PYEOF
+
+echo "== discovery eval KPI =="
+python3 - <<'PYEOF'
+# Pass-rate of the discovery eval over the last 30d (hallucination/grounding guard).
+import json, os, datetime
+p = os.path.expanduser("~/pi-codemode-kit/evals/discovery-runs.jsonl")
+cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
+ok = n = 0; last = None
+if os.path.exists(p):
+    for line in open(p):
+        try: r = json.loads(line)
+        except Exception: continue
+        ts = str(r.get("at") or r.get("ts") or "")
+        try:
+            if datetime.datetime.fromisoformat(ts.replace("Z", "+00:00")) < cut: continue
+        except Exception: pass
+        if r.get("ok") is None: continue
+        n += 1; ok += 1 if r.get("ok") else 0
+        last = ts or last
+if n == 0:
+    print("WARN discovery-eval: no runs in the last 30d — run evals.sh --live")
+else:
+    rate = ok / n
+    status = "OK" if rate >= 0.8 else "WARN"
+    print(f"{status} discovery-eval pass-rate {ok}/{n} = {rate:.0%} (30d, last {last or '?'})")
 PYEOF
 
 echo "== memory humility gate (2.4) =="
@@ -586,8 +678,8 @@ lr = (local[1] - local[0]) / local[1] if local[1] else None
 fr = (flash[1] - flash[0]) / flash[1] if flash[1] else None
 if local[1] == 0:
     print("WARN no routed PROD calls in the last 7d — tier unproven, flash-only stats do not demote")
-elif fr is None or flash[1] < cfg.get("demote", {}).get("minSamples", 6):
-    print(f"OK local pass-rate {local[1]-local[0]}/{local[1]}; flash sample too small ({flash[1]}) to demote")
+elif fr is None or flash[1] < max(cfg.get("demote", {}).get("minSamples", 6), 10) or local[1] < 10:
+    print(f"WARN local tier unproven: local {local[1]} / flash {flash[1]} samples < 10 — run a n>=10 local-vs-flash batch or stop claiming R-005 rung 2")
 elif lr < fr - cfg.get("demote", {}).get("minPassRateDelta", 0.0):
     cfg["enabled"] = False
     json.dump({**json.load(open(CFG)), "localTier": cfg}, open(CFG, "w"), indent=2)
@@ -771,4 +863,63 @@ print(f"{'OK' if not stale else 'FAIL'} #6 eval discrimination: {len(runs)} eval
 # KPI has no signal to discriminate tiers. The eval script stays runnable for a future
 # harder task set (candidates saved in evals/gap-closure-candidates.json). Closed, not failed.
 print("OK #10 gap-closure KPI closed 2026-12-29 (no discriminating gap: flash one-shot 8/8; eval script kept runnable)")
+PYEOF
+
+echo "== orca dashboard adoption =="
+python3 - <<'PYEOF'
+# Measure whether the OrcaDash work is used: <5 calls in 30d is a retirement candidate.
+import json, os, datetime
+p = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+cut = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
+n = 0
+if os.path.exists(p):
+    for line in open(p):
+        try: r = json.loads(line)
+        except Exception: continue
+        name = str(r.get("scriptName") or r.get("script") or r.get("toolName") or "")
+        if "orca_dashboard" not in name: continue
+        try:
+            if datetime.datetime.fromisoformat(str(r.get("ts", "")).replace("Z", "+00:00")) < cut: continue
+        except Exception: pass
+        n += 1
+if n < 5:
+    print(f"WARN orca dashboard adoption: {n} calls in 30d (<5) — retire or instrument (OrcaDash v10.3 build 2026-11-29)")
+else:
+    print(f"OK orca dashboard adoption: {n} calls in 30d")
+PYEOF
+
+echo "== instruction surface =="
+if [ -f "$HOME/.pi/agent/CLAUDE.md" ]; then
+  echo "WARN instruction surface: CLAUDE.md exists alongside AGENTS.md — keep AGENTS.md as the single surface"
+else
+  echo "OK instruction surface: AGENTS.md only"
+fi
+
+echo "== codemode error classes =="
+python3 - <<'PYEOF'
+import json, os, collections
+p = os.path.expanduser("~/.pi/codemode-savings/savings.jsonl")
+c = collections.Counter()
+if os.path.exists(p):
+    for line in open(p):
+        try: r = json.loads(line)
+        except Exception: continue
+        if r.get("isError") and r.get("errorClass"):
+            c[r["errorClass"]] += 1
+if not c:
+    print("WARN codemode error classes: no rows carry errorClass yet — ledger-writer.classifyError() must be used at write time")
+else:
+    top = ", ".join(f"{k}={v}" for k, v in c.most_common(4))
+    print(f"OK codemode error classes: {top}")
+PYEOF
+
+echo "== cost guardrail reminder =="
+python3 - <<'PYEOF'
+# The only hard loop-safety guard is the OpenRouter key credit limit — a user decision, tracked here.
+import os
+flag = os.path.expanduser("~/.pi/agent/credit-limit-set")
+if os.path.exists(flag):
+    print("OK credit limit recorded (" + open(flag).read().strip()[:60] + ")")
+else:
+    print("WARN cost guardrail: no OpenRouter key credit limit recorded — set it and touch ~/.pi/agent/credit-limit-set (user decision)")
 PYEOF

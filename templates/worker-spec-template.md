@@ -34,6 +34,12 @@ wrapper returns verdict + scope only.
 ## DOCKER RULE (R-014)
 `docker --context <your-context>`, isolated project; never the live stack.
 
+## VERIFIER (independent check — maker/checker split)
+After the maker finishes, a second agent with a DIFFERENT model (R-012) checks:
+1. Every path/symbol claim appears in a tool result from this task.
+2. Re-run the acceptance commands; report pass/fail evidence, not prose.
+3. Reject "done" if any claim lacks evidence — escalate the verdict to the coordinator.
+
 ## TASK
 <acceptance criteria as checkable commands — one row each>
 

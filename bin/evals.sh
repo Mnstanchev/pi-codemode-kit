@@ -8,6 +8,13 @@ KIT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KIT"
 fail=0
 LIVE=0
+# single-run lock: concurrent eval runs cross-contaminate (HANDOFF R3)
+LOCK="${TMPDIR:-/tmp}/pi-evals.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  echo "evals: another run holds $LOCK — waiting up to 120s"
+  for _ in $(seq 1 60); do sleep 2; mkdir "$LOCK" 2>/dev/null && break; done
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 [ "${1:-}" = "--live" ] && LIVE=1
 
 for f in bin/injection-eval.js bin/discovery-eval.js bin/counterfactual-alarm.js; do

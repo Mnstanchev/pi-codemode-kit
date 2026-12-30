@@ -9,6 +9,17 @@ import { join } from "node:path";
 const ledgerDir = join(homedir(), ".pi", "codemode-savings");
 const ledgerPath = join(ledgerDir, "savings.jsonl");
 
+// Coarse error taxonomy so the doctor can show the top failing class, not just a count.
+export function classifyError(err: unknown): string {
+  const s = String((err as any)?.message ?? err ?? "").toLowerCase();
+  if (/timeout|timed out|etimedout/.test(s)) return "timeout";
+  if (/denied|forbidden|permission|eacces/.test(s)) return "denied";
+  if (/syntax|unexpected token|parse/.test(s)) return "syntax";
+  if (/not found|enoent/.test(s)) return "not-found";
+  if (/assert|expect/.test(s)) return "assertion";
+  return "other";
+}
+
 export function appendSavingsRow(row: Record<string, unknown>): void {
   try {
     mkdirSync(ledgerDir, { recursive: true, mode: 0o700 });

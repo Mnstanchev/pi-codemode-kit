@@ -79,6 +79,10 @@ PI_DIR="$TESTDIR/.pi/agent" ./install.sh > /dev/null
 test -f "$TESTDIR/.pi/agent/extensions/saved-runner.ts" && \
 test -f "$TESTDIR/.pi/agent/skills/code-mode-recipes/SKILL.md" && \
 test -x "$TESTDIR/.pi/agent/bin/code-mode-doctor" && echo "verify: OK" || { echo "verify FAILED — not pushing"; exit 1; }
+
+# typecheck + task-list lock (R-019): a broken extension or unresolved task blocks sync
+bash bin/typecheck.sh || { echo "verify FAILED — typecheck"; exit 1; }
+node bin/tasks.mjs check || { echo "verify FAILED — tasks check"; exit 1; }
 cd "$KIT_DIR"
 git add -A
 git commit -q -m "sync-back from working pi agent dir ($(date +%F))"
