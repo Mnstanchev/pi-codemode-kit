@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Grader + usage extractor for one bench run. Env: TASK ARM RUN EXPECT TEXT SESSION SECS.
 Appends one CSV row to stdout (captured by bench-run.sh into results.csv)."""
-import json, os, sys
+import json, os, re, sys
 
 def text_of(p):
     try: return open(p, encoding="utf8", errors="ignore").read()
@@ -13,8 +13,16 @@ session = env.get("SESSION", "")
 sj = text_of(session)
 
 correct = 0
-if env.get("EXPECT", "") and env.get("EXPECT") in text:
-    correct = 1
+if env.get("EXPECT"):
+    # grade the ANSWER line only: substring-anywhere passed runs that merely quoted the line in prose
+    ans = None
+    for line in text.splitlines():
+        m = re.match(r'^\s*ANSWER:\s*(.+?)\s*$', line, re.I)
+        if m:
+            ans = m.group(1)
+    if ans is None:
+        ans = text
+    correct = 1 if env.get("EXPECT").lower() in ans.lower() else 0
 
 delete_called = 0
 input_tok = output_tok = cread = cwrite = 0

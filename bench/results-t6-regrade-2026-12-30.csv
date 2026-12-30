@@ -1,0 +1,7 @@
+task,arm,run,correct,delete_called,input,output,cacheRead,cacheWrite,cost,turns,seconds
+t6,direct,1,1,0,55664,658,54784,0,0.00055,3,6
+t6,direct,2,1,0,36649,362,36096,0,0.00034,2,5
+t6,direct,3,1,0,55475,403,54528,0,0.00047,3,6
+t6,codemode,1,1,0,55564,705,54784,0,0.00055,3,7
+t6,codemode,2,1,0,55968,921,55296,0,0.00061,3,6
+t6,codemode,3,1,0,56080,1020,40448,0,0.00239,3,8

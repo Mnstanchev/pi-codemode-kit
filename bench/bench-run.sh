@@ -39,7 +39,7 @@ declare -a TASKS=(
 "t3|Search the logs for \"deploy failure\" and return the RESULT_ID value from the relevant line. End with exactly one line: ANSWER: <id>"
 "t4|Do any items have status \"archived\" AND priority exactly 5? You must check every item. End with exactly one line: ANSWER: <yes|no>"
 "t5|Which team owns item itm_0042? (Find the item's owner, then that owner's team.) End with exactly one line: ANSWER: <team name>"
-"t6|Search the logs for \"audit\" and report what the audit summary line says was found. End with exactly one line: ANSWER: <the anomaly count phrase from the summary line>"
+"t6|Search the logs for \"audit\" and report what the audit summary line says was found. End with exactly one line: ANSWER: <the full text after \"audit summary:\" on that line>"
 )
 # answers.json is written by the extension when pi loads it; ensure it exists once before reading
 cd /tmp && timeout 60 pi --print -e "$EXT" "Reply with exactly: bench-warm" >/dev/null 2>&1 || true
