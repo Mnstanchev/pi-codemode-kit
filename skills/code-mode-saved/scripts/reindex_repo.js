@@ -16,4 +16,4 @@ try {
     "mkdir -p ~/.pi/agent/graph-index && cd " + JSON.stringify(repoPath) +
     " && printf '%s %s\\n' \"$(git rev-parse --short HEAD 2>/dev/null || echo none)\" \"$(date -u +%FT%TZ)\" > ~/.pi/agent/graph-index/" + key + ".stamp" });
 } catch {}
-return String(r).slice(0, 1500);
+return String(r).slice(0, 500);

@@ -10,7 +10,7 @@ async function run() {
   const paths = (ARGS.paths || []).filter(Boolean);
   if (!paths.length) return "read_files: no paths given";
   const ctx_ = ARGS.context ?? 3;
-  const max = ARGS.maxBytes ?? 20000;
+  const max = ARGS.maxBytes ?? 12000;
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const code = [
     ...paths.map((p) =>

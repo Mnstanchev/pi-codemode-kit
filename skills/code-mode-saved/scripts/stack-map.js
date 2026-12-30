@@ -21,4 +21,4 @@ const r = await tools.ctx_execute({
   timeoutMs: 60000,
   intent: "staging stack topology: containers, ports, databases — one call, replaces repeated discovery probes",
 });
-return r;
+return String(typeof r === "string" ? r : (r && r.output) || r).split("\n").slice(0, 30).join("\n").slice(0, 1600);

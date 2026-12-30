@@ -31,4 +31,4 @@ const r = await tools.ctx_execute({
 });
 let out = String(r);
 out += "\n== graph ==\nindexed project: " + proj + " — structure questions: search_graph / get_code_snippet / search_code (session-start prints the graph hint; index_status is too big for in-script retrieval)";
-return out;
+return out.split("\n").slice(0, 40).join("\n").slice(0, 1900);

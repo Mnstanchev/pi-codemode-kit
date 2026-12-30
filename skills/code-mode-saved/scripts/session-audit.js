@@ -11,4 +11,4 @@ const out = await tools.ctx_execute({
   intent: "session audit per session cost warnings rejections",
   timeoutMs: 120000,
 });
-return out;
+return String(typeof out === "string" ? out : (out && out.output) || out).split("\n").slice(0, 25).join("\n").slice(0, 2200);

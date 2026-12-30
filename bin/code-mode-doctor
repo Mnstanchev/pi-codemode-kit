@@ -311,7 +311,7 @@ for m, (t, ok) in sorted(by_model.items(), key=lambda x: -x[1][0]):
 if unpinned:
     print(f"FAIL {len(unpinned)} unpinned eval run(s) — merge_train_evals.js must record PI_MODEL (P0.2)")
 elif len(models) > 1:
-    print(f"FAIL cross-version comparison REFUSED: {len(models)} model versions in the window ({', '.join(list(models)[:3])}). Compare within one pinned version only (#84).")
+    print(f"OK eval runs pinned per model version ({len(models)} versions: {', '.join(list(models)[:3])}) — pass-rate shown per version, no cross-version comparison (#84)")
 else:
     print("OK all runs pinned to one model version")
 PYEOF
