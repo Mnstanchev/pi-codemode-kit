@@ -19,7 +19,7 @@
 const shell = (cmd, t) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: t ?? 60000, intent: "distill pilot" });
 const SMALL = ARGS.model || "z-ai/glm-5.3-flash";
 const N = Math.min(Math.max(Number(ARGS.n ?? 5), 1), 10);
-const JUDGE = "~/pi-codemode-kit/skills/code-mode-saved/scripts/anti_cheat_judge.js";
+const JUDGE = "~/pi-codemode-kit/skills/code-mode-saved/scripts/anti_cheat_judge.cjs";
 
 // 1. rote path from the ledger: recurring script shapes with 100% OK rate
 const ledgerRaw = String(await shell(

@@ -31,6 +31,7 @@ ncalls = sum(r.get("childCalls", 0) for r in ok)
 per = sorted((r.get("keptOutChars", 0) / r["childChars"]) * 100 for r in ok)
 med = per[len(per)//2] if per else 0
 p75 = per[3*len(per)//4] if per else 0
+mean = sum(per) / len(per) if per else 0
 outs = sorted(r.get("outputChars", 0) for r in ok)
 med_out = outs[len(outs)//2] if outs else 0
 
@@ -69,12 +70,12 @@ alt = (f'alt="Code Mode vs MCP tool calling, measured in daily use: {cc/1e6:.1f}
 r = sub(r, r'alt="Code Mode vs MCP tool calling[^"]*"', alt, "img alt")
 if MCP_TOOLS: alt = re.sub(r"(\d[\d,]*) tool schemas down to 0", f"{int(MCP_TOOLS):,} tool schemas down to 0", alt)
 
-r = sub(r, r"\*\*\d+(?:\.\d)?% of payload kept out(?: in daily use)?\*\*(?: \(85–91% bench band\))?, measured per run by the savings ledger",
-        f"**{kept:.1f}% of payload kept out in daily use** (85–91% bench band), measured per run by the savings ledger",
+r = sub(r, r"\*\*\d+(?:\.\d)?% of payload kept out(?: in daily use)?\*\* \([^)]*\), measured [^|]*by the savings ledger",
+        f"**{kept:.1f}% of payload kept out in daily use** (aggregate across runs — median run {med:.0f}%, mean {mean:.0f}%; 85–91% bench band), measured by the savings ledger",
         "gain-table cell")
 
-r = sub(r, r"- \*\*Per bulk step:\*\* \d+(?:\.\d)?% of tool payload never enters context(?: — live today \(85–91% bench band\))?(?: — real)?, measured per-run",
-        f"- **Per bulk step:** {kept:.1f}% of tool payload never enters context — live today (85–91% bench band), measured per-run",
+r = sub(r, r"- \*\*Per bulk step:\*\* \d+(?:\.\d)?% of tool payload never enters context[^\n]*",
+        f"- **Per bulk step:** {kept:.1f}% of tool payload never enters context — live today (aggregate; median run {med:.0f}%, mean {mean:.0f}%; 85–91% bench band)",
         "honest-math bullet")
 
 daily = (f"**Measured in daily use, not just in the bench** (live append-only ledgers from one production "

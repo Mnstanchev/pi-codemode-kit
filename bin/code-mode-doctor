@@ -39,17 +39,21 @@ let badGlobal = 0, badParse = 0, n = 0;
 for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) {
   n++;
   const src = fs.readFileSync(path.join(dir, f), "utf8");
+  // strip comments + string/template literals first: `node -e "require(...)"` inside a
+  // shell string is not a sandbox global reference (2026-12-30: 3 of 10 hits were strings).
   const code = src
-    .replace(/\b(https?|file):\/\/\S*/g, "")
-    .replace(/(^|\s)(\/\/[^\n]*)/g, "")
-    .replace(/globalThis\.(process|require|Buffer)/g, "")
-    .replace(/typeof\s+(process|require|Buffer)/g, "");
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1")
+    .replace(/`(?:\\[\s\S]|[^`\\])*`/g, "``")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""')
+    .replace(/'(?:\\.|[^'\\])*'/g, "''")
+    .replace(/typeof\s+(process|require|Buffer|__dirname|__filename)\b/g, "typeof undefined");
   if (/\b(process|require|Buffer|__dirname|__filename)\b/.test(code)) {
-    console.log(`SANDOX-RISK ${f}: references Node-only global (process/require/Buffer/__) — dies in QuickJS child-run context`);
+    console.log(`FAIL SANDOX-RISK ${f}: references Node-only global in code (process/require/Buffer/__) — dies in the vm sandbox`);
     badGlobal++;
   }
   try { new Function("ARGS", `(async()=>{\n${src}\n})()`); } catch (e) {
-    console.log(`SYNTAX-BAD ${f}: ${String(e.message).slice(0, 80)}`);
+    console.log(`FAIL SYNTAX-BAD ${f}: ${String(e.message).slice(0, 80)}`);
     badParse++;
   }
 }

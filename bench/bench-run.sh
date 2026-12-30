@@ -26,8 +26,10 @@ run_one() {
   # (the coordinator's own long-lived session lives elsewhere and must never match)
   local f
   f=$(find "$HOME/.pi/agent/sessions/--private-tmp--" -name "*.jsonl" -newer /tmp/bench-ref 2>/dev/null | while read -r p; do stat -f "%m %N" "$p"; done | sort -rn | head -1 | cut -d' ' -f2-)
+  local before=$(($(wc -l < "$OUT") - 1))
   TASK="$task" ARM="$arm" RUN="$i" EXPECT="$expect" TEXT="$text" SESSION="$f" \
   START="$stamp" SECS=$((end - start)) python3 "$GRADER" >> "$OUT"
+  [ $(($(wc -l < "$OUT") - 1)) -gt "$before" ] || { echo "bench: grader produced no row for $task/$arm/$i (SESSION='$f')" >&2; exit 1; }
   echo "done $task/$arm/$i -> $(tail -1 "$OUT")"
 }
 
@@ -42,9 +44,10 @@ declare -a TASKS=(
 # answers.json is written by the extension when pi loads it; ensure it exists once before reading
 cd /tmp && timeout 60 pi --print -e "$EXT" "Reply with exactly: bench-warm" >/dev/null 2>&1 || true
 
+TASKS_FILTER=" ${TASKS_ONLY:-} "
 for entry in "${TASKS[@]}"; do
   task="${entry%%|*}"; body="${entry#*|}"
-  case " ${TASKS_ONLY:-}" in *" $task "*) ;; *) [ -n "${TASKS_ONLY:-}" ] && continue;; esac
+  case "$TASKS_FILTER" in *" $task "*) ;; *) [ -n "${TASKS_ONLY:-}" ] && continue;; esac
   expect=$(python3 -c "import json;print(json.load(open('/tmp/bench-answers.json'))['$task'])")
   arms=(${ARMS:-direct codemode})
   for arm in "${arms[@]}"; do
@@ -61,3 +64,4 @@ for entry in "${TASKS[@]}"; do
   done
 done
 echo "bench complete -> $OUT"
+[ $(($(wc -l < "$OUT") - 1)) -gt 0 ] || { echo "bench: 0 rows graded — TASKS_ONLY='${TASKS_ONLY:-}' matched no task" >&2; exit 1; }

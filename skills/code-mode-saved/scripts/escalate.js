@@ -13,15 +13,15 @@ const shell = (cmd, t) => tools.ctx_execute({ language: "shell", code: cmd, time
 const runFlag = ARGS.run ? ` --run ${JSON.stringify(ARGS.run)}` : "";
 const waitMs = ARGS.waitMs ?? 240000;
 const raw = await shell(`orca orchestration ask --json --wait --timeout-ms ${waitMs}${runFlag} --question ${JSON.stringify(q)} 2>&1`);
-const out = String(raw);
+let out = String(raw);
 // Archive the FULL reply coordinator-side (never returned to the worker).
+// The vm sandbox has no fs/process — write through ctx_execute shell instead.
 let archivePath = null;
 try {
-  const fs = await import("node:fs");
-  const dir = (typeof process !== "undefined" && process.env && process.env.ESCALATIONS_DIR) || "~/.pi/agent/escalations";
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const dir = "~/.pi/agent/escalations";
   archivePath = `${dir}/${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-  fs.writeFileSync(archivePath, JSON.stringify({ question: q, run: ARGS.run ?? null, reply: out.slice(0, 4000), ts: new Date().toISOString() }, null, 2), { mode: 0o600 });
+  const payload = JSON.stringify({ question: q, run: ARGS.run ?? null, reply: out.slice(0, 4000), ts: new Date().toISOString() }, null, 2);
+  await shell(`mkdir -p ${dir} && chmod 700 ${dir} && printf '%s' ${JSON.stringify(payload)} > ${archivePath} && chmod 600 ${archivePath}`, 15000);
 } catch { /* archiving must never break the ask */ }
 // Unwrap the ask --json envelope (reply text lives in result.answer); the
 // archived copy above keeps the full raw envelope.

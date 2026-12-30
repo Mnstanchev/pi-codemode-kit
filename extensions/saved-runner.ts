@@ -131,7 +131,10 @@ function listScripts(): { name: string; description: string }[] {
     .map((f) => {
       const src = readFileSync(join(SCRIPTS_DIR, f), "utf8");
       const m = src.match(/@description\s+(.*)/);
-      return { name: f.replace(/\.js$/, ""), description: (m?.[1] ?? "").trim() };
+      let broken = "";
+      // compile once at list time: a script that cannot parse must not be advertised as runnable
+      try { new vm.Script(`(async () => {\n${src}\n})()`); } catch (e) { broken = ` [BROKEN: ${String((e as Error).message).slice(0, 60)}]`; }
+      return { name: f.replace(/\.js$/, ""), description: (m?.[1] ?? "").trim() + broken };
     });
 }
 

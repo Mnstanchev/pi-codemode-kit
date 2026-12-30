@@ -23,7 +23,7 @@
 // @options: {"timeout_ms": 120000}
 // @tools: ctx_execute (shell)
 const shell = (cmd, t) => tools.ctx_execute({ language: "shell", code: cmd, timeoutMs: t ?? 60000 }); // NO intent — intent mode summarizes output and breaks JSON parses in runner context
-const JUDGE = "~/.pi/agent/skills/code-mode-saved/scripts/anti_cheat_judge.js";
+const JUDGE = "~/.pi/agent/skills/code-mode-saved/scripts/anti_cheat_judge.cjs";
 const FLASH = ARGS.flashModel || "z-ai/glm-5.3-flash";
 const op = ARGS.claim || ARGS.task || "";
 if (!op) return "ROUTER ERROR: pass claim= or task=";

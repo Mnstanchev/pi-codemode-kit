@@ -10,6 +10,12 @@ if [ ! -d "$KIT/node_modules" ]; then (cd "$KIT" && npm install --silent) || ech
 echo "== typecheck"
 bash "$KIT/bin/typecheck.sh" || fail=1
 
+# installed harness extensions (incl. user-machine extras not shipped in the kit) go through the same checker
+echo "== typecheck installed extensions"
+if compgen -G "$HOME/.pi/agent/extensions/*.ts" > /dev/null; then
+  bash "$KIT/bin/typecheck.sh" "$HOME/.pi/agent/extensions"/*.ts || fail=1
+fi
+
 echo "== unit tests"
 pass=0; failn=0
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
