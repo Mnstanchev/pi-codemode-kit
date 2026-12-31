@@ -160,6 +160,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
     if (isGraphCall) {
       l.streak = 0;
       l.warned = false;
+      l.fires = 0;
       ladderState.set(sid, l);
       return;
     }
@@ -250,6 +251,13 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
           // (bbipharma/impeccable/Dashorca) and keep laddering — the 2nd fire steers.
           injectSteering(ctx, LADDER_STEER);
         }
+      }
+      // 2026-12-31 ruling (same shape as the held-turn guard, 2026-11-30): warnings
+      // don't hold. After the 2nd fire a raw call is blocked at the boundary until a
+      // graph/codemode call resets the ladder — the steer was already ignored once.
+      if ((l.fires ?? 0) >= 2) {
+        ladderState.set(sid, l);
+        return { block: true, reason: `Discovery ladder: ${l.streak} raw calls in a row — blocked. Batch lookups into ONE ctx_execute/codemode script (Promise.allSettled, filtered return, <20 lines); structural lookups go through search_graph first. A graph/codemode call resets the ladder.` };
       }
       ladderState.set(sid, l);
     }
