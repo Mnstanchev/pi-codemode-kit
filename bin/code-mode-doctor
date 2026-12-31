@@ -990,10 +990,16 @@ PYEOF
 
 echo "== lesson store =="
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$BIN_DIR/lesson-store.py" ]; then
-  python3 "$BIN_DIR/lesson-store.py" check || true
+STORE=""
+for c in "$BIN_DIR/lesson-store.py" "$HOME/.pi/agent/bin/lesson-store.py"; do
+  [ -f "$c" ] && { STORE="$c"; break; }
+done
+if [ -n "$STORE" ]; then
+  python3 "$STORE" check || true
+elif [ -f "$HOME/.pi/agent/lessons.jsonl" ]; then
+  echo "WARN lesson store: lesson-store.py missing but ~/.pi/agent/lessons.jsonl exists"
 else
-  echo "FAIL lesson store: bin/lesson-store.py missing"
+  echo "OK lesson store: not in this checkout (no lesson store installed)"
 fi
 
 echo "== cost guardrail reminder =="
