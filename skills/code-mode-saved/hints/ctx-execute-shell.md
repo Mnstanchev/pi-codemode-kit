@@ -1,3 +1,3 @@
 - `ctx_execute({language:"shell", ...})` needs a shell command string; do not pass `language:"python3 ..."` or bare text.
 - `nats req` prints status/response lines plus JSON; when capturing to a file use `--raw` if supported or strip lines until `{`; for huge JetStream payloads prefer a Node/Python client instead of `nats req` + `tail -1`.
-- SSH heredocs inside single quotes must not contain unescaped single quotes; use `ssh example 'python3 - <<"PY" ... PY'` for scripts.
+- SSH heredocs inside single quotes must not contain unescaped single quotes; use `ssh example-world 'python3 - <<"PY" ... PY'` for scripts.

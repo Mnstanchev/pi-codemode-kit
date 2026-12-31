@@ -11,12 +11,12 @@ Working form (2026-12-09, price-derivation session):
    `/tmp/query.sql`
 2. Run it in ONE ctx_execute:
    ```bash
-   docker --context staging cp /tmp/query.sql <container>:/tmp/query.sql
+   docker --context Staging cp /tmp/query.sql <container>:/tmp/query.sql
    sed -n '1,50p' /tmp/query.sql            # gate + self-review: shows the SELECTs
-   timeout 60 docker --context staging exec <container> psql -U <user> -d <db> -f /tmp/query.sql
+   timeout 60 docker --context Staging exec <container> psql -U <user> -d <db> -f /tmp/query.sql
    ```
    (If `docker cp` is unavailable, fall back to the proven single-level form:
-   `docker --context staging exec <container> sh -c "psql -U u -d d -At -c \"SELECT ...\""`
+   `docker --context Staging exec <container> sh -c "psql -U u -d d -At -c \"SELECT ...\""`
    with `'"'"'` for inner single quotes — max ONE nesting level, never two.)
 
 Never: heredoc into `docker exec`, `exec -i` + stdin, triple-nested sh -c.

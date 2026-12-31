@@ -28,4 +28,4 @@ Pitfalls seen:
 - `Generate("remove-background" | "ai" | "svg")` is rate-limited per plan; when exhausted it returns a
   `pencil://deferred-generation/...` url. Leave it as is, do not retry. Workaround for white-bg logo on a
   dark header: strip white to alpha locally with PIL, save next to the .pen, reference
-  `ExampleApp-assets/foo.png` (doc-relative path, same convention as existing image fills).
+  `example-app-assets/foo.png` (doc-relative path, same convention as existing image fills).

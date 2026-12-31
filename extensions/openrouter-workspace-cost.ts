@@ -380,7 +380,7 @@ export default function openRouterWorkspaceCost(pi: ExtensionAPI): void {
         : MARATHON_THRESHOLDS;
       (staticActive ? thresholds : []).forEach((t, i) => {
         if (g.fired.has(i)) return;
-        // 2026-12-09 (example-app autopsy, session 01a25c66): the request rung
+        // 2026-12-09 (example-app.bg autopsy, session 01a25c66): the request rung
         // fired the HANDOFF stop-order at $0.18 / 24min on glm-5.3-flash — 114
         // requests at ~$0.002 each crossed `requests >= 100` while spend was
         // nowhere near the $1.50 the rung was calibrated for. Request counts

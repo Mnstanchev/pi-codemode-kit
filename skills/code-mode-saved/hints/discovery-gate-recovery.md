@@ -1,4 +1,4 @@
-# Hint — discovery-gate recovery (example-app, 2026-12-08)
+# Hint — discovery-gate recovery (example-app.bg, 2026-12-08)
 
 - The gate counts grep/sed/find/awk+read probes cumulatively and blocks at ~10;
   `DISCOVERY_GATE_ALLOW=1 sh -c '…'` works but does NOT reset the counter.

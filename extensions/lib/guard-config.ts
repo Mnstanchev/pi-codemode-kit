@@ -100,7 +100,7 @@ export function injectSteering(
   const kind = kindOverride ?? (text ? text.slice(0, 28).replace(/\W+/g, "-").toLowerCase() : "handoff");
   deliverSteer(sid, kind, msg);
 }
-// 2026-12-09 (example-app worker autopsy): glm-flash read the ladder steer 4x
+// 2026-12-09 (example-app.bg worker autopsy): glm-flash read the ladder steer 4x
 // across two sessions and kept stacking raw calls — the steer demanded a
 // behavior change without showing the working form. Now it carries the exact
 // copy-paste shape and the saved scripts that already implement it.
@@ -110,7 +110,7 @@ export const LADDER_STEER =
   "or run_saved_script(name='read_files', args={paths:[…]}) for plain reads, " +
   "or search_graph for structural lookups. Multi-part: Promise.allSettled, print <20 lines. " +
   "Copy a tested skeleton from the code-mode-recipes skill. Continue the task — next streak costs a turn.";
-// 2026-12-09 (example-app worker autopsy): the sleep-poll steer described the
+// 2026-12-09 (example-app.bg worker autopsy): the sleep-poll steer described the
 // pattern abstractly; glm-flash then hand-rolled broken detached wrappers for
 // ~4 minutes and lost one aborted turn. The sanctioned pattern already exists
 // as a saved script — name it so any model can comply in one call.

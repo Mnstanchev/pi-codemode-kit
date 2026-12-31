@@ -1,7 +1,7 @@
 # Recipe — add dependency-cruiser architecture fitness check (report-only)
 
-Validated on example-app (2026-11-29, commit 3f6f817, worker jellyfish). Use
-this recipe for the next repo (Example.bg) instead of rediscovering the
+Validated on example-app.bg (2026-11-29, commit 3f6f817, worker jellyfish). Use
+this recipe for the next repo (example-site.bg) instead of rediscovering the
 config schema — do NOT grep node_modules.
 
 ## Steps
@@ -14,7 +14,7 @@ config schema — do NOT grep node_modules.
 4. Run once; record counts by rule. Optionally add one CI step in the unit job
    (warn/info severities exit 0, so it never fails the gate until promoted).
 
-## Config template (proven, example-app)
+## Config template (proven, example-app.bg)
 
 ```js
 /** First-pass architecture fitness check — report only, not a gate. */
@@ -40,10 +40,10 @@ module.exports = {
 };
 ```
 
-## Notes from the example-app run
+## Notes from the example-app.bg run
 
 - `doNotFollow: node_modules` is mandatory — without it the SDK's internal
   cycles dominate and bury repo findings.
-- Baseline on example-app: 0 circular, 0 bus-coupling violations, 4 orphans
+- Baseline on example-app.bg: 0 circular, 0 bus-coupling violations, 4 orphans
   (entry/boundary files — left as-is, report-only).
 - Promote `no-circular` to severity `error` only after the orphan cleanup.

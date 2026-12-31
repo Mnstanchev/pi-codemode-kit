@@ -1,4 +1,4 @@
-# Hint: choosing between codemode and ctx_execute (learned 2026-12-07, Example Meta CAPI session)
+# Hint: choosing between codemode and ctx_execute (learned 2026-12-07, example-site Meta CAPI session)
 
 **Rule:** If the script calls `tools.*` (read, bash, mcp, etc.) → use `codemode` (QuickJS sandbox, supports top-level `await`, `return`, `store()`). Never `ctx_execute` — there `tools` is undefined and top-level await is a SyntaxError in Node CJS.
 

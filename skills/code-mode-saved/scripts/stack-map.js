@@ -1,11 +1,11 @@
-// stack-map — the staging live stack in ONE call: containers, ports, DBs.
+// stack-map — the Staging live stack in ONE call: containers, ports, DBs.
 // Why: runtime topology is in NO index (codebase-memory indexes code, not the
 // running stack), so every agent re-derived it with repeated `docker ps` /
 // `psql \l` probes (2026-12-08: example-app workers spent ~10+ turns discovering
 // what this script prints once). Recurring topology questions => run this.
-// ARGS: { context?: "staging" }
+// ARGS: { context?: "Staging" }
 // @tools: ctx_execute (shell)
-const ctx = ARGS.context || "staging";
+const ctx = ARGS.context || "Staging";
 const r = await tools.ctx_execute({
   language: "shell",
   code: [
@@ -19,6 +19,6 @@ const r = await tools.ctx_execute({
     'done',
   ].join("\n"),
   timeoutMs: 60000,
-  intent: "staging stack topology: containers, ports, databases — one call, replaces repeated discovery probes",
+  intent: "Staging stack topology: containers, ports, databases — one call, replaces repeated discovery probes",
 });
 return String(typeof r === "string" ? r : (r && r.output) || r).split("\n").slice(0, 30).join("\n").slice(0, 1600);

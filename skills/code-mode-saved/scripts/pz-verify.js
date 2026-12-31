@@ -1,8 +1,8 @@
-// pz-verify — ExampleApp price-list state in ONE call (example production DB example_db).
+// pz-verify — example-catalog price-list state in ONE call (example-world production DB example-app_t_sklad).
 // Latest published import: rows / resolved / unresolved / firmware price versions,
-// ExampleApp products & models counters, and the unresolved (raw_model | raw_variant) list.
+// example-catalog products & models counters, and the unresolved (raw_model | raw_variant) list.
 // ARGS: { importId?: "<import id; default = latest published>" }
-// @tools: mcp__example_mcp__ssh_execute
+// @tools: mcp__example-world_mcp__ssh_execute
 const FIRM = "6915b9b5-441a-5422-a819-7827ea9aa495";
 const importExpr = ARGS.importId
   ? `'${String(ARGS.importId).replace(/[^a-z0-9-]/gi, "")}'`
@@ -17,6 +17,6 @@ SELECT 'products='||count(*)||' active='||count(*) FILTER (WHERE NOT deleted) FR
 SELECT 'models='||count(*)||' active='||count(*) FILTER (WHERE NOT deleted) FROM warehouse.models WHERE firm_id='${FIRM}';
 SELECT 'unresolved='||raw_model||' | '||raw_variant||' x'||count(*) FROM warehouse.price_list_rows WHERE import_id=${importExpr} AND product_id IS NULL GROUP BY raw_model, raw_variant;
 `;
-const cmd = `docker exec example-app-postgres-1 psql -U example-app -d example_db -Atc "${sql.replace(/"/g, '\\"')}" | tr '\\n' ';' | cut -c1-1200`;
-const r = await tools.mcp__example_mcp__ssh_execute({ command: cmd, timeoutMs: 60000 });
+const cmd = `docker exec example-app-postgres-1 psql -U example-app -d example-app_t_sklad -Atc "${sql.replace(/"/g, '\\"')}" | tr '\\n' ';' | cut -c1-1200`;
+const r = await tools.mcp__example-world_mcp__ssh_execute({ command: cmd, timeoutMs: 60000 });
 return typeof r === "string" ? r : JSON.stringify(r).slice(0, 1500);

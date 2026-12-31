@@ -1,6 +1,6 @@
 # Discovery gate hints
 
-## ctx_execute + discovery gate (example-app, 2026-xx)
+## ctx_execute + discovery gate (example-app.bg, 2026-xx)
 - `ctx_execute` shell scripts pass the gate; raw `bash`/`read`/`grep` streaks don't.
 - The gate counts grep/sed/find calls SINCE the last graph call — it is not about the
   ctx_execute form itself. After ~6 raw lookups, interleave ONE `search_code`/`search_graph`

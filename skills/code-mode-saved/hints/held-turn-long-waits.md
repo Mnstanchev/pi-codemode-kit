@@ -1,4 +1,4 @@
-# Hint: long waits vs held-turn guard (learned 2026-12-07, Example CAPI session)
+# Hint: long waits vs held-turn guard (learned 2026-12-07, example-site CAPI session)
 
 **Rule:** `bash` rejects any command containing `sleep` >= 30s (static detection), even backgrounded
 (`nohup bash -c 'sleep...' &` still trips). `HELD_TURN_ALLOW=1` env prefix does NOT bypass it in this install.

@@ -6,10 +6,10 @@
 // Env: NAMES ONLY — values may hold secrets (R-004); agents must not read .env.
 // Graph: list_projects (compact) — index_status is 25KB and the runner caps
 // nested tool output, so its counts are not retrievable in-script.
-// ARGS: { root?: "<project root; default example-app>", ctx?: "staging" }
+// ARGS: { root?: "<project root; default example-app.bg>", ctx?: "Staging" }
 // @tools: ctx_execute, mcp__codebase_memory_mcp
-const root = ARGS.root || "~/orca/projects/example-app";
-const dockerCtx = ARGS.ctx || "staging";
+const root = ARGS.root || "~/orca/projects/example-app.bg";
+const dockerCtx = ARGS.ctx || "Staging";
 const proj = root.split("/").filter(Boolean).slice(-2).join("-");
 const PGU = "\u0024{POSTGRES_USER:-postgres}"; // literal ${...} for the shell, kept out of source
 const code = [

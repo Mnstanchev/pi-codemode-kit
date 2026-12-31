@@ -1,7 +1,7 @@
-# Hint: `git grep` instead of `grep -rn` in example-app
+# Hint: `git grep` instead of `grep -rn` in example-app.bg
 
 **Symptom:** `ctx_execute` shell commands using `grep -rn ... .` in
-`~/orca/projects/example-app` hit the 120s held-turn guard or time
+`~/orca/projects/example-app.bg` hit the 120s held-turn guard or time
 out. `--exclude-dir=seed-data --exclude-dir=full-data` on the command line still
 walked huge untracked/ignored trees (seed-data is 182 GB).
 

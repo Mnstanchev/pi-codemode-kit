@@ -29,8 +29,26 @@ KIT_OWNED=(
 KIT_OWNED_DIRS=("skills/code-mode-recipes" "skills/code-mode-saved")
 
 changed=0
+MARKER_RE=$(paste -sd'|' .sync-markers 2>/dev/null || true)
 HOME_TAG=$(printf '%s' "$HOME" | sed 's#^/##; s#/#-#g')
-scrub() { sed -e "s#$HOME#~#g" -e "s#$HOME_TAG#Users-user#g" "$1"; }
+# Live project names must map to public aliases here, or sync-back re-dirties the
+# scrubbed master every run (the marker guard then blocks the commit forever).
+# Live project names map to public aliases from .scrub-map (gitignored: the live
+# names must not live in the tracked script, or the marker guard blocks itself).
+SCRUB_MAP_FILE="$KIT_DIR/.scrub-map"
+scrub() {
+  HOME_TAG="$HOME_TAG" SCRUB_MAP="$SCRUB_MAP_FILE" perl -pe '
+    BEGIN {
+      $h = $ENV{HOME}; $ht = $ENV{HOME_TAG};
+      if (open my $fh, "<", $ENV{SCRUB_MAP}) {
+        while (<$fh>) { chomp; s/#.*//; next unless /\S/; my ($l, $a) = split /\s+/, $_; push @m, [$l, $a]; }
+      }
+      @m = sort { length($b->[0]) <=> length($a->[0]) } @m;
+    }
+    s|\Q$h\E|~|g; s|\Q$ht\E|Users-user|g;
+    for my $p (@m) { my ($l, $a) = @$p; s/\Q$l\E/$a/gi; }
+  ' "$1"
+}
 for f in "${KIT_OWNED[@]}"; do
   if [ -f "$PI_DIR/$f" ]; then
     tmp=$(mktemp); scrub "$PI_DIR/$f" > "$tmp"
@@ -56,6 +74,7 @@ for d in "${KIT_OWNED_DIRS[@]}"; do
   mkdir -p "$KIT_DIR/$d"
   while IFS= read -r f; do
      rel="${f#./}"
+     if printf '%s' "$rel" | grep -qiE "$MARKER_RE"; then echo "skipped (personal name in path): $d/$rel"; continue; fi
      dest="$KIT_DIR/$d/$rel"
      mkdir -p "$(dirname "$dest")"
      tmp=$(mktemp); scrub "$PI_DIR/$d/$f" > "$tmp"

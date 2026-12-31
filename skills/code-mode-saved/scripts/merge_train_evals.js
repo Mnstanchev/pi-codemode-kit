@@ -21,7 +21,7 @@ async function run() {
   let repo = (ARGS.repo || "").trim();
   if (!repo) {
     const pwd = await shell(`pwd`);
-    repo = String(pwd).trim(); // no default: other machines have no example-app
+    repo = String(pwd).trim(); // no default: other machines have no example-app.bg
   }
   // handle auto-resolution (2026-11-29 fix): a pi-identity terminal is ours
   // only when it is the ONLY one; never grab shells or guess among many.
@@ -38,7 +38,7 @@ async function run() {
   const [mail, dispatches, docker, git] = await Promise.all([
     shell(`${env} orca orchestration inbox --json 2>/dev/null || echo '{}'`),
     shell(`${env} orca orchestration worker-list --json 2>/dev/null || echo '{}'`),
-    shell(`docker --context staging compose ls --format json 2>/dev/null || echo '[]'`),
+    shell(`docker --context Staging compose ls --format json 2>/dev/null || echo '[]'`),
     shell(`cd ${repo} || { echo "REPO_NOT_FOUND:${repo}"; exit 1; }; git fetch origin master --quiet 2>/dev/null; echo "TIP=$(git rev-parse --short origin/master 2>/dev/null)"; echo "UNMERGED=$( { git branch -r --no-merged origin/master 2>/dev/null | grep -v HEAD | sed 's|^ *origin/||'; git branch --no-merged origin/master --format='%(refname:short)' 2>/dev/null; } | sort -u | grep -c task/)"`),
   ]);
 
@@ -73,7 +73,7 @@ async function run() {
   const projs = parse(docker) || [];
   const allowRe = new RegExp("^(?:" + (ARGS.dockerAllow || "example-app|example-app-.*|oss-web") + ")$");
   const unexpected = projs.filter((p) => !allowRe.test(String(p.Name || p.name || "")));
-  out.push(`E4 ${unexpected.length === 0 ? "PASS" : "FAIL"} docker: ${projs.length} staging projects${unexpected.length ? " — UNEXPECTED: " + unexpected.map((p) => p.Name || p.name).join(",") : ""}`);
+  out.push(`E4 ${unexpected.length === 0 ? "PASS" : "FAIL"} docker: ${projs.length} Staging projects${unexpected.length ? " — UNEXPECTED: " + unexpected.map((p) => p.Name || p.name).join(",") : ""}`);
 
   // E5 — master freshness
   const tip = /TIP=(\w+)/.exec(git)?.[1] || "?";

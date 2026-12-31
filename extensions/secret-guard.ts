@@ -29,7 +29,7 @@ const BLOCK = [
   `${homedir()}/.netrc`,
 ];
 
-// 2026-12-09: added secrets/ dirs + db_password (example-app publish used
+// 2026-12-09: added secrets/ dirs + db_password (example-app.bg publish used
 // event-bus/secrets/db_password.txt, which sailed through). Bare PASSWORD= in a
 // command is NOT matched — passing env vars explicitly is the sanctioned R-004 pattern.
 const SECRETISH = /(^|[\s"'=])(\.[^/\s]*\.env|\.[^/\s]*env\b)|(?<![\w.\\])\.env\b|\.pem\b|\.key\b|id_rsa|\.p12\b|\.pfx\b|\bsecrets\/|\bdb_password\b|\.htpasswd\b/; // 2026-12-06: lookbehind so `process.env` / `process\.env` in command text is not a secret-file read
@@ -58,7 +58,7 @@ export default function secretGuard(pi: ExtensionAPI): void {
     for (const k of ["path", "file_path", "command", "pattern", "code"]) {
       if (typeof input[k] === "string") targets.push(input[k] as string);
     }
-    // 2026-12-09 (example-app publish autopsy): --env-file(-if-exists)=<path> only
+    // 2026-12-09 (example-app.bg publish autopsy): --env-file(-if-exists)=<path> only
     // loads env into the child process — values never enter model context — yet the
     // literal ".env" text inside the flag matched SECRETISH, so the SANCTIONED
     // pattern (R-004: workers use --env-file-if-exists + explicit env vars) was

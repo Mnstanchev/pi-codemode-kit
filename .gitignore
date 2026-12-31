@@ -11,3 +11,4 @@ tasks.json
 evals/discovery-runs.jsonl
 bin/*.plist
 .sync-markers
+.scrub-map

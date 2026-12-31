@@ -12,7 +12,7 @@ curl -s -m 45 -X POST http://127.0.0.1:3002/v2/scrape \
 
 Then grep `/tmp/fc_page.md` — never print the whole page.
 
-- Port: `firecrawl-api` is published on `127.0.0.1:3002` (`docker --context staging ps`).
+- Port: `firecrawl-api` is published on `127.0.0.1:3002` (`docker --context Staging ps`).
 - No API key needed on this instance.
 - 410 body names the replacement endpoint: `ENDPOINT_REMOVED` → `/v2/scrape`.
 - Budget: one scrape ≈ 8-45 s. Keep `-m 45` and at most ~2 scrapes per `ctx_execute` (120 s held-turn guard).
