@@ -1012,3 +1012,17 @@ if os.path.exists(flag):
 else:
     print("WARN cost guardrail: no OpenRouter key credit limit recorded — set it and touch ~/.pi/agent/credit-limit-set (user decision)")
 PYEOF
+
+echo "== context-mode codemode result integrity =="
+if grep -q "local patch 2026-12-31" "$HOME/.pi/agent/npm/node_modules/context-mode/pi/index.js" 2>/dev/null; then
+  echo "OK context-mode: nested codemode results are exempt from the 4 KB Cut replacement"
+else
+  echo "WARN context-mode: nested codemode results get swapped for Cut pointers — run ~/.pi/agent/bin/patch-context-mode.py"
+fi
+
+echo "== codebase-memory-mcp warm server =="
+if grep -q "persistent MCP stdio server" "$HOME/.pi/agent/extensions/cbmem.ts" 2>/dev/null; then
+  echo "OK cbmem: persistent warm server (graph calls ~20 ms after the first ~10 s cold start)"
+else
+  echo "WARN cbmem: extension spawns codebase-memory-mcp per call (~10 s cold start per graph call)"
+fi

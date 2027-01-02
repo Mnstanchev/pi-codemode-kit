@@ -46,11 +46,28 @@ function resolveGraphProject(listStr, cwd) {
 // QuickJS sandbox has no `process` — resolve cwd via bash pwd
 const pwdRes = await tools.bash({ command: "pwd", timeout: 10 });
 const cwd = String(typeof pwdRes === "string" ? pwdRes : (pwdRes && pwdRes.output) || "").trim();
-const graphProject = projects.status === "fulfilled" ? resolveGraphProject(String(projects.value), cwd) : null;
 // Project map: flash models fail when cwd (e.g. ~) is not inside an indexed repo —
 // they fall back to blind grep. Give them the map instead: dedupe by root, drop
 // roots that no longer exist, rank by task words, list git repos with no graph.
-const items = (() => { try { const l = JSON.parse(String(projects.value)); return Array.isArray(l) ? l : l.projects || []; } catch { return []; } })();
+// list_projects({}) is ~4.4 KB. With the local context-mode patch (nested
+// script calls keep the raw result) one call is enough; without the patch it
+// arrives as a "Cut, …" pointer, so fall back to pages small enough to stay
+// under the 4096 B cut.
+let items = [];
+if (projects.status === "fulfilled") {
+  const parse = (s) => { try { const j = JSON.parse(String(s)); return j.projects || (Array.isArray(j) ? j : null); } catch { return null; } };
+  items = parse(projects.value) || [];
+  if (!items.length) {
+    try {
+      for (let off = 0; off < 500; off += 12) {
+        const got = parse(await tools.list_projects({ limit: 12, offset: off })) || [];
+        items.push(...got);
+        if (got.length < 12) break;
+      }
+    } catch { items = []; }
+  }
+}
+const graphProject = resolveGraphProject(JSON.stringify({ projects: items }), cwd);
 const byRoot = new Map();
 for (const p of items) if (p.root_path && !byRoot.has(p.root_path)) byRoot.set(p.root_path, p.name);
 const roots = [...byRoot.keys()];
@@ -135,8 +152,13 @@ if (graphProject) {
   try {
     const ch = await tools.detect_changes({ project: graphProject, limit: 10 });
     const chStr = String(ch);
-    const hasDelta = !/no changes|no git diff|unchanged|clean/i.test(chStr.slice(0, 400));
-    delta = {
+    const isCut = chStr.startsWith("Cut, ");
+    const hasDelta = !isCut && !/no changes|no git diff|unchanged|clean/i.test(chStr.slice(0, 400));
+    delta = isCut ? {
+      has_delta: null,
+      summary: cut(chStr, 160),
+      hint: "detect_changes output was over the 4KB tool-output limit and swapped for a pointer. Run detect_changes yourself with limit 5 to see the local delta.",
+    } : {
       has_delta: hasDelta,
       summary: cut(chStr, 1200),
       hint: hasDelta
@@ -147,13 +169,13 @@ if (graphProject) {
     delta = { has_delta: null, summary: "detect_changes failed: " + (e?.message ?? e) };
   }
 }
-return {
+const out = {
   cwd,
   ...graphInfo,
   ...(failed.length ? { degraded: failed, degraded_note: `${failed.join(", ")} failed — treat anything they would have told you as UNKNOWN, not as empty.` } : {}),
   discovery_contract: [
     "1. Cite only paths/symbols a tool result showed you this session; otherwise say 'unverified'.",
-    "2. Graph first: search_graph/search_code/trace_path with the project above. Grep/read of code is BLOCKED until one graph call is made.",
+    "2. Graph first: search_graph/search_code/trace_path with the project above (keep limit<=12: any tool result over 4 KB is swapped for a `Cut, N B.` line — read it back with ctx_search({queries:[\"\"], source:\"sXX\"})). Grep/read of code is BLOCKED until one graph call is made.",
     "3. Empty result = say 'not found' and name what you searched. Never fill the gap from memory.",
     "4. A grounding guard checks every file path (and :line) you cite at turn end and sends you back if one does not exist.",
   ],
@@ -166,4 +188,31 @@ return {
   ...(rotAge !== null && rotAge > 35 ? { guard_rotation_stale_days: rotAge, rotation_note: "guard rotation is >35d old — run run_saved_script(guard_rotation)" } : {}),
   ...(learned ? { learning_catch_up: { last_ledger_date: ledDate || null, result: learned } } : {}),
 };
+// context-mode swaps any tool result over 4096 B for a "Cut, N B. Call ctx_search…"
+// pointer, which breaks the one-call session-start contract. Trim the variable
+// blocks until the serialized payload fits under the threshold.
+const BUDGET = 3800;
+const size = () => JSON.stringify(out).length;
+for (const k of ["search_hits", "resume", "delta"]) {
+  if (size() <= BUDGET) break;
+  const over = size() - BUDGET + 40;
+  if (k === "delta") {
+    if (out.delta && typeof out.delta.summary === "string") out.delta.summary = out.delta.summary.slice(0, Math.max(200, out.delta.summary.length - over));
+  } else if (typeof out[k] === "string") {
+    out[k] = out[k].slice(0, Math.max(200, out[k].length - over));
+  }
+}
+// Still over: the project lists grow with the number of indexed repos on any
+// machine, so trim them too — otherwise a large project list re-triggers the cut.
+for (const k of ["all_projects", "likely_projects", "unindexed_repos"]) {
+  if (size() <= BUDGET) break;
+  const arr = out[k];
+  if (!Array.isArray(arr)) continue;
+  while (arr.length && size() > BUDGET) arr.pop();
+  if (size() > BUDGET) delete out[k];
+}
+if (size() > BUDGET && Array.isArray(out.discovery_contract)) {
+  out.discovery_contract = [out.discovery_contract[0], "…full contract: codebase-memory skill."];
+}
+return out;
 
